@@ -419,19 +419,107 @@ final class DashboardForecastCacheTests: XCTestCase {
         XCTAssertEqual(api.fetchCount, 2)
     }
 
-    /// Only a transient failure (offline, 502) falls back to the cache; a
-    /// rejected edit (400) still surfaces its message.
-    func testARejectedEditStillShowsItsErrorOverTheCache() async {
+    /// A rejected request (400) with a cached forecast keeps the cards on
+    /// screen — the cache is still a true forecast for this location.
+    func testA400WithACacheKeepsTheList() async {
         let api = EchoRatingService()
         let clock = TestClock("2026-06-19T12:10:00Z")
-        let (vm, store) = makeVM(api: api, clock: clock)
+        let (vm, _) = makeVM(api: api, clock: clock)
         await vm.loadForecast()
 
-        api.failure = APIError.serverError(statusCode: 400)
-        store.add(padel)
-        await waitUntil { vm.errorMessage != nil }
+        clock.advance(hours: 4)
+        api.failure = APIError.validationRejected(message: "The server rejected the request: bad")
+        await vm.loadForecast()
 
+        XCTAssertEqual(api.fetchCount, 2)
+        XCTAssertEqual(vm.forecast?.activities.map(\.activityId), ["cycling", "fishing-lite"])
+        XCTAssertNil(vm.errorMessage, "no error state replaces the cached cards")
+        XCTAssertFalse(vm.isLoading)
+    }
+
+    func testA400WithNoCacheStillShowsItsMessage() async {
+        let api = EchoRatingService()
+        api.failure = APIError.serverError(statusCode: 400)
+        let (vm, _) = makeVM(api: api, clock: TestClock("2026-06-19T12:10:00Z"))
+
+        await vm.loadForecast()
+
+        XCTAssertNil(vm.forecast)
         XCTAssertEqual(vm.errorMessage, APIError.serverError(statusCode: 400).userMessage)
+        XCTAssertFalse(vm.isTransientError)
+    }
+
+    // MARK: rate limit (429)
+
+    func testA429WithACachedForecastKeepsTheList() async {
+        let api = EchoRatingService()
+        let clock = TestClock("2026-06-19T12:10:00Z")
+        let (vm, _) = makeVM(api: api, clock: clock)
+        await vm.loadForecast()
+
+        clock.advance(hours: 4)
+        api.failure = APIError.rateLimited(retryAfter: 30)
+        await vm.loadForecast()
+
+        XCTAssertEqual(api.fetchCount, 2)
+        XCTAssertEqual(vm.forecast?.activities.map(\.activityId), ["cycling", "fishing-lite"])
+        XCTAssertNil(vm.errorMessage)
+        XCTAssertEqual(vm.lastUpdated, ISO8601DateFormatter().date(from: "2026-06-19T12:10:00Z"))
+    }
+
+    func testNoPostIsSentBeforeTheRetryAfterHasPassed() async {
+        let api = EchoRatingService()
+        let clock = TestClock("2026-06-19T12:10:00Z")
+        let (vm, _) = makeVM(api: api, clock: clock)
+        await vm.loadForecast()
+        clock.advance(hours: 4)
+        api.failure = APIError.rateLimited(retryAfter: 30)
+        await vm.loadForecast()
+        api.failure = nil
+
+        clock.now = clock.now.addingTimeInterval(29)
+        await vm.refresh()
+        XCTAssertEqual(api.fetchCount, 2, "the server asked for 30 s — a pull at 29 s sends nothing")
+        XCTAssertNotNil(vm.forecast, "the cached cards stay up meanwhile")
+        XCTAssertNil(vm.errorMessage)
+
+        clock.now = clock.now.addingTimeInterval(1)
+        await vm.refresh()
+        XCTAssertEqual(api.fetchCount, 3, "once the wait is over the next load posts again")
+        XCTAssertEqual(vm.forecast?.activities.first?.days.first?.score, 3)
+    }
+
+    func testA429OnFirstLoadShowsTheTransientStateAndWaitsBeforeRetrying() async {
+        let api = EchoRatingService()
+        let clock = TestClock("2026-06-19T12:10:00Z")
+        api.failure = APIError.rateLimited(retryAfter: 60)
+        let (vm, _) = makeVM(api: api, clock: clock)
+
+        await vm.loadForecast()
+        XCTAssertNil(vm.forecast)
+        XCTAssertEqual(vm.errorMessage, APIError.providerUnavailable.userMessage, "the existing retry copy")
+        XCTAssertTrue(vm.isTransientError)
+
+        clock.now = clock.now.addingTimeInterval(10)
+        await vm.loadForecast()
+        XCTAssertEqual(api.fetchCount, 1, "Try Again inside the wait sends nothing")
+        XCTAssertTrue(vm.isTransientError)
+        XCTAssertFalse(vm.isLoading)
+    }
+
+    func testAHugeRetryAfterIsCappedAtTenMinutes() async {
+        let api = EchoRatingService()
+        let clock = TestClock("2026-06-19T12:10:00Z")
+        api.failure = APIError.rateLimited(retryAfter: 86_400)
+        let (vm, _) = makeVM(api: api, clock: clock)
+        await vm.loadForecast()
+
+        api.failure = nil
+        clock.now = clock.now.addingTimeInterval(600)
+        await vm.loadForecast()
+
+        XCTAssertEqual(api.fetchCount, 2, "a bad header can't strand Try Again for a day")
+        XCTAssertNotNil(vm.forecast)
     }
 
     func testAFailureWithNoCacheStillShowsTheErrorState() async {

@@ -35,9 +35,21 @@ struct SystemNotificationAuthorizer: NotificationAuthorizing {
 /// Body of the full-snapshot upsert — client-authoritative, last-write-wins;
 /// re-sent whole on any change.
 struct DeviceSnapshotBody: Encodable, Equatable {
+    /// Encoded at two decimals (`WireCoordinate`) — the device's location
+    /// never leaves it more precisely than the server stores it.
     struct Home: Encodable, Equatable {
         let lat: Double
         let lon: Double
+
+        private enum CodingKeys: String, CodingKey {
+            case lat, lon
+        }
+
+        func encode(to encoder: Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(WireCoordinate.rounded(lat), forKey: .lat)
+            try container.encode(WireCoordinate.rounded(lon), forKey: .lon)
+        }
     }
 
     let apnsToken: String

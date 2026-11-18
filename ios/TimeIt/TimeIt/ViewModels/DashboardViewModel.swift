@@ -27,9 +27,18 @@ final class DashboardViewModel: ObservableObject {
     /// clock differs from the device's.
     @Published private(set) var timezoneWarning: String?
 
-    /// True when the last failure is retryable (502 / unreachable server)
-    /// rather than a server defect (500).
+    /// True when the last failure is retryable (502, 429, 5xx, unreachable
+    /// server) rather than a rejected request (400).
     private(set) var isTransientError = false
+
+    /// The failure copy when the server can't be reached at all.
+    static let unreachableMessage = "Can't reach Time it right now. Check your connection and try again."
+    /// The longest a server's `Retry-After` may hold back the next POST, so
+    /// a bad header can never strand Try Again.
+    static let retryAfterCap: TimeInterval = 600
+    /// No /rating POST is sent before this instant — set from a 429's
+    /// `Retry-After`. Meanwhile a load behaves as the same 429 again.
+    private var retryNotBefore: Date?
 
     private let api: RatingFetching
     private let locationProvider: LocationProviding
@@ -402,7 +411,8 @@ final class DashboardViewModel: ObservableObject {
                 return
             }
             isLoading = showsLoading && forecast == nil
-            if let reply = try? await api.fetchRatings(lat: coordinate.latitude,
+            if !isWaitingOutRetryAfter,
+               let reply = try? await api.fetchRatings(lat: coordinate.latitude,
                                                        lon: coordinate.longitude,
                                                        activities: changed) {
                 guard generation == loadGeneration else { return }
@@ -430,6 +440,12 @@ final class DashboardViewModel: ObservableObject {
             publish(fallback, for: active)
         }
 
+        if isWaitingOutRetryAfter {
+            showFailure(APIError.rateLimited(retryAfter: nil), fallback: fallback, for: active,
+                        showsLoading: showsLoading)
+            return
+        }
+
         do {
             let result = try await api.fetchRatings(lat: coordinate.latitude,
                                                     lon: coordinate.longitude,
@@ -440,19 +456,39 @@ final class DashboardViewModel: ObservableObject {
             cache.store(entry)
             publish(entry, for: active)
             return
-        } catch let error as APIError {
-            guard generation == loadGeneration else { return }
-            if error.isTransient, keepsCacheOnFailure(fallback, for: active) { return }
-            if keepsListOnFailure(showsLoading: showsLoading) { return }
-            errorMessage = error.userMessage
-            isTransientError = error.isTransient
         } catch {
             guard generation == loadGeneration else { return }
+            showFailure(error, fallback: fallback, for: active, showsLoading: showsLoading)
+        }
+    }
+
+    private var isWaitingOutRetryAfter: Bool {
+        guard let retryNotBefore else { return false }
+        return now() < retryNotBefore
+    }
+
+    /// A failed full fetch. A transient failure (offline, 502, 429, 5xx) or
+    /// a rejected request (400) with a cached forecast for this location
+    /// keeps it on screen; a failed pull keeps the card list; otherwise the
+    /// error state. A 429's `Retry-After` (capped) holds back the next POST.
+    private func showFailure(_ error: Error, fallback: ForecastCacheEntry?,
+                             for active: ActiveLocation, showsLoading: Bool) {
+        guard let apiError = error as? APIError else {
             if keepsCacheOnFailure(fallback, for: active) { return }
             if keepsListOnFailure(showsLoading: showsLoading) { return }
-            errorMessage = "Unable to reach the server. Check that it's running and try again."
+            errorMessage = Self.unreachableMessage
             isTransientError = true
+            isLoading = false
+            return
         }
+        if case .rateLimited(let retryAfter?) = apiError {
+            retryNotBefore = now().addingTimeInterval(min(retryAfter, Self.retryAfterCap))
+        }
+        if apiError.isTransient || apiError.isRequestRejection,
+           keepsCacheOnFailure(fallback, for: active) { return }
+        if keepsListOnFailure(showsLoading: showsLoading) { return }
+        errorMessage = apiError.userMessage
+        isTransientError = apiError.isTransient
         isLoading = false
     }
 
@@ -479,9 +515,9 @@ final class DashboardViewModel: ObservableObject {
         }
     }
 
-    /// A transient failure (offline, 502) with a cached forecast for this
-    /// location keeps it on screen, aged by its own fetch instant; no error
-    /// state. A rejection (400/500) still surfaces its message.
+    /// A failure with a cached forecast for this location keeps it on
+    /// screen, aged by its own fetch instant; no error state. The caller
+    /// decides which failures qualify (`showFailure`).
     private func keepsCacheOnFailure(_ fallback: ForecastCacheEntry?, for active: ActiveLocation) -> Bool {
         guard let fallback, !fallback.response.activities.isEmpty else { return false }
         publish(fallback, for: active)

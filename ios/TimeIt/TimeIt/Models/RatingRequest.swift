@@ -2,11 +2,31 @@ import Foundation
 
 /// Body of `POST /api/v1/rating` (ADR-0005). `lat`/`lon` travel in the body,
 /// and there is no `timezone` field — the location's zone is resolved
-/// server-side.
+/// server-side. Coordinates go over the wire at two decimals (`WireCoordinate`).
 struct RatingRequest: Encodable {
     let lat: Double
     let lon: Double
     let activities: [ActivityInput]
+
+    private enum CodingKeys: String, CodingKey {
+        case lat, lon, activities
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(WireCoordinate.rounded(lat), forKey: .lat)
+        try container.encode(WireCoordinate.rounded(lon), forKey: .lon)
+        try container.encode(activities, forKey: .activities)
+    }
+}
+
+/// A coordinate as it leaves the device: two decimals (~1.1 km), the
+/// granularity the server stores and keys its weather cache on (ADR-0010),
+/// rounded by the same rule as `ForecastCache.key`.
+enum WireCoordinate {
+    static func rounded(_ value: Double) -> Double {
+        Double(String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), value)) ?? value
+    }
 }
 
 /// One caller-authored activity (the server holds no activity list — ADR-0002).
