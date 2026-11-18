@@ -103,7 +103,8 @@ struct SettingsView: View {
     /// The real switch — no inert controls, shipped only with the push
     /// client. ON runs location-first, then the permission prompt, then APNs
     /// registration; the switch lands ON only when that flow completes. OFF
-    /// deletes the device row.
+    /// deactivates the device: the server blanks its push token and keeps
+    /// the row (ADR-0010).
     private var notificationsSection: some View {
         Section {
             Toggle(isOn: notificationsBinding) {

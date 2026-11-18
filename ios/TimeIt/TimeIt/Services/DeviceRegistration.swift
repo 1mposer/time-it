@@ -279,9 +279,11 @@ final class DeviceRegistration: ObservableObject {
 
     // MARK: opt-out
 
-    /// Toggle OFF: delete the device row, keep the Keychain ID (re-enabling
-    /// reuses the same row). A failed DELETE is remembered and retried at
-    /// next launch — an opted-out user must not keep receiving pushes.
+    /// Toggle OFF: the DELETE route deactivates the device — the server
+    /// blanks its push token and keeps the row (never erased, ADR-0010) —
+    /// and the Keychain ID stays, so re-enabling reuses the same row. A
+    /// failed DELETE is remembered and retried at next launch — an
+    /// opted-out user must not keep receiving pushes.
     func disable() async {
         isEnabled = false
         cancelPendingEnable()
@@ -327,11 +329,13 @@ final class DeviceRegistration: ObservableObject {
         isEnabled = true
         defaults.set(true, forKey: Self.enabledKey)
         // A successful re-enable cancels a pending opt-out DELETE — retrying
-        // it at next launch would destroy the row this flow recreates (and
-        // the fresh-token dedupe would hide the outage for ~24h).
+        // it at next launch would deactivate the device this flow just
+        // re-activated (and the fresh-token dedupe would hide the outage
+        // for ~24h).
         defaults.set(false, forKey: Self.pendingDeleteKey)
-        // Force the next token receipt to upsert — a re-enable must recreate
-        // the deleted row even when the token is unchanged and fresh.
+        // Force the next token receipt to upsert — a re-enable must restore
+        // the token to the deactivated row even when it is unchanged and
+        // fresh.
         defaults.removeObject(forKey: Self.lastSentTokenKey)
         registerForRemoteNotifications()
         if apnsToken != nil {

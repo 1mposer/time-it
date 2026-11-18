@@ -446,7 +446,7 @@ final class DeviceRegistrationTests: XCTestCase {
         _ = await registration.requestEnable()
         await registration.awaitPendingOperations()
         XCTAssertEqual(api.puts.count, 2,
-                       "re-enabling must recreate the deleted row even when nothing else changed")
+                       "re-enabling must restore the token to the deactivated row even when nothing else changed")
 
         registration.updateAPNsToken("aabbcc00")
         await registration.awaitPendingOperations()
