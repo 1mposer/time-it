@@ -10,14 +10,53 @@
 const express = require('express');
 const { getCachedWeather } = require('../services/weatherCache');
 const defaultDb = require('../db');
-const { validateActivities, isFiniteNumber, isNonEmptyString } = require('./validateActivities');
+const { validateActivities, isFiniteNumber } = require('./validateActivities');
 const { sendRouteError } = require('./errorEnvelope');
 
-const APNS_TOKEN_RE = /^[0-9a-fA-F]+$/;
+// The device id is the client-minted install UUID, in either letter case.
+const DEVICE_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const APNS_TOKEN_RE = /^[0-9a-fA-F]{64,200}$/;
+// Field caps for stored snapshots (this route only — /rating has none).
+const MAX_ACTIVITY_ID_CHARS = 128;
+const MAX_LABEL_CHARS = 500;
+
+const isDeviceId = (value) => typeof value === 'string' && DEVICE_ID_RE.test(value);
+
+// Pushes an error for every string (value or object key) under `value` that
+// contains a NUL character — Postgres text and JSONB cannot store one.
+function collectNulErrors(value, path, errors) {
+  if (typeof value === 'string') {
+    if (value.includes('\u0000')) errors.push({ path, message: `${path} must not contain NUL characters` });
+  } else if (Array.isArray(value)) {
+    value.forEach((item, i) => collectNulErrors(item, `${path}[${i}]`, errors));
+  } else if (value !== null && typeof value === 'object') {
+    for (const [key, item] of Object.entries(value)) {
+      if (key.includes('\u0000')) {
+        errors.push({ path, message: `${path} must not contain NUL characters in its keys` });
+      } else {
+        collectNulErrors(item, path === '' ? key : `${path}.${key}`, errors);
+      }
+    }
+  }
+}
+
+function collectFieldCapErrors(activities, errors) {
+  activities.forEach((activity, i) => {
+    if (activity === null || typeof activity !== 'object') return;
+    if (typeof activity.id === 'string' && activity.id.length > MAX_ACTIVITY_ID_CHARS) {
+      errors.push({ path: `activities[${i}].id`, message: `id must be at most ${MAX_ACTIVITY_ID_CHARS} characters` });
+    }
+    if (typeof activity.label === 'string' && activity.label.length > MAX_LABEL_CHARS) {
+      errors.push({ path: `activities[${i}].label`, message: `label must be at most ${MAX_LABEL_CHARS} characters` });
+    }
+  });
+}
 
 // Returns { path, message } errors; empty array = valid. Same shared ADR-0005
 // rules as the rating body, with one divergence: an empty activities[] is
-// valid here (a dormant snapshot).
+// valid here (a dormant snapshot). On top of those, this route caps the
+// stored fields: deviceId a UUID, apnsToken 64–200 hex, activity id ≤ 128
+// and label ≤ 500 characters, and no NUL character in any string.
 function validateDeviceUpsert(deviceId, body) {
   const errors = [];
 
@@ -25,12 +64,12 @@ function validateDeviceUpsert(deviceId, body) {
     return [{ path: '', message: 'request body must be a JSON object' }];
   }
 
-  if (!isNonEmptyString(deviceId)) {
-    errors.push({ path: 'deviceId', message: 'deviceId is required and must be a non-empty string' });
+  if (!isDeviceId(deviceId)) {
+    errors.push({ path: 'deviceId', message: 'deviceId must be a UUID' });
   }
 
-  if (!isNonEmptyString(body.apnsToken) || !APNS_TOKEN_RE.test(body.apnsToken)) {
-    errors.push({ path: 'apnsToken', message: 'apnsToken is required and must be a non-empty hex string' });
+  if (typeof body.apnsToken !== 'string' || !APNS_TOKEN_RE.test(body.apnsToken)) {
+    errors.push({ path: 'apnsToken', message: 'apnsToken is required and must be 64–200 hex characters' });
   }
 
   const home = body.home;
@@ -49,6 +88,8 @@ function validateDeviceUpsert(deviceId, body) {
     errors.push({ path: 'activities', message: 'activities is required and must be an array' });
   } else {
     errors.push(...validateActivities(body.activities));
+    collectFieldCapErrors(body.activities, errors);
+    collectNulErrors(body.activities, 'activities', errors);
   }
 
   return errors;
@@ -90,6 +131,8 @@ function createDevicesRouter({ getWeather = getCachedWeather, db = defaultDb } =
   });
 
   router.delete('/devices/:deviceId', async (req, res) => {
+    // A non-UUID id can match no row: answer the idempotent 204 untouched.
+    if (!isDeviceId(req.params.deviceId)) return res.status(204).end();
     try {
       await db.query(
         'UPDATE devices SET apns_token = NULL, updated_at = now() WHERE device_id = $1',

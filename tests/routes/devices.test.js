@@ -65,8 +65,11 @@ const ACTIVITIES = [
     thresholds: { cloudCover: { max: 20, required: true } },
     window: { startHour: 22, endHour: 2 } },
 ];
+// Real APNs device tokens are 32 bytes — 64 hex characters (build 11 sends lowercase).
+const TOKEN = 'a1b2c3d4'.repeat(8);
+const TOKEN_2 = 'ffff0000'.repeat(8);
 function validBody(activities = ACTIVITIES) {
-  return { apnsToken: 'a1b2c3d4e5f6', home: { lat: 25.1627, lon: 55.2077 }, activities };
+  return { apnsToken: TOKEN, home: { lat: 25.1627, lon: 55.2077 }, activities };
 }
 
 const put = (app, body, id = DEVICE_ID) => supertest(app).put(`/api/v1/devices/${id}`).send(body);
@@ -78,7 +81,7 @@ test('PUT upserts the snapshot: 204, row shape, server-resolved timezone stored'
   assert.equal(res.status, 204);
   const row = db.rows.get(DEVICE_ID);
   assert.ok(row, 'row exists');
-  assert.equal(row.apns_token, 'a1b2c3d4e5f6');
+  assert.equal(row.apns_token, TOKEN);
   // Stored at 2 dp, not the request's 25.1627/55.2077 (ADR-0010 Coarse ruling).
   assert.equal(row.home_lat, 25.16);
   assert.equal(row.home_lon, 55.21);
@@ -233,12 +236,77 @@ test('a re-opt-in PUT after DELETE restores a token into the SAME row', async ()
   assert.equal(db.rows.get(DEVICE_ID).apns_token, null);
 
   const body = validBody();
-  body.apnsToken = 'ffff0000';
+  body.apnsToken = TOKEN_2;
   const res = await put(app, body);
   assert.equal(res.status, 204);
   assert.equal(db.rows.size, 1, 'same row — no second row on re-opt-in');
   const row = db.rows.get(DEVICE_ID);
-  assert.equal(row.apns_token, 'ffff0000', 'fresh token lands in the kept row');
+  assert.equal(row.apns_token, TOKEN_2, 'fresh token lands in the kept row');
   assert.deepStrictEqual(row.last_digest_date, new Date(2026, 7, 1),
     'history survives the whole opt-out/re-opt-in round trip');
+});
+
+// --- field caps and NUL rejection (devices route only) ---
+test('the device id must be a UUID — any letter case (build 11 sends uppercase)', async () => {
+  const { app, db } = makeApp();
+  const upper = 'E621E1F8-C36C-495A-93FC-0C247A3E6E5F';
+  assert.equal((await put(app, validBody(), upper)).status, 204);
+  assert.ok(db.rows.has(upper), 'the id is stored exactly as sent');
+  for (const bad of ['x'.repeat(5000), 'not-a-uuid', `${DEVICE_ID}0`, DEVICE_ID.replace(/-/g, '')]) {
+    const res = await put(app, validBody(), bad);
+    assert.equal(res.status, 400, bad.slice(0, 40));
+    assert.deepStrictEqual(res.body.errors.map((e) => e.path), ['deviceId']);
+  }
+});
+
+test('apnsToken must be 64–200 hex characters', async () => {
+  const { app } = makeApp();
+  for (const bad of ['ab', 'a'.repeat(63), 'a'.repeat(201)]) {
+    const body = validBody();
+    body.apnsToken = bad;
+    const res = await put(app, body);
+    assert.equal(res.status, 400, `length ${bad.length}`);
+    assert.deepStrictEqual(res.body.errors.map((e) => e.path), ['apnsToken']);
+  }
+  for (const good of ['a'.repeat(64), 'A1'.repeat(100)]) {
+    const body = validBody();
+    body.apnsToken = good;
+    assert.equal((await put(app, body)).status, 204, `length ${good.length}`);
+  }
+});
+
+test('activity id is capped at 128 characters and label at 500', async () => {
+  const { app, db } = makeApp();
+  const long = [{ ...ACTIVITIES[0], id: 'i'.repeat(129), label: 'l'.repeat(501) }];
+  const res = await put(app, validBody(long));
+  assert.equal(res.status, 400);
+  assert.deepStrictEqual(res.body.errors.map((e) => e.path).sort(), ['activities[0].id', 'activities[0].label']);
+  assert.equal(db.rows.size, 0);
+
+  const atCap = [{ ...ACTIVITIES[0], id: 'i'.repeat(128), label: 'l'.repeat(500) }];
+  assert.equal((await put(app, validBody(atCap))).status, 204);
+});
+
+test('a NUL character anywhere in the snapshot → 400 at that field, nothing stored', async () => {
+  const { app, db } = makeApp();
+  const cases = [
+    [{ ...ACTIVITIES[0], label: 'Cyc\u0000ling' }, 'activities[0].label'],
+    [{ ...ACTIVITIES[0], id: 'cyc\u0000' }, 'activities[0].id'],
+    [{ ...ACTIVITIES[0], displayMetrics: ['temp', 'wind\u0000Speed'] }, 'activities[0].displayMetrics[1]'],
+    [{ ...ACTIVITIES[0], extra: { note: 'a\u0000b' } }, 'activities[0].extra.note'],
+    [{ ...ACTIVITIES[0], extra: { ['k\u0000']: 1 } }, 'activities[0].extra'],
+  ];
+  for (const [activity, path] of cases) {
+    const res = await put(app, validBody([activity]));
+    assert.equal(res.status, 400, path);
+    assert.ok(res.body.errors.some((e) => e.path === path && /NUL/.test(e.message)), path);
+  }
+  assert.equal(db.rows.size, 0);
+});
+
+test('a non-UUID device id on DELETE is 204 and touches nothing', async () => {
+  const { app, db } = makeApp();
+  const res = await supertest(app).delete('/api/v1/devices/not%00a-uuid');
+  assert.equal(res.status, 204);
+  assert.equal(db.queries.length, 0);
 });

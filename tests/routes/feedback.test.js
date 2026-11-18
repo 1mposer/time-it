@@ -232,3 +232,14 @@ test('db failure → 500 with the uniform envelope', async () => {
   assert.equal(res.status, 500);
   assert.deepStrictEqual(res.body, { errors: [{ message: 'Internal server error' }] });
 });
+
+test('a NUL character in any feedback string → 400 at that field, nothing stored', async () => {
+  const { app, db } = makeApp();
+  for (const field of ['message', 'deviceId', 'appVersion', 'build', 'iosVersion']) {
+    const res = await post(app, validBody({ [field]: 'ab\u0000c' }));
+    assert.equal(res.status, 400, field);
+    assert.ok(res.body.errors.some((e) => e.path === field && /NUL/.test(e.message)), field);
+  }
+  assert.equal(db.inserted.length, 0);
+  assert.equal(db.queries.length, 0, 'validation runs before any query');
+});
