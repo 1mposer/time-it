@@ -1,7 +1,11 @@
 // Device-snapshot routes for the push path (ADR-0006).
 // PUT /api/v1/devices/:deviceId — full-snapshot upsert, last-write-wins. Home
 // coords are rounded to 2 dp at write (ADR-0010 coarse-location ruling);
-// last_digest_date survives re-upserts.
+// last_digest_date survives re-upserts. Order: validate → per-IP new-row
+// limit (a PUT that would create a row counts; DEVICE_NEW_ROWS_PER_HOUR,
+// default 10, refused with 429 only under RATE_LIMIT_MODE=enforce) → timezone
+// lookup through the shared cache (stale allowed, keyed on the client) →
+// release the token from any other row (blank, never delete) → upsert → 204.
 // DELETE /api/v1/devices/:deviceId — deactivate: blanks the APNs token but
 // keeps the row (ADR-0010 never-erase). Idempotent, never creates a row. Both
 // return 204. No auth — the deviceId is an unguessable client-minted UUID
@@ -12,6 +16,10 @@ const { getCachedWeather } = require('../services/weatherCache');
 const defaultDb = require('../db');
 const { validateActivities, isFiniteNumber } = require('./validateActivities');
 const { sendRouteError } = require('./errorEnvelope');
+const { createRateLimiter, rateLimitMode, readLimit } = require('../middleware/rateLimit');
+
+const HOUR_MS = 60 * 60 * 1000;
+const DEFAULT_NEW_ROWS_PER_HOUR = 10;
 
 // The device id is the client-minted install UUID, in either letter case.
 const DEVICE_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -95,8 +103,26 @@ function validateDeviceUpsert(deviceId, body) {
   return errors;
 }
 
-function createDevicesRouter({ getWeather = getCachedWeather, db = defaultDb } = {}) {
+function createDevicesRouter({
+  getWeather = getCachedWeather,
+  db = defaultDb,
+  newRowsPerHour = readLimit('DEVICE_NEW_ROWS_PER_HOUR', DEFAULT_NEW_ROWS_PER_HOUR),
+  rateLimitMode: mode = rateLimitMode(),
+  now = Date.now,
+  log = console.log,
+} = {}) {
   const router = express.Router();
+
+  // Counts only PUTs that would create a row; answers 429 itself in enforce
+  // mode, otherwise logs and lets the PUT through.
+  const newRowLimiter = createRateLimiter({
+    name: 'device-new-rows-hour', limit: newRowsPerHour, windowMs: HOUR_MS, mode, now, log,
+  });
+  const admitNewRow = (req, res) => {
+    let admitted = false;
+    newRowLimiter(req, res, () => { admitted = true; });
+    return admitted;
+  };
 
   router.put('/devices/:deviceId', async (req, res) => {
     const { deviceId } = req.params;
@@ -106,10 +132,20 @@ function createDevicesRouter({ getWeather = getCachedWeather, db = defaultDb } =
     if (errors.length > 0) return res.status(400).json({ errors });
 
     try {
+      const existing = await db.query('SELECT 1 FROM devices WHERE device_id = $1', [deviceId]);
+      if (existing.rows.length === 0 && !admitNewRow(req, res)) return;
+
       const homeLat = Math.round(body.home.lat * 100) / 100;
       const homeLon = Math.round(body.home.lon * 100) / 100;
 
-      const { timezone } = await getWeather(homeLat, homeLon);
+      const { timezone } = await getWeather(homeLat, homeLon, { allowStale: true, clientKey: req.ip });
+
+      // One tokened row per APNs token: any other row holding it is blanked
+      // (never deleted — ADR-0010).
+      await db.query(
+        'UPDATE devices SET apns_token = NULL, updated_at = now() WHERE apns_token = $1 AND device_id <> $2',
+        [body.apnsToken, deviceId]
+      );
 
       await db.query(
         `INSERT INTO devices (device_id, apns_token, home_lat, home_lon, timezone, activities, updated_at)

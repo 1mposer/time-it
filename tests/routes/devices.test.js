@@ -32,6 +32,26 @@ function makeFakeDb() {
         });
         return { rows: [] };
       }
+      if (text.startsWith('SELECT')) {
+        // The new-row check: does a row with this device_id exist?
+        assert.match(text, /^SELECT 1 FROM devices WHERE device_id = \$1$/);
+        return { rows: rows.has(params[0]) ? [{ '?column?': 1 }] : [] };
+      }
+      if (text.startsWith('UPDATE devices SET apns_token = NULL') && text.includes('WHERE apns_token = $1')) {
+        // Token uniqueness: blank (never delete — ADR-0010) every OTHER row
+        // holding this token.
+        assert.match(text, /WHERE apns_token = \$1 AND device_id <> \$2$/);
+        const [token, deviceId] = params;
+        let rowCount = 0;
+        for (const row of rows.values()) {
+          if (row.apns_token === token && row.device_id !== deviceId) {
+            row.apns_token = null;
+            row.updated_at = new Date();
+            rowCount += 1;
+          }
+        }
+        return { rows: [], rowCount };
+      }
       if (text.startsWith('UPDATE devices SET apns_token = NULL')) {
         // Deactivate (ADR-0010): an UPDATE matches zero rows for an unknown
         // device_id — it must never create one.
@@ -50,10 +70,11 @@ function makeFakeDb() {
 const DUBAI_WEATHER = { forecastStart: '2026-08-01T02:00:00Z', timezone: 'Asia/Dubai', hours: [] };
 const happyGetWeather = async () => DUBAI_WEATHER;
 
-function makeApp({ getWeather = happyGetWeather, db = makeFakeDb() } = {}) {
+function makeApp({ getWeather = happyGetWeather, db = makeFakeDb(), ...limits } = {}) {
   const app = express();
+  app.set('trust proxy', 1);
   app.use(express.json());
-  app.use('/api/v1', createDevicesRouter({ getWeather, db }));
+  app.use('/api/v1', createDevicesRouter({ getWeather, db, ...limits }));
   return { app, db };
 }
 
@@ -309,4 +330,100 @@ test('a non-UUID device id on DELETE is 204 and touches nothing', async () => {
   const res = await supertest(app).delete('/api/v1/devices/not%00a-uuid');
   assert.equal(res.status, 204);
   assert.equal(db.queries.length, 0);
+});
+
+// --- token uniqueness (one tokened row per APNs token) ---
+const uuid = (n) => `00000000-0000-4000-8000-${n.toString(16).padStart(12, '0')}`;
+
+test('a second deviceId claiming the same token leaves exactly one tokened row; the other row is kept', async () => {
+  const { app, db } = makeApp();
+  const other = uuid(1);
+  assert.equal((await put(app, validBody(), other)).status, 204);
+  assert.equal((await put(app, validBody(), DEVICE_ID)).status, 204);
+
+  const tokened = [...db.rows.values()].filter((r) => r.apns_token === TOKEN);
+  assert.deepStrictEqual(tokened.map((r) => r.device_id), [DEVICE_ID]);
+  assert.equal(db.rows.size, 2, 'the earlier row is blanked, never deleted (ADR-0010)');
+  assert.equal(db.rows.get(other).apns_token, null);
+  assert.deepStrictEqual(db.rows.get(other).activities, ACTIVITIES);
+
+  const release = db.queries.filter((q) => q.text.includes('WHERE apns_token = $1'));
+  assert.deepStrictEqual(release.at(-1).params, [TOKEN, DEVICE_ID]);
+});
+
+test('re-upserting a device with its own token keeps that token', async () => {
+  const { app, db } = makeApp();
+  await put(app, validBody());
+  await put(app, validBody());
+  assert.equal(db.rows.get(DEVICE_ID).apns_token, TOKEN);
+});
+
+// --- per-IP new-row limit ---
+const putFrom = (app, ip, id, body = validBody()) =>
+  supertest(app).put(`/api/v1/devices/${id}`).set('X-Forwarded-For', ip).send(body);
+
+test('enforce: the 11th new deviceId from one IP in an hour is refused with 429 before any provider call', async () => {
+  let providerCalls = 0;
+  const getWeather = async () => { providerCalls += 1; return DUBAI_WEATHER; };
+  const { app, db } = makeApp({ getWeather, newRowsPerHour: 10, rateLimitMode: 'enforce', now: () => 0, log: () => {} });
+  for (let i = 0; i < 10; i++) {
+    assert.equal((await putFrom(app, '203.0.113.7', uuid(i), validBody([]))).status, 204, `row ${i}`);
+  }
+  const res = await putFrom(app, '203.0.113.7', uuid(10), validBody([]));
+  assert.equal(res.status, 429);
+  assert.equal(res.body.errors.length, 1);
+  assert.equal(typeof res.body.errors[0].message, 'string');
+  assert.equal(providerCalls, 10, 'the refused PUT made no provider call');
+  assert.equal(db.rows.has(uuid(10)), false);
+
+  assert.equal((await putFrom(app, '203.0.113.7', uuid(3), validBody([]))).status, 204,
+    'a re-upsert of an existing row from that IP is not counted');
+  assert.equal((await putFrom(app, '198.51.100.9', uuid(11), validBody([]))).status, 204,
+    'another IP has its own count');
+});
+
+test('enforce: the new-row count resets with the next hour', async () => {
+  let clock = 0;
+  const { app } = makeApp({ newRowsPerHour: 1, rateLimitMode: 'enforce', now: () => clock, log: () => {} });
+  assert.equal((await putFrom(app, '203.0.113.7', uuid(1))).status, 204);
+  assert.equal((await putFrom(app, '203.0.113.7', uuid(2))).status, 429);
+  clock += 60 * 60 * 1000;
+  assert.equal((await putFrom(app, '203.0.113.7', uuid(2))).status, 204);
+});
+
+test('a new-row PUT that fails at the provider still used its slot (counted at the check)', async () => {
+  let fail = true;
+  const getWeather = async () => { if (fail) throw new UpstreamError('down'); return DUBAI_WEATHER; };
+  const { app } = makeApp({ getWeather, newRowsPerHour: 1, rateLimitMode: 'enforce', now: () => 0, log: () => {} });
+  assert.equal((await putFrom(app, '203.0.113.7', uuid(1))).status, 502);
+  fail = false;
+  assert.equal((await putFrom(app, '203.0.113.7', uuid(1))).status, 429);
+});
+
+test('observe (the default mode): an over-limit new row is accepted and logged', async () => {
+  const lines = [];
+  const { app, db } = makeApp({ newRowsPerHour: 1, rateLimitMode: 'observe', now: () => 0, log: (l) => lines.push(l) });
+  assert.equal((await putFrom(app, '203.0.113.7', uuid(1))).status, 204);
+  assert.equal((await putFrom(app, '203.0.113.7', uuid(2))).status, 204);
+  assert.ok(db.rows.has(uuid(2)));
+  assert.equal(lines.length, 1);
+  assert.doesNotMatch(lines[0], /203\.0\.113\.7/, 'never logs an address');
+});
+
+// --- PUT order and the timezone lookup ---
+test('PUT order: validate → new-row check → cached timezone lookup (stale allowed, client keyed) → token release → upsert', async () => {
+  const events = [];
+  const db = makeFakeDb();
+  const inner = db.query;
+  db.query = async (text, params) => {
+    events.push(text.split(/\s+/).slice(0, 2).join(' ') + (text.includes('WHERE apns_token = $1') ? ' release' : ''));
+    return inner(text, params);
+  };
+  const lookups = [];
+  const getWeather = async (lat, lon, options) => { events.push('weather'); lookups.push([lat, lon, options]); return DUBAI_WEATHER; };
+  const { app } = makeApp({ getWeather, db });
+  const res = await putFrom(app, '203.0.113.7', DEVICE_ID);
+  assert.equal(res.status, 204);
+  assert.deepStrictEqual(events, ['SELECT 1', 'weather', 'UPDATE devices release', 'INSERT INTO']);
+  assert.deepStrictEqual(lookups, [[25.16, 55.21, { allowStale: true, clientKey: '203.0.113.7' }]]);
 });
