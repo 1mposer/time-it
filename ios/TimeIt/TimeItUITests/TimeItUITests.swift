@@ -2089,11 +2089,16 @@ final class TimeItUITests: XCTestCase {
         editor.typeText("Add wind direction to the cards")
         XCTAssertTrue(send.isEnabled)
         send.tap()
-        // Read at once: over the Settings sheet, waitForExistence's first
-        // poll lands after the 1.2 s confirmation has already dismissed.
+        // Polled with `exists`: over the Settings sheet, waitForExistence
+        // missed the 1.2 s confirmation every time, while a direct read
+        // sees it.
         let confirmation = app.staticTexts["feedback.success"]
-        XCTAssertTrue(confirmation.exists || confirmation.waitForExistence(timeout: 5),
-                      "success shows a brief confirmation")
+        let deadline = Date().addingTimeInterval(5)
+        var confirmed = confirmation.exists
+        while !confirmed && Date() < deadline {
+            confirmed = confirmation.exists
+        }
+        XCTAssertTrue(confirmed, "success shows a brief confirmation")
         XCTAssertTrue(app.staticTexts["feedback.success"].waitForNonExistence(timeout: 5),
                       "then the sheet dismisses itself")
         XCTAssertTrue(app.buttons["settings.feedback.suggestion"].isHittable, "back on Settings")
