@@ -1,7 +1,9 @@
 // Postgres layer over DATABASE_URL (ADR-0006). `query` is a lazy pool
 // passthrough (no connection until the first query) and `initDb()` idempotently
 // creates the tables: devices (one row per opted-in install; NULL apns_token =
-// deactivated for push — rows are never deleted, ADR-0010 never-erase),
+// deactivated for push — rows are never deleted, ADR-0010 never-erase;
+// token_last_ok_at = when APNs last accepted a push to the token, backfilled
+// at boot for rows that have received a push),
 // notification_state (the detector's dedup ledger), and suggestions (beta
 // feedback inbox — deliberately no FK to devices; `kind` suggestion | liked,
 // added by a re-runnable ALTER that backfills existing rows as 'suggestion').
@@ -43,6 +45,17 @@ async function initDb() {
       notified_at TIMESTAMPTZ NOT NULL DEFAULT now(),
       PRIMARY KEY (device_id, activity_id, bucket_date)
     );
+  `);
+  // When APNs last accepted a push to the row's token (set by the jobs).
+  await query('ALTER TABLE devices ADD COLUMN IF NOT EXISTS token_last_ok_at TIMESTAMPTZ;');
+  // Re-runnable backfill, only where NULL: a tokened row that has received a
+  // digest or an alert is marked as accepted at its last update.
+  await query(`
+    UPDATE devices d SET token_last_ok_at = d.updated_at
+    WHERE d.token_last_ok_at IS NULL
+      AND d.apns_token IS NOT NULL
+      AND (d.last_digest_date IS NOT NULL
+           OR EXISTS (SELECT 1 FROM notification_state n WHERE n.device_id = d.device_id));
   `);
   await query(`
     CREATE TABLE IF NOT EXISTS suggestions (
