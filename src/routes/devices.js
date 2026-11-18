@@ -31,18 +31,25 @@ const MAX_LABEL_CHARS = 500;
 const isDeviceId = (value) => typeof value === 'string' && DEVICE_ID_RE.test(value);
 
 // Pushes an error for every string (value or object key) under `value` that
-// contains a NUL character — Postgres text and JSONB cannot store one.
-function collectNulErrors(value, path, errors) {
-  if (typeof value === 'string') {
-    if (value.includes('\u0000')) errors.push({ path, message: `${path} must not contain NUL characters` });
-  } else if (Array.isArray(value)) {
-    value.forEach((item, i) => collectNulErrors(item, `${path}[${i}]`, errors));
-  } else if (value !== null && typeof value === 'object') {
-    for (const [key, item] of Object.entries(value)) {
-      if (key.includes('\u0000')) {
-        errors.push({ path, message: `${path} must not contain NUL characters in its keys` });
-      } else {
-        collectNulErrors(item, path === '' ? key : `${path}.${key}`, errors);
+// contains a NUL character — Postgres text and JSONB cannot store one. Walks
+// with an explicit stack, so nesting depth never touches the call stack.
+function collectNulErrors(root, rootPath, errors) {
+  const stack = [[root, rootPath]];
+  while (stack.length > 0) {
+    const [value, path] = stack.pop();
+    if (typeof value === 'string') {
+      if (value.includes('\u0000')) errors.push({ path, message: `${path} must not contain NUL characters` });
+    } else if (Array.isArray(value)) {
+      for (let i = value.length - 1; i >= 0; i--) stack.push([value[i], `${path}[${i}]`]);
+    } else if (value !== null && typeof value === 'object') {
+      const entries = Object.entries(value);
+      for (let i = entries.length - 1; i >= 0; i--) {
+        const [key, item] = entries[i];
+        if (key.includes('\u0000')) {
+          errors.push({ path, message: `${path} must not contain NUL characters in its keys` });
+        } else {
+          stack.push([item, `${path}.${key}`]);
+        }
       }
     }
   }

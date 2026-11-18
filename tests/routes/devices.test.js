@@ -28,6 +28,8 @@ function makeFakeDb() {
           timezone,
           activities: JSON.parse(activitiesJson),
           last_digest_date: existing ? existing.last_digest_date : null,
+          // The upsert's SET list never names token_last_ok_at (pinned below).
+          token_last_ok_at: existing ? existing.token_last_ok_at : null,
           updated_at: new Date(),
         });
         return { rows: [] };
@@ -426,4 +428,28 @@ test('PUT order: validate → new-row check → cached timezone lookup (stale al
   assert.equal(res.status, 204);
   assert.deepStrictEqual(events, ['SELECT 1', 'weather', 'UPDATE devices release', 'INSERT INTO']);
   assert.deepStrictEqual(lookups, [[25.16, 55.21, { allowStale: true, clientKey: '203.0.113.7' }]]);
+});
+
+test('a deeply nested snapshot is answered (no stack overflow in the NUL scan)', async () => {
+  const { app } = makeApp();
+  const depth = 20000;
+  const nested = `${'['.repeat(depth)}"a\\u0000"${']'.repeat(depth)}`;
+  const activity = JSON.stringify({ ...ACTIVITIES[0], extra: 'X' }).replace('"X"', nested);
+  const raw = `{"apnsToken":"${TOKEN}","home":{"lat":25.16,"lon":55.21},"activities":[${activity}]}`;
+  const res = await supertest(app).put(`/api/v1/devices/${DEVICE_ID}`).set('Content-Type', 'application/json').send(raw);
+  assert.equal(res.status, 400);
+  assert.ok(res.body.errors.some((e) => e.path.startsWith('activities[0].extra[0]') && /NUL/.test(e.message)));
+});
+
+test('token_last_ok_at survives a re-upsert, including one with a changed token', async () => {
+  const { app, db } = makeApp();
+  await put(app, validBody());
+  const proven = new Date('2026-11-01T08:00:00Z');
+  db.rows.get(DEVICE_ID).token_last_ok_at = proven;
+  const body = validBody();
+  body.apnsToken = TOKEN_2;
+  assert.equal((await put(app, body)).status, 204);
+  assert.deepStrictEqual(db.rows.get(DEVICE_ID).token_last_ok_at, proven);
+  const upsert = db.queries.filter((q) => q.text.includes('INSERT INTO devices')).at(-1);
+  assert.doesNotMatch(upsert.text, /token_last_ok_at/, 'the upsert leaves the column alone');
 });

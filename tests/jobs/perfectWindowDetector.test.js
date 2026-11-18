@@ -374,11 +374,13 @@ test('one device failing never stops the pass', async () => {
   assert.equal(sent[0].token, 'healthy-token');
 });
 
-test('a dormant (empty) snapshot evaluates to [] and sends nothing', async () => {
+test('a dormant (empty) snapshot is never evaluated and sends nothing', async () => {
+  let evaluated = false;
   const { sent } = await runPass({
     rows: [makeDevice({ activities: [] })],
-    results: (hours, activities) => { assert.deepStrictEqual(activities, []); return []; },
+    results: () => { evaluated = true; return []; },
     nowIso: '2026-08-01T02:30:00Z',
   });
+  assert.equal(evaluated, false, 'dormant rows are filtered in SQL, before any weather call');
   assert.equal(sent.length, 0);
 });
