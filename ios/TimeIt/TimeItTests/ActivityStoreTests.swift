@@ -156,6 +156,31 @@ final class ActivityStoreTests: XCTestCase {
         XCTAssertTrue(makeStore().activities.isEmpty)
     }
 
+    func testACorruptStoredListLeavesStorageByteIdentical() {
+        let raw = Data(#"[{"id":"padel","label":"Padel","newField":"#.utf8)
+        defaults.set(raw, forKey: ActivityStore.storageKey)
+
+        let store = makeStore()
+        _ = makeStore()  // a second launch must not overwrite it either
+
+        XCTAssertTrue(store.activities.isEmpty)
+        XCTAssertEqual(defaults.data(forKey: ActivityStore.storageKey), raw,
+                       "a failed decode never overwrites the stored list")
+        XCTAssertEqual(defaults.data(forKey: ActivityStore.recoveryKey), raw,
+                       "the raw value is kept under the recovery key")
+    }
+
+    func testAnAddAfterAFailedDecodeSavesTheNewListAndKeepsTheRecoveryCopy() {
+        let raw = Data("not json".utf8)
+        defaults.set(raw, forKey: ActivityStore.storageKey)
+        let store = makeStore()
+
+        store.add(makeActivity(id: "padel"))
+
+        XCTAssertEqual(makeStore().activities.map(\.id), ["padel"], "the user's new list persists")
+        XCTAssertEqual(defaults.data(forKey: ActivityStore.recoveryKey), raw)
+    }
+
     // MARK: soft quantity cap
 
     func testAddIsRefusedAtTheSoftCap() {

@@ -242,7 +242,10 @@ final class DeviceRegistration: ObservableObject {
     /// never a fallback constant (ADR-0006: no fallback-location push); with
     /// neither, skip and let the next trigger retry.
     private func upsert() async {
-        guard isEnabled, let token = apnsToken, let home = snapshotHome() else { return }
+        // A stored list that failed to decode is not the user's list — an
+        // empty snapshot from it would wipe the server copy.
+        guard isEnabled, !store.loadFailed,
+              let token = apnsToken, let home = snapshotHome() else { return }
         let body = DeviceSnapshotBody(apnsToken: token,
                                       home: home,
                                       activities: liveActivityInputs())

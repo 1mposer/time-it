@@ -10,6 +10,10 @@ final class ActivityStore: ObservableObject {
 
     static let storageKey = "authoredActivities"
 
+    /// Where a stored list that no longer decodes is kept, byte for byte, so
+    /// a failed decode never destroys the user's Activities.
+    static let recoveryKey = "authoredActivities.undecodable"
+
     /// The build-10 purge's stored marker (owner ruling 2026-11-11): set once
     /// the purge has run, on every load path, so it runs exactly once per
     /// install. A fixed key — never the bundle version, which App Store
@@ -32,6 +36,12 @@ final class ActivityStore: ObservableObject {
     /// push registration reads it to send one empty snapshot (the server
     /// goes dormant; the device row is never deleted, ADR-0010).
     private(set) var purgedOnLoad = false
+
+    /// True while the list on screen is a stand-in for a stored list that
+    /// failed to decode — the push registration then sends no snapshot, so
+    /// a decode failure never empties the server copy. The next saved edit
+    /// clears it.
+    private(set) var loadFailed = false
 
     private let defaults: UserDefaults
     /// First-load contents when nothing is persisted. Production passes
@@ -119,9 +129,12 @@ final class ActivityStore: ObservableObject {
 
     // MARK: persistence
 
-    /// First launch (no stored data) and corrupt decodes land on the seam's
-    /// `seeds` — empty in production. A persisted EMPTY list is a user
-    /// choice, not a first launch — never re-seed it.
+    /// First launch (no stored data) lands on the seam's `seeds` — empty in
+    /// production. A persisted EMPTY list is a user choice, not a first
+    /// launch — never re-seed it. A stored list that no longer decodes is
+    /// never overwritten: it is copied, byte for byte, to `recoveryKey`, the
+    /// store shows `seeds` in memory only, and `loadFailed` holds the push
+    /// snapshot back until the user's own next edit is saved.
     private func load() {
         guard let data = defaults.data(forKey: Self.storageKey) else {
             activities = seeds
@@ -133,8 +146,9 @@ final class ActivityStore: ObservableObject {
             activities = Self.purgingLegacySeeds(decoded)
             if activities.count != decoded.count { persist() }
         } catch {
+            defaults.set(data, forKey: Self.recoveryKey)
+            loadFailed = true
             activities = seeds
-            persist()
         }
     }
 
@@ -152,5 +166,6 @@ final class ActivityStore: ObservableObject {
     private func persist() {
         guard let data = try? JSONEncoder().encode(activities) else { return }
         defaults.set(data, forKey: Self.storageKey)
+        loadFailed = false
     }
 }
