@@ -144,24 +144,27 @@ test('the row limit defaults to 2,000 and reads JOB_PASS_ROW_LIMIT', async () =>
   }
 });
 
-// --- the per-tick cell budget ---
-test('with a budget of 2 and 3 cells, the proven-token cell is fetched first and the third is skipped', async () => {
+// --- the per-tick cell budget (never-proven rows only) ---
+const PROVEN = new Date('2026-07-15T00:00:00Z');
+
+test('with a budget of 1, the proven cell is read without drawing on it; the second never-proven cell is skipped', async () => {
   const rows = [
     device('unproven-a', { home_lat: 1, updated_at: new Date('2026-07-20T00:00:00Z') }),
-    device('proven', { home_lat: 2, token_last_ok_at: new Date('2026-07-15T00:00:00Z') }),
+    device('proven', { home_lat: 2, token_last_ok_at: PROVEN }),
     device('unproven-b', { home_lat: 3 }),
   ];
   const db = makeDb(rows);
   const { calls, getWeather } = weatherSpy();
-  const budget = createTickBudget({ cellLimit: 2 });
+  const budget = createTickBudget({ cellLimit: 1 });
   const { result: stats, lines } = await quietly(() => makeJobs({ db, getWeather }).detector.runDetectorPass({ budget }));
   assert.deepStrictEqual(calls, ['2,55.21', '1,55.21']);
   assert.equal(stats.fetched, 2);
+  assert.equal(stats.provenCells, 1);
   assert.equal(stats.budgetHit, true);
   assert.equal(stats.rowLimitHit, false);
   const budgetLines = lines.error.filter((l) => l.includes('job budget reached'));
   assert.equal(budgetLines.length, 1);
-  assert.match(budgetLines[0], /\b2\b/, 'the line carries the counts');
+  assert.match(budgetLines[0], /\b1 rows skipped\b/, 'the line carries the counts');
 });
 
 test('a cell already read in the tick is a free hit; rows sharing a cell all proceed', async () => {
@@ -184,14 +187,83 @@ test('the budget is shared by the digest and detector passes of one tick', async
   const budget = createTickBudget({ cellLimit: 2 });
   const digestStats = await jobs.digest.runDigestPass({ budget });
   assert.equal(digestStats.fetched, 2);
-  rows.push(device('c', { home_lat: 3, token_last_ok_at: new Date('2026-07-01T00:00:00Z') }));
+  rows.push(device('c', { home_lat: 3 }));
   const { result: detectorStats } = await quietly(() => jobs.detector.runDetectorPass({ budget }));
   assert.deepStrictEqual(calls, ['1,55.21', '2,55.21', '1,55.21', '2,55.21'],
-    'the detector re-reads the digest\'s cells for free and cannot fetch a third');
+    'the detector re-reads the digest\'s cells for free and cannot fetch a third never-proven cell');
   assert.equal(detectorStats.fetched, 0);
   assert.equal(detectorStats.cacheHits, 2);
   assert.equal(detectorStats.budgetHit, true);
 });
+
+test('with the budget exhausted by never-proven digest-band rows, proven rows in the detector pass are still read', async () => {
+  const rows = [device('a', { home_lat: 1 }), device('b', { home_lat: 2 })];
+  const db = makeDb(rows);
+  const { calls, getWeather } = weatherSpy();
+  const jobs = makeJobs({ db, getWeather });
+  const budget = createTickBudget({ cellLimit: 1 });
+  await quietly(() => jobs.digest.runDigestPass({ budget }));
+  assert.deepStrictEqual(calls, ['1,55.21'], 'the digest spent the whole budget');
+  rows.push(device('p', { home_lat: 5, token_last_ok_at: PROVEN }));
+  const { result: stats } = await quietly(() => jobs.detector.runDetectorPass({ budget }));
+  // a's digest push was accepted, so a is now proven too (and more recently).
+  assert.deepStrictEqual(calls.slice(1), ['1,55.21', '5,55.21'], 'both proven rows read; b stays skipped');
+  assert.equal(stats.provenCells, 1);
+  assert.equal(stats.budgetHit, true);
+});
+
+test('a never-proven row in a cell a proven row already read this tick costs nothing', async () => {
+  const rows = [
+    device('p', { home_lat: 5, token_last_ok_at: PROVEN }),
+    device('u-same-cell', { home_lat: 5, updated_at: new Date('2026-07-20T00:00:00Z') }),
+    device('v-new-cell', { home_lat: 7 }),
+  ];
+  const db = makeDb(rows);
+  const { calls, getWeather } = weatherSpy();
+  const budget = createTickBudget({ cellLimit: 1 });
+  const { result: stats } = await quietly(() => makeJobs({ db, getWeather }).detector.runDetectorPass({ budget }));
+  assert.deepStrictEqual(calls, ['5,55.21', '5,55.21', '7,55.21'], 'the one budget cell is still free for v');
+  assert.equal(stats.cacheHits, 1);
+  assert.equal(stats.provenCells, 1);
+  assert.equal(stats.budgetHit, false);
+});
+
+test('with the budget set to 0, proven rows are still read and never-proven rows in fresh cells are not', async () => {
+  process.env.JOB_TICK_CELL_BUDGET = '0';
+  let budget;
+  try {
+    budget = createTickBudget();
+  } finally {
+    delete process.env.JOB_TICK_CELL_BUDGET;
+  }
+  assert.equal(budget.cellLimit, 0, 'JOB_TICK_CELL_BUDGET=0 is accepted');
+  const rows = [device('p', { home_lat: 5, token_last_ok_at: PROVEN }), device('u', { home_lat: 7 })];
+  const db = makeDb(rows);
+  const { calls, getWeather } = weatherSpy();
+  const jobs = makeJobs({ db, getWeather });
+  const { result: digestStats } = await quietly(() => jobs.digest.runDigestPass({ budget }));
+  const { result: detectorStats } = await quietly(() => jobs.detector.runDetectorPass({ budget }));
+  assert.deepStrictEqual(calls, ['5,55.21', '5,55.21']);
+  assert.equal(digestStats.provenCells, 1);
+  assert.equal(detectorStats.cacheHits, 1, 'the proven cell is free in the second pass');
+  assert.equal(detectorStats.budgetHit, true);
+});
+
+for (const pass of ['digest', 'detector']) {
+  test(`${pass}: a row whose activities is not a JSON array is skipped and the pass continues`, async () => {
+    const db = makeDb([
+      device('malformed', { home_lat: 1, activities: { not: 'an array' } }),
+      device('good', { home_lat: 2 }),
+    ]);
+    const { calls, getWeather } = weatherSpy();
+    const sent = [];
+    const jobs = makeJobs({ db, getWeather, sendPush: async (t) => sent.push(t) });
+    const stats = pass === 'digest' ? await jobs.digest.runDigestPass() : await jobs.detector.runDetectorPass();
+    assert.deepStrictEqual(calls, ['2,55.21']);
+    assert.deepStrictEqual(sent, ['good-token']);
+    assert.equal(stats.failed, 0);
+  });
+}
 
 test('each tick gets a fresh budget, passed to both passes; the cell budget reads JOB_TICK_CELL_BUDGET', async () => {
   const seen = [];
@@ -294,11 +366,11 @@ for (const pass of ['digest', 'detector']) {
     const jobs = makeJobs({ db, getWeather: weatherSpy().getWeather });
     const stats = pass === 'digest' ? await jobs.digest.runDigestPass() : await jobs.detector.runDetectorPass();
     assert.deepStrictEqual(Object.keys(stats).sort(), [
-      'budgetHit', 'cacheHits', 'failed', 'fetched', 'ms', 'pushed', 'rowLimitHit',
+      'budgetHit', 'cacheHits', 'failed', 'fetched', 'ms', 'provenCells', 'pushed', 'rowLimitHit',
       'selected', 'skippedDormant', 'staleBlanked',
     ]);
     assert.deepStrictEqual({ ...stats, ms: 0 }, {
-      selected: 2, skippedDormant: 1, fetched: 1, cacheHits: 1, budgetHit: false, rowLimitHit: false,
+      selected: 2, skippedDormant: 1, fetched: 1, cacheHits: 1, provenCells: 0, budgetHit: false, rowLimitHit: false,
       pushed: 2, staleBlanked: 0, failed: 0, ms: 0,
     });
     assert.equal(typeof stats.ms, 'number');

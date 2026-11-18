@@ -15,19 +15,27 @@ const { readLimit } = require('../middleware/rateLimit');
 
 const DEFAULT_TICK_CELL_BUDGET = 500;
 
-// One tick's provider budget, shared by the digest and detector passes: at
-// most JOB_TICK_CELL_BUDGET distinct weather cells (2 dp keys) are read per
-// tick. A cell counts the first time either pass reads it; reading it again
-// in the same tick is free. Once the budget is spent, claim() refuses new
-// cells and the passes skip those rows.
-function createTickBudget({ cellLimit = readLimit('JOB_TICK_CELL_BUDGET', DEFAULT_TICK_CELL_BUDGET) } = {}) {
+// One tick's cell set and budget, shared by the digest and detector passes.
+// Every weather cell (2 dp key) read in the tick is recorded, and reading it
+// again — by any row, in either pass — is free. A row whose token APNs has
+// accepted (`proven`) always reads its cell and never draws on the budget;
+// never-proven rows may open at most JOB_TICK_CELL_BUDGET new cells per tick
+// (0 allowed), after which claim() refuses them and the passes skip those rows.
+function createTickBudget({
+  cellLimit = readLimit('JOB_TICK_CELL_BUDGET', DEFAULT_TICK_CELL_BUDGET, process.env, { allowZero: true }),
+} = {}) {
   const cells = new Set();
+  let unprovenCells = 0;
   return {
     cellLimit,
     get fetched() { return cells.size; },
-    claim(cell) {
+    get unprovenCells() { return unprovenCells; },
+    claim(cell, { proven = false } = {}) {
       if (cells.has(cell)) return 'hit';
-      if (cells.size >= cellLimit) return 'refused';
+      if (!proven) {
+        if (unprovenCells >= cellLimit) return 'refused';
+        unprovenCells += 1;
+      }
       cells.add(cell);
       return 'fetch';
     },

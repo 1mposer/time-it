@@ -7,13 +7,20 @@ const assert = require('node:assert/strict');
 
 const squash = (text) => text.replace(/\s+/g, ' ').trim();
 
+// jsonb_array_length raises on a non-array, and WHERE evaluation order is not
+// guaranteed, so the length is only taken inside a CASE on jsonb_typeof.
+const ACTIVITY_COUNT = String.raw`CASE WHEN jsonb_typeof\(activities\) = 'array' THEN jsonb_array_length\(activities\) ELSE 0 END`;
 const ROW_SELECT_CLAUSES = [
-  /^SELECT [a-z_, ]+ FROM devices WHERE /,
-  /WHERE apns_token IS NOT NULL AND jsonb_array_length\(activities\) > 0 /,
+  /^SELECT ([a-z_, ]+) FROM devices WHERE /,
+  new RegExp(`WHERE apns_token IS NOT NULL AND ${ACTIVITY_COUNT} > 0 `),
   / ORDER BY token_last_ok_at DESC NULLS LAST, updated_at DESC LIMIT \$1$/,
 ];
-const DORMANT_COUNT =
-  /^SELECT count\(\*\) AS dormant FROM devices WHERE apns_token IS NOT NULL AND jsonb_array_length\(activities\) = 0$/;
+const DORMANT_COUNT = new RegExp(
+  `^SELECT count\\(\\*\\) AS dormant FROM devices WHERE apns_token IS NOT NULL AND ${ACTIVITY_COUNT} = 0$`
+);
+
+// What the guarded expression evaluates to for a row.
+const activityCount = (row) => (Array.isArray(row.activities) ? row.activities.length : 0);
 
 const time = (value) => (value == null ? null : new Date(value).getTime());
 
@@ -25,12 +32,12 @@ function answerDevicesSelect(rows, text, params = []) {
   if (sql.startsWith('SELECT count(*)')) {
     assert.match(sql, DORMANT_COUNT);
     // pg returns a bigint count as a string.
-    return { rows: [{ dormant: String(tokened.filter((r) => r.activities.length === 0).length) }] };
+    return { rows: [{ dormant: String(tokened.filter((r) => activityCount(r) === 0).length) }] };
   }
   for (const clause of ROW_SELECT_CLAUSES) assert.match(sql, clause);
   const [limit] = params;
   assert.ok(Number.isInteger(limit) && limit > 0, `LIMIT parameter must be a positive integer, got ${limit}`);
-  const live = tokened.filter((r) => r.activities.length > 0);
+  const live = tokened.filter((r) => activityCount(r) > 0);
   // ORDER BY token_last_ok_at DESC NULLS LAST, updated_at DESC (Array sort is
   // stable, so equal keys keep their insertion order).
   const ordered = [...live].sort((a, b) => {
@@ -43,7 +50,9 @@ function answerDevicesSelect(rows, text, params = []) {
     }
     return (time(b.updated_at) ?? 0) - (time(a.updated_at) ?? 0);
   });
-  return { rows: ordered.slice(0, limit) };
+  // Only the selected columns come back, as pg returns them.
+  const columns = sql.match(ROW_SELECT_CLAUSES[0])[1].split(',').map((c) => c.trim());
+  return { rows: ordered.slice(0, limit).map((r) => Object.fromEntries(columns.map((c) => [c, r[c] ?? null]))) };
 }
 
 // The accepted-send bookkeeping each job issues; returns a result or null.

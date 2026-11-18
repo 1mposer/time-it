@@ -9,8 +9,9 @@
 // Limits (shared with the digest, see jobs/index.js): only live rows are
 // read (a token and at least one Activity), proven tokens first
 // (token_last_ok_at), at most JOB_PASS_ROW_LIMIT rows; weather reads draw on
-// the tick's cell budget; an accepted push sets token_last_ok_at; past a
-// majority of stale answers (more than 5 sends) the pass stops blanking.
+// the tick's cell budget (never-proven rows only); an accepted push sets
+// token_last_ok_at; past a majority of stale answers (more than 5 sends) the
+// pass stops blanking.
 // The pass returns its stats.
 
 const { localHour, bucketDate } = require('../weather/timeBoundary');
@@ -24,13 +25,13 @@ const RETENTION_DAYS = 2; // prune dedup rows older than today − 2
 const DEFAULT_PASS_ROW_LIMIT = 2000;
 const STALE_BREAKER_MIN_SENDS = 5;
 
-const SELECT_SQL = `SELECT device_id, apns_token, home_lat, home_lon, timezone, activities
+const SELECT_SQL = `SELECT device_id, apns_token, home_lat, home_lon, timezone, activities, token_last_ok_at
   FROM devices
-  WHERE apns_token IS NOT NULL AND jsonb_array_length(activities) > 0
+  WHERE apns_token IS NOT NULL AND CASE WHEN jsonb_typeof(activities) = 'array' THEN jsonb_array_length(activities) ELSE 0 END > 0
   ORDER BY token_last_ok_at DESC NULLS LAST, updated_at DESC
   LIMIT $1`;
 const DORMANT_COUNT_SQL = `SELECT count(*) AS dormant FROM devices
-  WHERE apns_token IS NOT NULL AND jsonb_array_length(activities) = 0`;
+  WHERE apns_token IS NOT NULL AND CASE WHEN jsonb_typeof(activities) = 'array' THEN jsonb_array_length(activities) ELSE 0 END = 0`;
 
 // Without a tick budget the pass fetches without a cap.
 const UNCAPPED = { claim: () => 'fetch' };
@@ -61,7 +62,7 @@ function createPerfectWindowDetectorJob({
   async function runDetectorPass({ budget = UNCAPPED } = {}) {
     const startedMs = now();
     const stats = {
-      selected: 0, skippedDormant: 0, fetched: 0, cacheHits: 0, budgetHit: false, rowLimitHit: false,
+      selected: 0, skippedDormant: 0, fetched: 0, cacheHits: 0, provenCells: 0, budgetHit: false, rowLimitHit: false,
       pushed: 0, staleBlanked: 0, failed: 0, ms: 0,
     };
     let budgetSkipped = 0;
@@ -79,16 +80,23 @@ function createPerfectWindowDetectorJob({
 
     for (const device of rows) {
       try {
-        // A cell already read in this pass is a cache hit and costs nothing.
+        // A cell already read in this tick is a cache hit and costs nothing; a
+        // proven row (token_last_ok_at set) never draws on the cell budget.
         const cell = cellKey(device.home_lat, device.home_lon);
-        const claim = seenCells.has(cell) ? 'hit' : budget.claim(cell);
+        const proven = device.token_last_ok_at != null;
+        const claim = seenCells.has(cell) ? 'hit' : budget.claim(cell, { proven });
         if (claim === 'refused') {
           stats.budgetHit = true;
           budgetSkipped += 1;
           continue;
         }
         seenCells.add(cell);
-        if (claim === 'hit') stats.cacheHits += 1; else stats.fetched += 1;
+        if (claim === 'hit') {
+          stats.cacheHits += 1;
+        } else {
+          stats.fetched += 1;
+          if (proven) stats.provenCells += 1;
+        }
 
         const { forecastStart, timezone, hours } = await getWeather(device.home_lat, device.home_lon);
         const results = evaluateAll(hours, device.activities);
@@ -172,7 +180,7 @@ function createPerfectWindowDetectorJob({
     if (stats.rowLimitHit || stats.budgetHit) {
       stats.budgetHit = true;
       console.error(`job budget reached: perfect-window detector pass — ${stats.selected} rows selected (row limit ${rowLimit}), `
-        + `${stats.fetched} cells fetched this pass, ${budgetSkipped} rows skipped by the tick cell budget`
+        + `${stats.fetched} cells fetched this pass (${stats.provenCells} for proven rows), ${budgetSkipped} rows skipped by the tick cell budget`
         + (budget.cellLimit === undefined ? '' : ` of ${budget.cellLimit}`));
     }
     stats.ms = now() - startedMs;
