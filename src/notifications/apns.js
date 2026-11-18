@@ -11,7 +11,19 @@ class StaleTokenError extends Error {
   }
 }
 
-const STALE_REASONS = new Set(['Unregistered', 'BadDeviceToken']);
+const PRODUCTION_HOST = 'api.push.apple.com';
+const SANDBOX_HOST = 'api.sandbox.push.apple.com';
+
+const apnsHost = (env) => (env.NODE_ENV === 'production' ? PRODUCTION_HOST : SANDBOX_HOST);
+
+// Unregistered is stale on either host. BadDeviceToken is stale only on the
+// production host: a production token sent to the sandbox host (or the
+// reverse) answers BadDeviceToken, so on the sandbox host it is a plain error
+// and nothing is blanked.
+function isStale(reason, host) {
+  if (reason === 'Unregistered') return true;
+  return reason === 'BadDeviceToken' && host === PRODUCTION_HOST;
+}
 
 // Pure env → apns2 client options. APNS_KEY is .p8 PEM content (literal "\n"
 // escapes are normalised); the push topic must equal the installed app's
@@ -26,26 +38,30 @@ function buildApnsConfig(env) {
     keyId: env.APNS_KEY_ID,
     signingKey: env.APNS_KEY.replace(/\\n/g, '\n'),
     defaultTopic: env.APNS_TOPIC || 'com.timeit.app.dev',
-    host: env.NODE_ENV === 'production' ? 'api.push.apple.com' : 'api.sandbox.push.apple.com',
+    host: apnsHost(env),
   };
 }
 
 function createApns2Transport() {
   const { ApnsClient, Notification } = require('apns2');
-  const client = new ApnsClient(buildApnsConfig(process.env));
+  const config = buildApnsConfig(process.env);
+  const client = new ApnsClient(config);
   return {
+    host: config.host,
     send: (apnsToken, { title, body, payload }) =>
       client.send(new Notification(apnsToken, { alert: { title, body }, data: payload })),
   };
 }
 
-function createPushSender({ transport } = {}) {
+// `host` defaults to the transport's own host; a transport without one is
+// treated as non-production.
+function createPushSender({ transport, host } = {}) {
   async function sendPush(apnsToken, message) {
     if (!transport) transport = createApns2Transport();
     try {
       await transport.send(apnsToken, message);
     } catch (err) {
-      if (err && STALE_REASONS.has(err.reason)) {
+      if (err && isStale(err.reason, host ?? transport.host)) {
         throw new StaleTokenError(`APNs token is stale (${err.reason})`);
       }
       throw err;
