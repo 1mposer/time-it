@@ -5,14 +5,38 @@
 // hours[startIndex].localDay (a nocturnal morning-tail carries the MORNING's
 // date). The dedup row is inserted before the push so a crash misses an
 // alert, never duplicates one.
+//
+// Limits (shared with the digest, see jobs/index.js): only live rows are
+// read (a token and at least one Activity), proven tokens first
+// (token_last_ok_at), at most JOB_PASS_ROW_LIMIT rows; weather reads draw on
+// the tick's cell budget; an accepted push sets token_last_ok_at; past a
+// majority of stale answers (more than 5 sends) the pass stops blanking.
+// The pass returns its stats.
 
 const { localHour, bucketDate } = require('../weather/timeBoundary');
 const { StaleTokenError } = require('../notifications/apns');
-const { hourLabel, rangeLabel } = require('./labels');
+const { hourLabel, rangeLabel, pushLabel } = require('./labels');
+const { readLimit } = require('../middleware/rateLimit');
 
 const MS_PER_HOUR = 3600 * 1000;
 const HORIZON_BUCKETS = 2; // alert on buckets 0–1 only
 const RETENTION_DAYS = 2; // prune dedup rows older than today − 2
+const DEFAULT_PASS_ROW_LIMIT = 2000;
+const STALE_BREAKER_MIN_SENDS = 5;
+
+const SELECT_SQL = `SELECT device_id, apns_token, home_lat, home_lon, timezone, activities
+  FROM devices
+  WHERE apns_token IS NOT NULL AND jsonb_array_length(activities) > 0
+  ORDER BY token_last_ok_at DESC NULLS LAST, updated_at DESC
+  LIMIT $1`;
+const DORMANT_COUNT_SQL = `SELECT count(*) AS dormant FROM devices
+  WHERE apns_token IS NOT NULL AND jsonb_array_length(activities) = 0`;
+
+// Without a tick budget the pass fetches without a cap.
+const UNCAPPED = { claim: () => 'fetch' };
+// The weather cache's key: lat/lon at 2 dp.
+const cellKey = (lat, lon) =>
+  `${(Math.round(lat * 100) / 100).toFixed(2)},${(Math.round(lon * 100) / 100).toFixed(2)}`;
 
 // Builds the push title/body. endIndex is exclusive — the end label reads the
 // boundary hour, and a window has "ended" once that instant passes.
@@ -26,26 +50,56 @@ function composeAlert({ label, nocturnal, dayIndex, day, forecastStart, timezone
     const dayLabel = dayIndex === 0 ? (nocturnal ? 'Tonight' : 'Today') : (nocturnal ? 'Tomorrow night' : 'Tomorrow');
     body = `${dayLabel} ${rangeLabel(localHour(startMs, timezone), localHour(endMs, timezone))} (${day.duration}h)`;
   }
-  return { title: `Perfect ${label} window`, body };
+  return { title: `Perfect ${pushLabel(label)} window`, body };
 }
 
-function createPerfectWindowDetectorJob({ db, getWeather, evaluateAll, sendPush, now = Date.now }) {
-  async function runDetectorPass() {
-    const { rows } = await db.query(
-      'SELECT device_id, apns_token, home_lat, home_lon, timezone, activities FROM devices WHERE apns_token IS NOT NULL'
-    );
+function createPerfectWindowDetectorJob({
+  db, getWeather, evaluateAll, sendPush, now = Date.now,
+  rowLimit = readLimit('JOB_PASS_ROW_LIMIT', DEFAULT_PASS_ROW_LIMIT),
+}) {
+  // `budget` is the tick's cell budget, shared with the digest pass.
+  async function runDetectorPass({ budget = UNCAPPED } = {}) {
+    const startedMs = now();
+    const stats = {
+      selected: 0, skippedDormant: 0, fetched: 0, cacheHits: 0, budgetHit: false, rowLimitHit: false,
+      pushed: 0, staleBlanked: 0, failed: 0, ms: 0,
+    };
+    let budgetSkipped = 0;
+
+    const dormant = await db.query(DORMANT_COUNT_SQL);
+    stats.skippedDormant = Number(dormant.rows[0]?.dormant) || 0;
+    const { rows } = await db.query(SELECT_SQL, [rowLimit]);
+    stats.selected = rows.length;
+    stats.rowLimitHit = rows.length >= rowLimit;
+
+    const seenCells = new Set();
+    let sends = 0;
+    let stale = 0;
+    let breakerOpen = false;
 
     for (const device of rows) {
       try {
+        // A cell already read in this pass is a cache hit and costs nothing.
+        const cell = cellKey(device.home_lat, device.home_lon);
+        const claim = seenCells.has(cell) ? 'hit' : budget.claim(cell);
+        if (claim === 'refused') {
+          stats.budgetHit = true;
+          budgetSkipped += 1;
+          continue;
+        }
+        seenCells.add(cell);
+        if (claim === 'hit') stats.cacheHits += 1; else stats.fetched += 1;
+
         const { forecastStart, timezone, hours } = await getWeather(device.home_lat, device.home_lon);
         const results = evaluateAll(hours, device.activities);
         const windowById = new Map(device.activities.map((a) => [a.id, a.window]));
         const startMsBase = Date.parse(forecastStart);
         const nowMs = now();
 
-        let deviceDeactivated = false;
+        let stopDevice = false;
+        let accepted = false;
         for (const result of results) {
-          if (deviceDeactivated) break;
+          if (stopDevice) break;
           const window = windowById.get(result.activityId);
           const nocturnal = Boolean(window && window.startHour > window.endHour);
 
@@ -63,6 +117,7 @@ function createPerfectWindowDetectorJob({ db, getWeather, evaluateAll, sendPush,
             const { title, body } = composeAlert({
               label: result.label, nocturnal, dayIndex: day.dayIndex, day, forecastStart, timezone, nowMs,
             });
+            sends += 1;
             try {
               await sendPush(device.apns_token, {
                 title,
@@ -71,21 +126,39 @@ function createPerfectWindowDetectorJob({ db, getWeather, evaluateAll, sendPush,
               });
             } catch (err) {
               if (err instanceof StaleTokenError) {
+                stale += 1;
+                stopDevice = true; // no more alerts to this token this pass
+                if (!breakerOpen && sends > STALE_BREAKER_MIN_SENDS && stale * 2 > sends) {
+                  breakerOpen = true;
+                  console.error(`perfect-window detector: stale-token breaker open — ${stale} of ${sends} sends stale; no more tokens blanked this pass`);
+                }
+                if (breakerOpen) break;
                 // Never-erase (ADR-0010): blank the dead push address, keep the
                 // row — its notification_state rows survive too.
                 await db.query(
                   'UPDATE devices SET apns_token = NULL, updated_at = now() WHERE device_id = $1',
                   [device.device_id]
                 );
+                stats.staleBlanked += 1;
                 console.warn(`perfect-window detector: device ${device.device_id} token rejected by APNs (stale) — token blanked, row kept`);
-                deviceDeactivated = true;
                 break;
               }
               throw err;
             }
+            stats.pushed += 1;
+            accepted = true;
           }
         }
+
+        if (accepted) {
+          // Bookkeeping only: a failure here never holds back other devices.
+          await db.query(
+            'UPDATE devices SET token_last_ok_at = now() WHERE device_id = $1 AND apns_token = $2',
+            [device.device_id, device.apns_token]
+          ).catch((err) => console.error(`perfect-window detector: device ${device.device_id} token_last_ok_at not recorded`, err));
+        }
       } catch (err) {
+        stats.failed += 1;
         console.error(`perfect-window detector: device ${device.device_id} failed`, err);
       }
     }
@@ -95,6 +168,15 @@ function createPerfectWindowDetectorJob({ db, getWeather, evaluateAll, sendPush,
       `DELETE FROM notification_state WHERE bucket_date < $1::date - ${RETENTION_DAYS}`,
       [todayUtc]
     );
+
+    if (stats.rowLimitHit || stats.budgetHit) {
+      stats.budgetHit = true;
+      console.error(`job budget reached: perfect-window detector pass — ${stats.selected} rows selected (row limit ${rowLimit}), `
+        + `${stats.fetched} cells fetched this pass, ${budgetSkipped} rows skipped by the tick cell budget`
+        + (budget.cellLimit === undefined ? '' : ` of ${budget.cellLimit}`));
+    }
+    stats.ms = now() - startedMs;
+    return stats;
   }
 
   return { runDetectorPass };
