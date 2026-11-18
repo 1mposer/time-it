@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Beta feedback sheet, one per kind (the ⓘ menu's "Send a suggestion" /
-/// "What have you liked?" — owner rulings 2026-11-11): the owner's note,
+/// Feedback sheet, one per kind (the Settings rows "Send a suggestion" /
+/// "What have you liked?"): the owner's note,
 /// the editor, Send. Medium detent; on iOS 26 the sheet keeps the system
 /// Liquid Glass background and its close control is the glass ✕ — below
 /// iOS 26 it is opaque with a Cancel button. A non-204 keeps the typed text

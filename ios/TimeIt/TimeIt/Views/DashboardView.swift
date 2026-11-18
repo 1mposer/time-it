@@ -22,16 +22,9 @@ struct DashboardView: View {
     @State private var showAdd = false
     @State private var showingCapAlert = false
     @State private var showCityPicker = false
-    /// The open feedback sheet's kind (the ⓘ menu row picked); nil = closed.
-    @State private var feedbackKind: FeedbackKind?
     @State private var editing: AuthoredActivity?
     /// The card whose long-press Delete is awaiting confirmation.
     @State private var pendingDelete: AuthoredActivity?
-    /// Dev/TestFlight installs get the ⓘ feedback menu (disclaimer line +
-    /// both feedback sheets) on every dashboard state; App Store installs
-    /// never do (owner ruling 2026-11-11: beta-only, moves to Settings at
-    /// release).
-    private let isBetaBuild = BetaGate.isActive
     /// Value-based so a push tap can pop to the dashboard.
     @State private var navigationPath: [DetailRoute] = []
     /// The card a tapped Perfect-window alert should bring into view —
@@ -200,9 +193,6 @@ struct DashboardView: View {
                                        rangeHasPassedToday: { viewModel.rangeHasPassedToday($0) })
                 }
             }
-            .sheet(item: $feedbackKind) { kind in
-                FeedbackView(kind: kind, deviceId: registration.installId)
-            }
             // One-time per chosen home (acknowledgement persists) — the
             // dashboard clock follows the home's zone, so a far-away home is
             // announced rather than silently re-clocking the header.
@@ -238,7 +228,6 @@ struct DashboardView: View {
         }
         .onReceive(router.$focusActivityId.compactMap { $0 }) { activityId in
             showSettings = false
-            feedbackKind = nil
             showAdd = false
             showCityPicker = false
             editing = nil
@@ -654,29 +643,17 @@ struct DashboardView: View {
         pendingFocusId = nil
     }
 
-    /// The ⓘ button's leading inset (the round-2 frames: 16pt).
-    static let feedbackMenuInset: CGFloat = 16
+    /// The footer's edge inset (the round-2 frames: 16pt).
+    static let footerInset: CGFloat = 16
 
-    /// The beta disclaimer — the ⓘ menu's header line (owner ruling
-    /// 2026-11-11: the banner's words fold into the menu).
-    static let betaDisclaimer = "Early test build. Full release to be announced."
-
-    /// The beta ⓘ: a 44pt glass circle opening a system `Menu` — the first
-    /// tap only opens it, and a scroll never fires it (the structural guard
-    /// against a stray thumb). Each row opens its own feedback sheet.
-    /// The screen's footer: the beta ⓘ menu at the leading edge and the
-    /// forecast's age at the trailing edge — "Updated 4:30" belongs at the
-    /// bottom of the home screen (owner, 2026-11-13), not on the hero. The
-    /// age exists because the dashboard may be drawn from the 3 h cache
-    /// (lane CACHE, owner rule 4); a tap on it refetches — the same full
-    /// refetch as a pull, bypassing a fresh cache, the card list staying
-    /// mounted (owner, 2026-11-12).
+    /// The screen's footer: the forecast's age at the trailing edge —
+    /// "Updated 4:30" belongs at the bottom of the home screen (owner,
+    /// 2026-11-13), not on the hero. The age exists because the dashboard
+    /// may be drawn from the 3 h cache (lane CACHE, owner rule 4); a tap on
+    /// it refetches — the same full refetch as a pull, bypassing a fresh
+    /// cache, the card list staying mounted (owner, 2026-11-12).
     private var dashboardFooter: some View {
         HStack(spacing: 0) {
-            if isBetaBuild {
-                feedbackMenu
-                    .padding(.leading, Self.feedbackMenuInset)
-            }
             Spacer(minLength: 0)
             if let updated = viewModel.updatedLabel {
                 Button {
@@ -691,7 +668,7 @@ struct DashboardView: View {
                             .scaledFont(size: 12, weight: .medium)
                     }
                     .foregroundStyle(.secondary)
-                    .padding(.horizontal, Self.feedbackMenuInset)
+                    .padding(.horizontal, Self.footerInset)
                     .padding(.vertical, 8)
                     .contentShape(Rectangle())
                 }
@@ -704,31 +681,6 @@ struct DashboardView: View {
             }
         }
         .padding(.bottom, 4)
-    }
-
-    private var feedbackMenu: some View {
-        GlassGroup(spacing: 0) {
-            Menu {
-                Section(Self.betaDisclaimer) {
-                    ForEach(FeedbackKind.allCases) { kind in
-                        Button {
-                            feedbackKind = kind
-                        } label: {
-                            Label(kind.menuTitle, systemImage: kind.symbol)
-                        }
-                    }
-                }
-            } label: {
-                Image(systemName: "info")
-                    .font(.system(size: 17, weight: .medium))
-                    .foregroundStyle(Theme.accentBrand)
-                    .frame(width: GlassCapsule.height, height: GlassCapsule.height)
-                    .glassPieceSurface(in: Circle(), enabled: true, fallback: .material)
-                    .contentShape(Circle())
-            }
-            .accessibilityLabel("Feedback")
-            .accessibilityIdentifier("feedbackInfo")
-        }
     }
 
     /// The full push opt-in callout (the approved round-3 card): bell + the

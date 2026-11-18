@@ -98,21 +98,11 @@ final class FeedbackViewModel: ObservableObject {
 }
 
 extension FeedbackKind {
-    /// The sheet title — the ⓘ menu row that opened it.
+    /// The sheet title, and the Settings row that opens it.
     var title: String {
         switch self {
         case .suggestion: return "Send a suggestion"
         case .liked: return "What have you liked?"
-        }
-    }
-
-    /// The ⓘ menu row — short enough for one line in the native menu
-    /// (orchestrator nit 2026-11-11: "What have you liked?" wrapped); the
-    /// sheet keeps the owner-approved `title`.
-    var menuTitle: String {
-        switch self {
-        case .suggestion: return "Send a suggestion"
-        case .liked: return "What you liked"
         }
     }
 
@@ -124,7 +114,7 @@ extension FeedbackKind {
         }
     }
 
-    /// The ⓘ menu row's SF Symbol.
+    /// The Settings row's SF Symbol.
     var symbol: String {
         switch self {
         case .suggestion: return "lightbulb"
