@@ -8,10 +8,23 @@ protocol RatingFetching {
 actor APIClient: RatingFetching {
     static let shared = APIClient()
 
-    private let session: URLSession
+    /// A stalled network gives up here instead of URLSession's 60 s default,
+    /// so the first-load spinner never sits for a minute.
+    static let requestTimeout: TimeInterval = 20
 
-    init(session: URLSession = .shared) {
-        self.session = session
+    /// Internal (not private) so the seam tests can pin the configuration.
+    let session: URLSession
+
+    init(session: URLSession? = nil) {
+        self.session = session ?? Self.makeDefaultSession()
+    }
+
+    /// This client's own configured session — the timeout is not global to
+    /// the other clients.
+    private static func makeDefaultSession() -> URLSession {
+        let configuration = URLSessionConfiguration.default
+        configuration.timeoutIntervalForRequest = requestTimeout
+        return URLSession(configuration: configuration)
     }
 
     func fetchRatings(lat: Double, lon: Double, activities: [ActivityInput]) async throws -> ForecastResponse {
@@ -30,6 +43,8 @@ actor APIClient: RatingFetching {
             break
         case 502:
             throw APIError.providerUnavailable
+        case 429:
+            throw APIError.rateLimited(retryAfter: Self.retryAfterSeconds(http))
         case 400:
             throw APIError.validationRejection(body: data, activityLabels: activities.map(\.label))
                 ?? APIError.serverError(statusCode: 400)
@@ -42,5 +57,14 @@ actor APIClient: RatingFetching {
         } catch {
             throw APIError.invalidResponse
         }
+    }
+
+    /// `Retry-After` as whole seconds, the form the server sends. An
+    /// HTTP-date or anything else reads as absent.
+    private static func retryAfterSeconds(_ response: HTTPURLResponse) -> TimeInterval? {
+        guard let value = response.value(forHTTPHeaderField: "Retry-After"),
+              let seconds = Int(value.trimmingCharacters(in: .whitespaces)),
+              seconds >= 0 else { return nil }
+        return TimeInterval(seconds)
     }
 }

@@ -446,7 +446,7 @@ final class DeviceRegistrationTests: XCTestCase {
         _ = await registration.requestEnable()
         await registration.awaitPendingOperations()
         XCTAssertEqual(api.puts.count, 2,
-                       "re-enabling must recreate the deleted row even when nothing else changed")
+                       "re-enabling must restore the token to the deactivated row even when nothing else changed")
 
         registration.updateAPNsToken("aabbcc00")
         await registration.awaitPendingOperations()
@@ -602,6 +602,42 @@ final class DeviceRegistrationTests: XCTestCase {
 
         XCTAssertTrue(store.activities.isEmpty, "the purge itself still runs")
         XCTAssertTrue(api.puts.isEmpty)
+    }
+
+    // MARK: a stored list that no longer decodes
+
+    func testACorruptStoredListLeavesStorageByteIdenticalAndSendsNoDevicePut() async {
+        let raw = Data(#"[{"id":"cycling","label":"Cycling","unknownShape":"#.utf8)
+        defaults.set(raw, forKey: ActivityStore.storageKey)
+        defaults.set(true, forKey: ActivityStore.build10PurgeKey)  // an install past build 10
+        defaults.set(true, forKey: DeviceRegistration.enabledKey)
+        preferences.homeLocation = SavedLocation(name: "Dubai Marina", lat: 25.08, lon: 55.14)
+        // No lastSentToken / lastUpsertAt: the token receipt would normally upsert.
+
+        let registration = launch()
+        registration.updateAPNsToken("aabbcc00")
+        await registration.awaitPendingOperations()
+
+        XCTAssertTrue(store.activities.isEmpty)
+        XCTAssertEqual(defaults.data(forKey: ActivityStore.storageKey), raw, "storage is byte-identical")
+        XCTAssertTrue(api.puts.isEmpty, "a failed decode never sends an empty snapshot")
+        XCTAssertTrue(api.deletes.isEmpty)
+    }
+
+    func testAnEditAfterAFailedDecodeUpsertsTheNewList() async {
+        defaults.set(Data("not json".utf8), forKey: ActivityStore.storageKey)
+        defaults.set(true, forKey: ActivityStore.build10PurgeKey)
+        defaults.set(true, forKey: DeviceRegistration.enabledKey)
+        preferences.homeLocation = SavedLocation(name: "Dubai Marina", lat: 25.08, lon: 55.14)
+        let registration = launch()
+        registration.updateAPNsToken("aabbcc00")
+        await registration.awaitPendingOperations()
+
+        store.add(liveCycling())
+        await registration.awaitPendingOperations()
+
+        XCTAssertEqual(api.puts.count, 1, "the user's own edit is a real snapshot")
+        XCTAssertEqual(api.puts.first?.body.activities.map(\.id), ["cycling"])
     }
 
     func testBuild10PurgeStillOwesTheEmptySnapshotWhenTheTokenNeverArrived() async {

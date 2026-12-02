@@ -1,14 +1,18 @@
 import Foundation
 
-/// Maps the backend's status codes to client errors. 502 is transient
-/// (retry framing); 500 is a server defect and surfaces differently; 400 is
-/// a validation rejection — should be unreachable since the editor mirrors
+/// Maps the backend's status codes to client errors. 502, 429 and any 5xx
+/// are transient (retry framing; a cached forecast stays up); a 500 keeps
+/// its own message, so it still reads differently from a 502; 400 is a
+/// validation rejection — should be unreachable since the editor mirrors
 /// the server's rules, but surfaced non-crashingly as a backstop.
 enum APIError: Error, Equatable {
     /// 502 — upstream weather provider failed. Transient.
     case providerUnavailable
     /// 400 — the server rejected the request body (atomic validation).
     case validationRejected(message: String)
+    /// 429 — the server's request limit. `retryAfter` is the response's
+    /// `Retry-After` in seconds, when it sent one.
+    case rateLimited(retryAfter: TimeInterval?)
     /// 500 or any other unexpected non-2xx status.
     case serverError(statusCode: Int)
     /// Decoding failure or a non-HTTP response.
@@ -16,7 +20,7 @@ enum APIError: Error, Equatable {
 
     var userMessage: String {
         switch self {
-        case .providerUnavailable:
+        case .providerUnavailable, .rateLimited:
             return "Weather data is temporarily unavailable. Try again in a moment."
         case .validationRejected(let message):
             return message
@@ -27,9 +31,28 @@ enum APIError: Error, Equatable {
         }
     }
 
-    /// True when retrying is likely to help (provider hiccup, not a defect).
+    /// True when retrying is likely to help: the provider, the server's
+    /// request limit, or a server-side failure.
     var isTransient: Bool {
-        self == .providerUnavailable
+        switch self {
+        case .providerUnavailable, .rateLimited:
+            return true
+        case .serverError(let statusCode):
+            return (500...599).contains(statusCode)
+        case .validationRejected, .invalidResponse:
+            return false
+        }
+    }
+
+    /// True for a 400: the request was refused, but a cached forecast for
+    /// the location is still true and stays on screen.
+    var isRequestRejection: Bool {
+        switch self {
+        case .validationRejected, .serverError(statusCode: 400):
+            return true
+        default:
+            return false
+        }
     }
 }
 

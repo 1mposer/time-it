@@ -183,13 +183,14 @@ final class DashboardViewModelTests: XCTestCase {
         XCTAssertTrue(vm.isTransientError, "a 502 is transient — the UI should suggest retrying")
     }
 
-    func testServerErrorMapsToDistinctMessage() async {
+    func testA500OnFirstLoadShowsTheTransientState() async {
         let (vm, _, _, _, _) = makeVM(result: .failure(APIError.serverError(statusCode: 500)))
 
         await vm.loadForecast()
 
+        XCTAssertNil(vm.forecast)
         XCTAssertEqual(vm.errorMessage, APIError.serverError(statusCode: 500).userMessage)
-        XCTAssertFalse(vm.isTransientError)
+        XCTAssertTrue(vm.isTransientError, "a 500 is worth a retry — the same Try Again state as a 502")
         XCTAssertNotEqual(APIError.serverError(statusCode: 500).userMessage,
                           APIError.providerUnavailable.userMessage,
                           "502 and 500 must surface differently")
@@ -213,7 +214,7 @@ final class DashboardViewModelTests: XCTestCase {
         await vm.loadForecast()
 
         XCTAssertNil(vm.forecast)
-        XCTAssertNotNil(vm.errorMessage)
+        XCTAssertEqual(vm.errorMessage, "Can't reach Time it right now. Check your connection and try again.")
         XCTAssertFalse(vm.isLoading)
     }
 

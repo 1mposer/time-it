@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// Settings sheet: home location (as-you-type city picker), the push opt-in
-/// Notifications toggle, the wind-speed unit, About, and a location
-/// note. Ships only live controls — no subscription/Pro row, no account
-/// (cut, ADR-0001).
+/// Notifications toggle, the wind-speed unit, About (version, the two
+/// feedback sheets, the privacy policy), and a location note. Ships only
+/// live controls — no subscription/Pro row, no account (cut, ADR-0001).
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var preferences: PreferencesStore
@@ -14,6 +14,8 @@ struct SettingsView: View {
     /// Set only by the Notifications switch's detour, so the picker says why
     /// it opened (row 2a); every other entry opens it without a reason.
     @State private var cityPickerReason: CityPickerReason?
+    /// The open feedback sheet's kind (the About row tapped); nil = closed.
+    @State private var feedbackKind: FeedbackKind?
     @Environment(\.colorScheme) private var colorScheme
 
     @MainActor
@@ -41,6 +43,18 @@ struct SettingsView: View {
                         Text(appVersion)
                             .foregroundStyle(.secondary)
                     }
+                    ForEach(FeedbackKind.allCases) { kind in
+                        Button {
+                            feedbackKind = kind
+                        } label: {
+                            Label(kind.title, systemImage: kind.symbol)
+                        }
+                        .accessibilityIdentifier("settings.feedback.\(kind.rawValue)")
+                    }
+                    Link(destination: SettingsCopy.privacyPolicyURL) {
+                        Label("Privacy Policy", systemImage: SettingsCopy.privacyPolicySymbol)
+                    }
+                    .accessibilityIdentifier("settings.privacyPolicy")
                 }
                 Section("Location") {
                     Label {
@@ -73,6 +87,9 @@ struct SettingsView: View {
                 CityPickerView(preferences: preferences, geocoder: geocoder,
                                reason: cityPickerReason)
             }
+            .sheet(item: $feedbackKind) { kind in
+                FeedbackView(kind: kind, deviceId: registration.installId)
+            }
             .onDisappear {
                 // Leaving Settings mid-detour (prompt ignored, no home yet)
                 // drops the pending opt-in; re-flip to retry.
@@ -86,7 +103,8 @@ struct SettingsView: View {
     /// The real switch — no inert controls, shipped only with the push
     /// client. ON runs location-first, then the permission prompt, then APNs
     /// registration; the switch lands ON only when that flow completes. OFF
-    /// deletes the device row.
+    /// deactivates the device: the server blanks its push token and keeps
+    /// the row (ADR-0010).
     private var notificationsSection: some View {
         Section {
             Toggle(isOn: notificationsBinding) {

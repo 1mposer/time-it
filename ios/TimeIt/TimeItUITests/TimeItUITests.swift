@@ -20,9 +20,6 @@ import XCTest
 ///   install, location denied" path.
 /// - `UITEST_PUSH_DENY`: the mock notification authorizer denies instead of
 ///   granting — the push opt-in toggle must revert.
-/// - `UITEST_BETA`: pins the beta gate ON (mock runs never read the
-///   simulator's receipt) — the disclaimer banner + suggestion button render;
-///   omitting it pins the gate OFF (the App Store face of the same archive).
 /// - `UITEST_FEEDBACK_FAIL`: the mock feedback route throws a 500 — the
 ///   non-204 path must keep the typed text and offer retry.
 /// - `UITEST_NOW=<ISO8601>`: pins the passed-hour clock. `launchApp` adds
@@ -444,6 +441,73 @@ final class TimeItUITests: XCTestCase {
         save.tap()
         XCTAssertTrue(app.staticTexts["Padel"].waitForExistence(timeout: 5),
                       "the scratch-built card renders with its confirmed hours")
+    }
+
+    /// Builds one Activity through the whole wizard with the fewest taps:
+    /// name + icon, two metrics on their presets, one priority, the Range's
+    /// warn-then-proceed, Save. Used to fill the store up to the soft cap.
+    private func addActivityThroughWizard(named activityName: String, in app: XCUIApplication) {
+        let addCard = app.buttons["addActivityCard"]
+        scrollTo(addCard, in: app)
+        addCard.tap()
+
+        let nameField = app.textFields["editor.name"]
+        XCTAssertTrue(nameField.waitForExistence(timeout: 5), "the wizard opens for \(activityName)")
+        nameField.tap()
+        nameField.typeText(activityName)
+        let icon = app.buttons["icon.figure.tennis"]
+        scrollTo(icon, in: app)
+        icon.tap()
+        let next = app.buttons["editor.nextStep"]
+        next.tap()
+
+        let temperatureMetric = app.buttons["metric.temp"]
+        XCTAssertTrue(temperatureMetric.waitForExistence(timeout: 5))
+        temperatureMetric.tap()
+        let moonMetric = app.buttons["metric.moon"]
+        scrollTo(moonMetric, in: app)
+        moonMetric.tap()
+        next.tap()
+
+        let temperaturePriority = app.buttons["editor.priority.temp"]
+        XCTAssertTrue(temperaturePriority.waitForExistence(timeout: 5))
+        temperaturePriority.tap()
+        next.tap()
+
+        // Range: the first press shows the skip warning, the second proceeds.
+        XCTAssertTrue(app.pickers["editor.startHour"].waitForExistence(timeout: 5))
+        next.tap()
+        XCTAssertTrue(app.staticTexts["editor.rangeWarning"].waitForExistence(timeout: 5))
+        next.tap()
+
+        let save = app.buttons["editor.save"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5), "on the Review step for \(activityName)")
+        save.tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: 5), "the wizard closes after saving \(activityName)")
+    }
+
+    /// Owner ruling 21: at the soft cap the add slot reads "You can have up
+    /// to 10 Activities." and stays disabled. (The matching alert title is
+    /// only shown when an add is refused with the sheet already open — not
+    /// reachable from one iPhone scene, so it is not driven here.)
+    func testAtTheSoftCapTheAddButtonReadsTheLimitSentenceAndIsDisabled() {
+        let app = launchApp()
+        XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
+
+        // The seed holds two Activities; eight more reach the cap of 10.
+        let seededActivityCount = 2
+        let softCap = 10
+        for activityNumber in (seededActivityCount + 1)...softCap {
+            addActivityThroughWizard(named: "Cap \(activityNumber)", in: app)
+        }
+
+        let atCapButton = app.buttons["addActivityCard"]
+        scrollTo(atCapButton, in: app, maxSwipes: 16)
+        XCTAssertTrue(atCapButton.waitForExistence(timeout: 5), "the add slot is still there at the cap")
+        attachScreenshot(app, named: "add-slot-at-cap")
+        XCTAssertFalse(atCapButton.isEnabled, "the add slot is disabled at the cap")
+        XCTAssertEqual(atCapButton.label, "You can have up to 10 Activities.",
+                       "the at-cap slot reads the ruled sentence")
     }
 
     func testBackWalksTheStepsAndKeepsTheDraft() {
@@ -1813,11 +1877,12 @@ final class TimeItUITests: XCTestCase {
     func testLaneBScreenTourDark() { laneBScreenTour(appearance: "dark") }
 
     /// Walks the Lane B states that need taps and attaches a screenshot of
-    /// each: first-sight callout, resting bell, its long-press menu, the ⓘ
-    /// menu, the liked sheet, Settings with the compact Appearance segment.
+    /// each: first-sight callout, resting bell, its long-press menu,
+    /// Settings with the compact Appearance segment, then both feedback
+    /// sheets opened from their Settings rows.
     private func laneBScreenTour(appearance: String) {
         let app = launchApp(arguments: ["UITEST_MOCK_SUCCESS", "UITEST_RESET", "UITEST_SEED_LIVE",
-                                        "UITEST_LOCATION", "UITEST_BETA",
+                                        "UITEST_LOCATION",
                                         "UITEST_NOW=2026-06-19T05:00:00Z",
                                         "UITEST_APPEARANCE=\(appearance)"])
         XCTAssertTrue(app.buttons["pushCallout.dismiss"].waitForExistence(timeout: 5))
@@ -1835,24 +1900,20 @@ final class TimeItUITests: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
         XCTAssertTrue(app.buttons["Don't show again"].waitForNonExistence(timeout: 3))
 
-        app.buttons["feedbackInfo"].tap()
-        XCTAssertTrue(app.buttons["What you liked"].waitForExistence(timeout: 3))
-        attachScreenshot(app, named: "laneB-\(appearance)-4-info-menu")
-        for (row, shot) in [("Send a suggestion", "5-suggestion-sheet"), ("What you liked", "6-liked-sheet")] {
-            if !app.buttons[row].exists { app.buttons["feedbackInfo"].tap() }
-            XCTAssertTrue(app.buttons[row].waitForExistence(timeout: 3))
-            app.buttons[row].tap()
+        app.buttons["settingsGear"].tap()
+        XCTAssertTrue(app.segmentedControls["settings.appearance"].waitForExistence(timeout: 5))
+        sleep(1)
+        attachScreenshot(app, named: "laneB-\(appearance)-4-settings")
+        for (row, shot) in [("settings.feedback.suggestion", "5-suggestion-sheet"),
+                            ("settings.feedback.liked", "6-liked-sheet")] {
+            let button = scrollToSettingsRow(row, in: app)
+            button.tap()
             XCTAssertTrue(app.textViews["feedback.editor"].waitForExistence(timeout: 5))
             sleep(1)
             attachScreenshot(app, named: "laneB-\(appearance)-\(shot)")
             app.buttons["feedback.cancel"].tap()
             XCTAssertTrue(app.textViews["feedback.editor"].waitForNonExistence(timeout: 3))
         }
-
-        app.buttons["settingsGear"].tap()
-        XCTAssertTrue(app.segmentedControls["settings.appearance"].waitForExistence(timeout: 5))
-        sleep(1)
-        attachScreenshot(app, named: "laneB-\(appearance)-7-settings")
     }
 
     // MARK: - Lane POLISH screen tour (build 10, mini-edits lane)
@@ -2026,54 +2087,65 @@ final class TimeItUITests: XCTestCase {
                          timeout: timeout) == .completed
     }
 
-    // MARK: - Beta feedback — the ⓘ menu + the two feedback sheets
+    // MARK: - Feedback and privacy — rows in Settings
 
-    /// Opens the beta ⓘ menu and picks `row` ("Send a suggestion" /
-    /// "What you liked").
-    private func openFeedback(_ app: XCUIApplication, row: String) {
-        let info = app.buttons["feedbackInfo"]
-        XCTAssertTrue(info.waitForExistence(timeout: 5))
-        info.tap()
-        let item = app.buttons[row]
-        XCTAssertTrue(item.waitForExistence(timeout: 5), "the menu offers \(row)")
-        item.tap()
+    /// Scrolls the open Settings list until the row `identifier` can be
+    /// tapped (the About rows sit below the fold on small phones).
+    @discardableResult
+    private func scrollToSettingsRow(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
+        let row = app.buttons[identifier]
+        for _ in 0..<6 where !(row.exists && row.isHittable) {
+            app.swipeUp()
+        }
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "Settings offers \(identifier)")
+        return row
     }
 
-    func testBetaFeedbackMenuRendersWhenGateOn() {
-        // Pinned Light (absent = the simulator's appearance) so the shot below
-        // is the light glass: the header gear, the ⓘ circle, the add capsule.
-        let app = launchApp(arguments: ["UITEST_MOCK_SUCCESS", "UITEST_RESET", "UITEST_SEED_LIVE",
-                                        "UITEST_LOCATION", "UITEST_BETA", "UITEST_APPEARANCE=light"])
-
-        XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
-        attachScreenshot(app, named: "dashboard-glass-light")
-        XCTAssertFalse(app.otherElements["betaBanner"].exists, "the disclaimer card is gone")
-        let info = app.buttons["feedbackInfo"]
-        XCTAssertTrue(info.exists, "the ⓘ renders on a beta (dev/TestFlight) install")
-        XCTAssertGreaterThanOrEqual(info.frame.width, 44, "HIG target")
-        info.tap()
-        XCTAssertTrue(app.staticTexts.matching(
-            NSPredicate(format: "label CONTAINS 'Early test build'")).firstMatch.waitForExistence(timeout: 5),
-                      "the disclaimer folds into the menu's header line")
-        XCTAssertTrue(app.buttons["Send a suggestion"].exists)
-        XCTAssertTrue(app.buttons["What you liked"].exists)
-        attachScreenshot(app, named: "feedback-menu-open")
-        XCTAssertFalse(app.textViews["feedback.editor"].exists, "a first tap only opens the menu")
+    /// Opens Settings from the header gear and taps the feedback row
+    /// `identifier` (`settings.feedback.suggestion` / `.liked`).
+    private func openFeedback(_ app: XCUIApplication, row identifier: String) {
+        let gear = app.buttons["settingsGear"]
+        XCTAssertTrue(gear.waitForExistence(timeout: 5))
+        gear.tap()
+        scrollToSettingsRow(identifier, in: app).tap()
     }
 
-    func testBetaFeedbackMenuAbsentWhenGateOff() {
-        // No UITEST_BETA — the same archive's App Store face.
+    func testSettingsShowsBothFeedbackRowsAndEachOpensItsSheet() {
         let app = launchApp()
 
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["feedbackInfo"].exists, "App Store installs never see beta surfaces")
+        XCTAssertFalse(app.buttons["feedbackInfo"].exists, "the dashboard has no feedback menu")
+        XCTAssertFalse(app.staticTexts.matching(
+            NSPredicate(format: "label CONTAINS 'Early test build'")).firstMatch.exists,
+                       "no test-build line anywhere")
+
+        app.buttons["settingsGear"].tap()
+        for (row, title) in [("settings.feedback.suggestion", "Send a suggestion"),
+                             ("settings.feedback.liked", "What have you liked?")] {
+            let button = scrollToSettingsRow(row, in: app)
+            XCTAssertEqual(button.label, title)
+            button.tap()
+            XCTAssertTrue(app.textViews["feedback.editor"].waitForExistence(timeout: 5), "\(title) opens its sheet")
+            XCTAssertTrue(app.navigationBars[title].exists, "the sheet is titled \(title)")
+            app.buttons["feedback.cancel"].tap()
+            XCTAssertTrue(app.textViews["feedback.editor"].waitForNonExistence(timeout: 3))
+        }
+    }
+
+    func testSettingsShowsThePrivacyPolicyRow() {
+        let app = launchApp()
+        XCTAssertTrue(app.buttons["settingsGear"].waitForExistence(timeout: 5))
+        app.buttons["settingsGear"].tap()
+
+        // Never tapped here: it opens Safari on an outside page.
+        let row = scrollToSettingsRow("settings.privacyPolicy", in: app)
+        XCTAssertTrue(row.label.contains("Privacy Policy"))
     }
 
     func testSuggestionSheetHappyPathSendsConfirmsAndDismisses() {
-        let app = launchApp(arguments: ["UITEST_MOCK_SUCCESS", "UITEST_RESET", "UITEST_SEED_LIVE",
-                                        "UITEST_LOCATION", "UITEST_BETA"])
+        let app = launchApp()
 
-        openFeedback(app, row: "Send a suggestion")
+        openFeedback(app, row: "settings.feedback.suggestion")
 
         let editor = app.textViews["feedback.editor"]
         XCTAssertTrue(editor.waitForExistence(timeout: 5), "the sheet opens on a text editor")
@@ -2084,19 +2156,26 @@ final class TimeItUITests: XCTestCase {
         editor.typeText("Add wind direction to the cards")
         XCTAssertTrue(send.isEnabled)
         send.tap()
-
-        XCTAssertTrue(app.staticTexts["feedback.success"].waitForExistence(timeout: 5),
-                      "success shows a brief confirmation")
+        // Polled with `exists`: over the Settings sheet, waitForExistence
+        // missed the 1.2 s confirmation every time, while a direct read
+        // sees it.
+        let confirmation = app.staticTexts["feedback.success"]
+        let deadline = Date().addingTimeInterval(5)
+        var confirmed = confirmation.exists
+        while !confirmed && Date() < deadline {
+            confirmed = confirmation.exists
+        }
+        XCTAssertTrue(confirmed, "success shows a brief confirmation")
         XCTAssertTrue(app.staticTexts["feedback.success"].waitForNonExistence(timeout: 5),
                       "then the sheet dismisses itself")
-        XCTAssertTrue(app.buttons["feedbackInfo"].isHittable, "back on the dashboard")
+        XCTAssertTrue(app.buttons["settings.feedback.suggestion"].isHittable, "back on Settings")
     }
 
     func testLikedSendFailureKeepsTypedTextAndOffersRetry() {
         let app = launchApp(arguments: ["UITEST_MOCK_SUCCESS", "UITEST_RESET", "UITEST_SEED_LIVE",
-                                        "UITEST_LOCATION", "UITEST_BETA", "UITEST_FEEDBACK_FAIL"])
+                                        "UITEST_LOCATION", "UITEST_FEEDBACK_FAIL"])
 
-        openFeedback(app, row: "What you liked")
+        openFeedback(app, row: "settings.feedback.liked")
 
         let editor = app.textViews["feedback.editor"]
         XCTAssertTrue(editor.waitForExistence(timeout: 5))

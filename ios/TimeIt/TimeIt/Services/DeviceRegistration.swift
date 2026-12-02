@@ -35,9 +35,21 @@ struct SystemNotificationAuthorizer: NotificationAuthorizing {
 /// Body of the full-snapshot upsert — client-authoritative, last-write-wins;
 /// re-sent whole on any change.
 struct DeviceSnapshotBody: Encodable, Equatable {
+    /// Encoded at two decimals (`WireCoordinate`) — the device's location
+    /// never leaves it more precisely than the server stores it.
     struct Home: Encodable, Equatable {
         let lat: Double
         let lon: Double
+
+        private enum CodingKeys: String, CodingKey {
+            case lat, lon
+        }
+
+        func encode(to encoder: Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(WireCoordinate.rounded(lat), forKey: .lat)
+            try container.encode(WireCoordinate.rounded(lon), forKey: .lon)
+        }
     }
 
     let apnsToken: String
@@ -230,7 +242,10 @@ final class DeviceRegistration: ObservableObject {
     /// never a fallback constant (ADR-0006: no fallback-location push); with
     /// neither, skip and let the next trigger retry.
     private func upsert() async {
-        guard isEnabled, let token = apnsToken, let home = snapshotHome() else { return }
+        // A stored list that failed to decode is not the user's list — an
+        // empty snapshot from it would wipe the server copy.
+        guard isEnabled, !store.loadFailed,
+              let token = apnsToken, let home = snapshotHome() else { return }
         let body = DeviceSnapshotBody(apnsToken: token,
                                       home: home,
                                       activities: liveActivityInputs())
@@ -264,9 +279,11 @@ final class DeviceRegistration: ObservableObject {
 
     // MARK: opt-out
 
-    /// Toggle OFF: delete the device row, keep the Keychain ID (re-enabling
-    /// reuses the same row). A failed DELETE is remembered and retried at
-    /// next launch — an opted-out user must not keep receiving pushes.
+    /// Toggle OFF: the DELETE route deactivates the device — the server
+    /// blanks its push token and keeps the row (never erased, ADR-0010) —
+    /// and the Keychain ID stays, so re-enabling reuses the same row. A
+    /// failed DELETE is remembered and retried at next launch — an
+    /// opted-out user must not keep receiving pushes.
     func disable() async {
         isEnabled = false
         cancelPendingEnable()
@@ -312,11 +329,13 @@ final class DeviceRegistration: ObservableObject {
         isEnabled = true
         defaults.set(true, forKey: Self.enabledKey)
         // A successful re-enable cancels a pending opt-out DELETE — retrying
-        // it at next launch would destroy the row this flow recreates (and
-        // the fresh-token dedupe would hide the outage for ~24h).
+        // it at next launch would deactivate the device this flow just
+        // re-activated (and the fresh-token dedupe would hide the outage
+        // for ~24h).
         defaults.set(false, forKey: Self.pendingDeleteKey)
-        // Force the next token receipt to upsert — a re-enable must recreate
-        // the deleted row even when the token is unchanged and fresh.
+        // Force the next token receipt to upsert — a re-enable must restore
+        // the token to the deactivated row even when it is unchanged and
+        // fresh.
         defaults.removeObject(forKey: Self.lastSentTokenKey)
         registerForRemoteNotifications()
         if apnsToken != nil {

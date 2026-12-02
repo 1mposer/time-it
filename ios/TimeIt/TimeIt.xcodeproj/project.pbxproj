@@ -99,6 +99,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 54A1000000000000000000B0 /* Build configuration list for PBXNativeTarget "TimeIt" */;
 			buildPhases = (
+				54A10000000000000000E004 /* Block archive on placeholder privacy URL */,
 				54A10000000000000000E001 /* Sources */,
 				54A10000000000000000E002 /* Frameworks */,
 				54A10000000000000000E003 /* Resources */,
@@ -225,6 +226,30 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		54A10000000000000000E004 /* Block archive on placeholder privacy URL */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/TimeIt/Views/SettingsCopy.swift",
+			);
+			name = "Block archive on placeholder privacy URL";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Fails only a Release archive (ACTION=install) while the privacy policy URL is the placeholder.\nif [ \"$CONFIGURATION\" = \"Release\" ] && [ \"$ACTION\" = \"install\" ]; then\n  if grep -q \"privacyPolicyURL = .*placeholder\\\\.invalid\" \"$SCRIPT_INPUT_FILE_0\"; then\n    echo \"error: SettingsCopy.privacyPolicyURL is still the placeholder. Set the live privacy policy URL before archiving.\"\n    exit 1\n  fi\nfi\n";
+			showEnvVarsInLog = 0;
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		54A10000000000000000E001 /* Sources */ = {
@@ -395,7 +420,7 @@
 				DEVELOPMENT_TEAM = BVUTGH572R;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = Config/Info.plist;
+				INFOPLIST_FILE = "Config/Info-Debug.plist";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -403,6 +428,8 @@
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.timeit.app.dev;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
@@ -428,6 +455,8 @@
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.timeit.app.dev;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;

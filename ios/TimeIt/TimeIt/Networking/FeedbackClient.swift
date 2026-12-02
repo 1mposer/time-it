@@ -1,6 +1,6 @@
 import Foundation
 
-/// Which in-app sheet a note came from — the ⓘ menu's "Send a suggestion" /
+/// Which in-app sheet a note came from — the Settings rows "Send a suggestion" /
 /// "What have you liked?". The raw values are the wire contract (`kind`).
 enum FeedbackKind: String, Encodable, Identifiable, CaseIterable {
     case suggestion
@@ -9,7 +9,7 @@ enum FeedbackKind: String, Encodable, Identifiable, CaseIterable {
     var id: String { rawValue }
 }
 
-/// Body of the beta feedback POST — five required strings plus `kind`
+/// Body of the feedback POST — five required strings plus `kind`
 /// (optional on the route, which defaults it to `suggestion`; this client
 /// always sends it). `build` is `CFBundleVersion`.
 struct FeedbackBody: Encodable, Equatable {
