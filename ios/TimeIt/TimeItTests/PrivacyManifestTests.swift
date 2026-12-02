@@ -3,7 +3,7 @@ import XCTest
 
 /// The bundled privacy manifest (`PrivacyInfo.xcprivacy`, owner ruling 35):
 /// exactly the collected data types the app sends, each for App
-/// Functionality only, never linked, never tracking. Read from the app
+/// Functionality only, linked, never tracking. Read from the app
 /// bundle the tests are hosted in — the file that actually ships.
 final class PrivacyManifestTests: XCTestCase {
 
@@ -34,10 +34,12 @@ final class PrivacyManifestTests: XCTestCase {
         XCTAssertEqual(declaredTypes.count, Set(declaredTypes).count, "each type is declared once")
     }
 
-    func testEveryEntryIsAppFunctionalityOnlyUnlinkedAndNotTracking() throws {
+    /// "Linked" because everything collected is stored under the install
+    /// ID, which identifies one install even with no account.
+    func testEveryEntryIsAppFunctionalityOnlyLinkedAndNotTracking() throws {
         for entry in try collectedDataEntries() {
             let dataType = entry["NSPrivacyCollectedDataType"] as? String ?? "?"
-            XCTAssertEqual(entry["NSPrivacyCollectedDataTypeLinked"] as? Bool, false, "\(dataType) is not linked")
+            XCTAssertEqual(entry["NSPrivacyCollectedDataTypeLinked"] as? Bool, true, "\(dataType) is linked")
             XCTAssertEqual(entry["NSPrivacyCollectedDataTypeTracking"] as? Bool, false, "\(dataType) is not tracking")
             XCTAssertEqual(entry["NSPrivacyCollectedDataTypePurposes"] as? [String],
                            ["NSPrivacyCollectedDataTypePurposeAppFunctionality"],
