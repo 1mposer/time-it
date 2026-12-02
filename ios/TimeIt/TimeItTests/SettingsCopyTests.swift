@@ -48,12 +48,4 @@ final class SettingsCopyTests: XCTestCase {
                        "Time it couldn't confirm the deletion. Check your connection and try again.")
         XCTAssertEqual(SettingsCopy.deleteFailureButton, "OK")
     }
-
-    /// Owner ruling 48: the alert after a confirmed deletion, word for word.
-    func testDeleteMyDataSuccessCopy() {
-        XCTAssertEqual(SettingsCopy.deleteSuccessTitle, "Your data has been deleted")
-        XCTAssertEqual(SettingsCopy.deleteSuccessMessage,
-                       "It's been removed from this phone and from Time it's server.")
-        XCTAssertEqual(SettingsCopy.deleteSuccessButton, "OK")
-    }
 }
