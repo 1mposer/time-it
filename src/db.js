@@ -3,7 +3,7 @@
 // creates the tables: devices (one row per opted-in install; NULL apns_token =
 // deactivated for push — rows are never deleted, ADR-0010 never-erase;
 // token_last_ok_at = when APNs last accepted a push to the token, backfilled
-// at boot for rows that have received a push),
+// at boot for rows with a digest marker dated before 2026-12-02),
 // notification_state (the detector's dedup ledger), and suggestions (beta
 // feedback inbox — deliberately no FK to devices; `kind` suggestion | liked,
 // added by a re-runnable ALTER that backfills existing rows as 'suggestion').
@@ -48,14 +48,16 @@ async function initDb() {
   `);
   // When APNs last accepted a push to the row's token (set by the jobs).
   await query('ALTER TABLE devices ADD COLUMN IF NOT EXISTS token_last_ok_at TIMESTAMPTZ;');
-  // Re-runnable backfill, only where NULL: a tokened row that has received a
-  // digest or an alert is marked as accepted at its last update.
+  // Re-runnable backfill, only where NULL: a tokened row whose digest marker
+  // is dated before 2026-12-02 is marked as accepted at its last update —
+  // those markers were written only after APNs accepted the digest. Later
+  // markers and the detector's dedup rows are not evidence of a delivered
+  // push; such rows are proven only by a live accepted send.
   await query(`
     UPDATE devices d SET token_last_ok_at = d.updated_at
     WHERE d.token_last_ok_at IS NULL
       AND d.apns_token IS NOT NULL
-      AND (d.last_digest_date IS NOT NULL
-           OR EXISTS (SELECT 1 FROM notification_state n WHERE n.device_id = d.device_id));
+      AND d.last_digest_date < DATE '2026-12-02';
   `);
   await query(`
     CREATE TABLE IF NOT EXISTS suggestions (
