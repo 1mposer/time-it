@@ -42,6 +42,30 @@ test('every watch pattern names a path that exists in the repo', () => {
   }
 });
 
+// Exact pins: a key added here changes how the platform runs the server. In
+// particular no replica count lives in this file — the server must run as a
+// single replica (the in-process push jobs would send every push twice on
+// two), and that stays a dashboard setting.
+test('railway.json carries exactly the reviewed keys, and no replica count', () => {
+  const railwayConfig = readRailwayConfig();
+  assert.deepStrictEqual(Object.keys(railwayConfig).sort(), ['$schema', 'build', 'deploy']);
+  assert.deepStrictEqual(Object.keys(railwayConfig.build).sort(), ['builder', 'watchPatterns']);
+  assert.deepStrictEqual(Object.keys(railwayConfig.deploy).sort(), [
+    'healthcheckPath', 'healthcheckTimeout', 'restartPolicyMaxRetries', 'restartPolicyType', 'startCommand',
+  ]);
+  assert.equal('numReplicas' in railwayConfig.deploy, false);
+});
+
+test('the watch patterns are exactly the server sources and its config', () => {
+  // Dropping one (src/** above all) would stop those changes from deploying.
+  assert.deepStrictEqual(readRailwayConfig().build.watchPatterns,
+    ['src/**', 'app.js', 'package.json', 'package-lock.json', 'railway.json']);
+});
+
+test('package.json pins the Node major the server is built and tested on', () => {
+  assert.equal(readPackageJson().engines.node, '22.x');
+});
+
 test('the start command runs the same entry point as the npm start script', () => {
   const startCommand = readRailwayConfig().deploy.startCommand;
   const packageJson = readPackageJson();

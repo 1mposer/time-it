@@ -60,6 +60,9 @@ test('concurrent calls for the same key share one in-flight provider call', asyn
   const cached = createWeatherCache({ getWeather, now: () => 0 });
   const p1 = cached(25.16, 55.21);
   const p2 = cached(25.16, 55.21);
+  // Checked before awaiting: without the shared in-flight promise the first
+  // call's fetch would never be resolved, and awaiting it would hang.
+  assert.equal(callCount, 1, 'the second caller joined the first fetch');
   resolveFetch(FIXTURE);
   assert.equal(await p1, FIXTURE);
   assert.equal(await p2, FIXTURE);
