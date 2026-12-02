@@ -114,10 +114,12 @@ final class ActivityStore: ObservableObject {
         strippedRetiredMetricsOnLoad = true
     }
 
-    /// `activity` without the retired readings. One left with no reading at
-    /// all is parked (its Range cleared): a request with no readings would
-    /// be refused, so it is kept, shown parked, and never sent until the
-    /// user picks readings and confirms a Range again.
+    /// `activity` without the retired readings. One left with no reading,
+    /// or with readings but no limit, is parked (its Range cleared): a
+    /// request with no readings would be refused, and one with no limit
+    /// would rate every hour Perfect and push alerts from nothing. It is
+    /// kept, shown parked, and never sent until the user edits it and
+    /// confirms a Range again.
     static func strippingRetiredMetrics(_ activity: AuthoredActivity) -> AuthoredActivity {
         let hadRetiredReading = activity.displayMetrics.contains { retiredMetricKeys.contains($0) }
             || activity.thresholds.keys.contains { retiredMetricKeys.contains($0) }
@@ -125,7 +127,7 @@ final class ActivityStore: ObservableObject {
         var stripped = activity
         stripped.displayMetrics = activity.displayMetrics.filter { !retiredMetricKeys.contains($0) }
         stripped.thresholds = activity.thresholds.filter { !retiredMetricKeys.contains($0.key) }
-        if stripped.displayMetrics.isEmpty {
+        if stripped.displayMetrics.isEmpty || stripped.thresholds.isEmpty {
             stripped.window = nil
         }
         return stripped
@@ -221,12 +223,13 @@ final class ActivityStore: ObservableObject {
     /// from the retired seed catalog (a never-confirmed showcase card) is
     /// dropped; anything the user confirmed (windowed) or authored from
     /// scratch survives, whatever its origin. Idempotent — safe on every load.
-    /// A showcase card always carried readings, so a dormant one with none
-    /// is the user's own, parked by the retired-reading step — never dropped.
+    /// A showcase card always carried readings and limits, so a dormant one
+    /// with no reading or no limit is the user's own, parked by the
+    /// retired-reading step — never dropped.
     static func purgingLegacySeeds(_ list: [AuthoredActivity]) -> [AuthoredActivity] {
         list.filter { activity in
             let seedDescended = activity.templateOrigin != nil || legacySeedIds.contains(activity.id)
-            let parkedByRetiredReadingStep = activity.displayMetrics.isEmpty
+            let parkedByRetiredReadingStep = activity.displayMetrics.isEmpty || activity.thresholds.isEmpty
             return !(activity.isDormant && seedDescended && !parkedByRetiredReadingStep)
         }
     }

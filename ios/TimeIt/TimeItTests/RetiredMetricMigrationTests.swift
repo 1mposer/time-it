@@ -48,6 +48,14 @@ final class RetiredMetricMigrationTests: XCTestCase {
     "window":{"startHour":16,"endHour":19}}
     """#
 
+    /// Dust was its only limit; other readings are shown, not judged.
+    private static let dustOnlyLimitJSON = #"""
+    {"id":"9D4A3F6B-5E7C-4B8D-9E2F-3A4B5C6D7E8F","label":"Sand bashing","iconSymbol":"car.fill",\#
+    "displayMetrics":["temp","dustAlert","windSpeed"],\#
+    "thresholds":{"dustAlert":{"required":true,"type":"flag","forbidTrue":true}},\#
+    "window":{"startHour":15,"endHour":18}}
+    """#
+
     /// No dust at all — must come through untouched.
     private static let stargazingJSON = #"""
     {"id":"8C3F2E5A-4D6B-4A7C-8D1E-2F3A4B5C6D7E","label":"Stargazing","iconSymbol":"moon.stars.fill",\#
@@ -59,6 +67,7 @@ final class RetiredMetricMigrationTests: XCTestCase {
     private static let beachRunId = "6A1F0C3E-2B4D-4E5F-8A9B-0C1D2E3F4A5B"
     private static let dustOnlyId = "7B2E1D4F-3C5A-4F6B-9C0D-1E2F3A4B5C6D"
     private static let stargazingId = "8C3F2E5A-4D6B-4A7C-8D1E-2F3A4B5C6D7E"
+    private static let dustOnlyLimitId = "9D4A3F6B-5E7C-4B8D-9E2F-3A4B5C6D7E8F"
 
     private func storeList(_ activityJSONs: [String]) {
         let listJSON = "[" + activityJSONs.joined(separator: ",") + "]"
@@ -136,6 +145,42 @@ final class RetiredMetricMigrationTests: XCTestCase {
         XCTAssertTrue(parked.isDormant, "parked: it waits for the user, and is never sent")
         XCTAssertEqual(store.activities.map(\.id), [Self.dustOnlyId, Self.stargazingId])
         XCTAssertTrue(try activity(Self.dustOnlyId, in: launchStore()).isDormant, "still kept next launch")
+    }
+
+    /// Left with readings but no limit, it would rate every hour Perfect and
+    /// push alerts from nothing: it is parked too, and never sent.
+    func testAnActivityWhoseOnlyLimitWasDustIsParkedAndNeverSent() async throws {
+        persistOptedInInstall()
+        storeList([Self.dustOnlyLimitJSON, Self.stargazingJSON])
+
+        let store = launchStore()
+
+        let parked = try activity(Self.dustOnlyLimitId, in: store)
+        XCTAssertEqual(parked.label, "Sand bashing", "kept, under its own id and name")
+        XCTAssertEqual(parked.displayMetrics, ["temp", "windSpeed"], "its other readings stay")
+        XCTAssertEqual(parked.thresholds, [:])
+        XCTAssertTrue(parked.isDormant, "parked: it asks for a Range and is never sent")
+        XCTAssertTrue(try activity(Self.dustOnlyLimitId, in: launchStore()).isDormant, "still parked next launch")
+
+        let registration = launchRegistration(store: store)
+        registration.updateAPNsToken("aabbcc00")
+        await registration.awaitPendingOperations()
+        XCTAssertEqual(api.puts.count, 1)
+        XCTAssertEqual(api.puts.first?.body.activities.map(\.id), [Self.stargazingId],
+                       "no snapshot carries the parked Activity")
+    }
+
+    /// An Activity that was already shown-not-judged before the update (no
+    /// limit, no dust) is not the step's business: it is left as it was.
+    func testAnActivityWithNoLimitAndNoDustIsLeftAlone() throws {
+        let noLimitJSON = Self.stargazingJSON
+            .replacingOccurrences(of: #"{"cloudCover":{"max":20,"required":true}}"#, with: "{}")
+        storeList([noLimitJSON])
+
+        let stargazing = try activity(Self.stargazingId, in: launchStore())
+
+        XCTAssertEqual(stargazing.thresholds, [:])
+        XCTAssertFalse(stargazing.isDormant, "not parked: the step changed nothing")
     }
 
     /// The older clean-up deletes parked cards left over from the retired
