@@ -285,12 +285,17 @@ test('StaleTokenError blanks the token, KEEPS the row, logs a warning, and does 
   const warnings = [];
   const originalWarn = console.warn;
   console.warn = (...args) => warnings.push(args.join(' '));
+  let stats;
   try {
-    await job.runDigestPass();
+    stats = await job.runDigestPass();
   } finally {
     console.warn = originalWarn;
   }
   assert.deepStrictEqual(db.deactivated, ['stale'], 'dead push addresses must not accumulate');
+  // A stale answer is a send that blanked a token, not a failure: counting it
+  // as failed would make a wave of stale tokens look like an unhealthy tick.
+  assert.equal(stats.failed, 0, 'a stale-token answer is not a failed send');
+  assert.equal(stats.staleBlanked, 1);
   const staleRow = rows.find((r) => r.device_id === 'stale');
   assert.equal(staleRow.apns_token, null, 'only the token is blanked');
   assert.deepStrictEqual(staleRow.activities, makeDevice().activities, 'authored data survives');

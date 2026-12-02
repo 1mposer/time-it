@@ -303,6 +303,9 @@ for (const pass of ['digest', 'detector']) {
     assert.equal(rows[1].token_last_ok_at, null);
     assert.equal(stats.pushed, 1);
     assert.equal(stats.staleBlanked, 1);
+    // A stale answer is a send, not a failure (the tick's health rule).
+    assert.equal(stats.sends, 2);
+    assert.equal(stats.failed, 0);
   });
 }
 
@@ -320,6 +323,9 @@ for (const pass of ['digest', 'detector']) {
     assert.equal(rows[5].apns_token, 'd5-token');
     assert.equal(stats.staleBlanked, 5);
     assert.equal(stats.pushed, 4);
+    // Every stale answer, blanked or not, is a send and never a failure.
+    assert.equal(stats.sends, 10);
+    assert.equal(stats.failed, 0);
     assert.equal(lines.error.filter((l) => l.includes('stale-token breaker')).length, 1);
   });
 }
@@ -366,14 +372,16 @@ for (const pass of ['digest', 'detector']) {
     const db = makeDb([device('a'), device('b'), device('dormant', { activities: [] })]);
     const jobs = makeJobs({ db, getWeather: weatherSpy().getWeather });
     const stats = pass === 'digest' ? await jobs.digest.runDigestPass() : await jobs.detector.runDetectorPass();
-    assert.deepStrictEqual(Object.keys(stats).sort(), [
-      'budgetHit', 'cacheHits', 'failed', 'fetched', 'ms', 'provenCells', 'pushed', 'rowLimitHit',
-      'selected', 'sends', 'skippedDormant', 'staleBlanked',
-    ]);
-    assert.deepStrictEqual({ ...stats, ms: 0 }, {
+    // Each field the tick's health check reads, and each count the stats log
+    // line reports, is checked by value. A new stat key is allowed: the logged
+    // line is its only other reader.
+    const expectedValues = {
       selected: 2, skippedDormant: 1, fetched: 1, cacheHits: 1, provenCells: 0, budgetHit: false, rowLimitHit: false,
-      pushed: 2, sends: 2, staleBlanked: 0, failed: 0, ms: 0,
-    });
+      pushed: 2, sends: 2, staleBlanked: 0, failed: 0,
+    };
+    for (const [statName, expectedValue] of Object.entries(expectedValues)) {
+      assert.equal(stats[statName], expectedValue, statName);
+    }
     assert.equal(typeof stats.ms, 'number');
   });
 }
