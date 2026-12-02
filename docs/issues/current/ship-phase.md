@@ -50,7 +50,7 @@
 20. App Store Connect availability: **iPhone only** — no Apple-silicon Mac, no Vision Pro.
 21. The "Activity limit reached" alert and button read **"You can have up to 10 Activities."** (copy only; no layout change).
 22. Store subtitle: **"Find your best hours outdoors."**
-23. Store opening paragraph: first sentence kept ("Every outdoor activity wants different weather."); the owner wants the rest reworded around "Tell Time it and it rates the next 7 days…" — final wording pending the owner's pick from proposed lines.
+23. Store opening paragraph: first sentence kept ("Every outdoor activity wants different weather."); the owner wants the rest reworded around "Tell Time it and it rates the next 7 days…" — final wording settled by ruling 32 (2026-12-02).
 24. Store categories: **Weather** (primary) + **Health & Fitness** (secondary). Apple allows exactly two, so Lifestyle is dropped.
 25. The deferred-items batch: **create all 38 issues** (§5). Label **`ship gate`** on the rows this ship gate produced; the owner's rule: that label takes precedence over any other label or priority when reviewing issues.
 
