@@ -3,14 +3,39 @@
 // a single hour, so a redeploy across 6am can't drop a timezone's digest), and
 // only when something qualifies. All local-day/hour math goes through
 // src/weather/timeBoundary.js — never hand-rolled Intl calls.
+//
+// Limits (shared with the detector, see jobs/index.js): only live rows are
+// read (a token and at least one Activity), proven tokens first
+// (token_last_ok_at), at most JOB_PASS_ROW_LIMIT rows; weather reads draw on
+// the tick's cell budget (never-proven rows only); an accepted push sets
+// token_last_ok_at; past a majority of stale answers (more than 5 sends) the
+// pass stops blanking.
+// The pass returns its stats.
 
 const { localDay, localHour, bucketDate, dateOnlyString, weekdayLabel } = require('../weather/timeBoundary');
 const { StaleTokenError } = require('../notifications/apns');
-const { rangeLabel } = require('./labels');
+const { rangeLabel, pushLabel, boundedBody } = require('./labels');
+const { readLimit } = require('../middleware/rateLimit');
 
 const MS_PER_HOUR = 3600 * 1000;
 const DIGEST_START_HOUR = 6;
 const DIGEST_END_HOUR = 12; // exclusive — past noon, skip
+const DEFAULT_PASS_ROW_LIMIT = 2000;
+const STALE_BREAKER_MIN_SENDS = 5;
+
+const SELECT_SQL = `SELECT device_id, apns_token, home_lat, home_lon, timezone, activities, last_digest_date, token_last_ok_at
+  FROM devices
+  WHERE apns_token IS NOT NULL AND CASE WHEN jsonb_typeof(activities) = 'array' THEN jsonb_array_length(activities) ELSE 0 END > 0
+  ORDER BY token_last_ok_at DESC NULLS LAST, updated_at DESC
+  LIMIT $1`;
+const DORMANT_COUNT_SQL = `SELECT count(*) AS dormant FROM devices
+  WHERE apns_token IS NOT NULL AND CASE WHEN jsonb_typeof(activities) = 'array' THEN jsonb_array_length(activities) ELSE 0 END = 0`;
+
+// Without a tick budget the pass fetches without a cap.
+const UNCAPPED = { claim: () => 'fetch' };
+// The weather cache's key: lat/lon at 2 dp.
+const cellKey = (lat, lon) =>
+  `${(Math.round(lat * 100) / 100).toFixed(2)},${(Math.round(lon * 100) / 100).toFixed(2)}`;
 
 const capitalize = (rating) => rating.charAt(0).toUpperCase() + rating.slice(1);
 
@@ -18,7 +43,8 @@ const capitalize = (rating) => rating.charAt(0).toUpperCase() + rating.slice(1);
 // lines from each Activity's days[0] (endIndex is exclusive — the end label
 // reads the boundary hour) plus week-ahead Perfect highlights over buckets
 // 2+ (bucket 1 belongs to the perfect-window detector). Nocturnal detection
-// reads the snapshot's window — results never echo it.
+// reads the snapshot's window — results never echo it. Labels and the body
+// are bounded (labels.js).
 function composeDigest(results, snapshotActivities, forecastStart, timezone) {
   const windowById = new Map(snapshotActivities.map((a) => [a.id, a.window]));
   const startMs = Date.parse(forecastStart);
@@ -31,10 +57,11 @@ function composeDigest(results, snapshotActivities, forecastStart, timezone) {
     const window = windowById.get(result.activityId);
     const nocturnal = window && window.startHour > window.endHour;
     const range = rangeLabel(localHourAt(day0.startIndex), localHourAt(day0.endIndex));
+    const label = pushLabel(result.label);
     todayLines.push(
       nocturnal
-        ? `${result.label}: ${capitalize(day0.rating)} tonight ${range}`
-        : `${result.label}: ${capitalize(day0.rating)} ${range}`
+        ? `${label}: ${capitalize(day0.rating)} tonight ${range}`
+        : `${label}: ${capitalize(day0.rating)} ${range}`
     );
   }
 
@@ -42,19 +69,37 @@ function composeDigest(results, snapshotActivities, forecastStart, timezone) {
   for (const result of results) {
     const hit = result.days.slice(2).find((d) => d.rating === 'perfect');
     if (!hit) continue;
-    weekLines.push(`${weekdayLabel(bucketDate(forecastStart, timezone, hit.dayIndex))}: Perfect for ${result.label}`);
+    weekLines.push(`${weekdayLabel(bucketDate(forecastStart, timezone, hit.dayIndex))}: Perfect for ${pushLabel(result.label)}`);
   }
 
   const lines = [...todayLines, ...weekLines];
   if (lines.length === 0) return null;
-  return { title: 'Daily Digest', body: lines.join('\n'), payload: { type: 'dailyDigest' } };
+  return { title: 'Daily Digest', body: boundedBody(lines), payload: { type: 'dailyDigest' } };
 }
 
-function createDailyDigestJob({ db, getWeather, evaluateAll, sendPush, now = Date.now }) {
-  async function runDigestPass() {
-    const { rows } = await db.query(
-      'SELECT device_id, apns_token, home_lat, home_lon, timezone, activities, last_digest_date FROM devices WHERE apns_token IS NOT NULL'
-    );
+function createDailyDigestJob({
+  db, getWeather, evaluateAll, sendPush, now = Date.now,
+  rowLimit = readLimit('JOB_PASS_ROW_LIMIT', DEFAULT_PASS_ROW_LIMIT),
+}) {
+  // `budget` is the tick's cell budget, shared with the detector pass.
+  async function runDigestPass({ budget = UNCAPPED } = {}) {
+    const startedMs = now();
+    const stats = {
+      selected: 0, skippedDormant: 0, fetched: 0, cacheHits: 0, provenCells: 0, budgetHit: false, rowLimitHit: false,
+      pushed: 0, staleBlanked: 0, failed: 0, ms: 0,
+    };
+    let budgetSkipped = 0;
+
+    const dormant = await db.query(DORMANT_COUNT_SQL);
+    stats.skippedDormant = Number(dormant.rows[0]?.dormant) || 0;
+    const { rows } = await db.query(SELECT_SQL, [rowLimit]);
+    stats.selected = rows.length;
+    stats.rowLimitHit = rows.length >= rowLimit;
+
+    const seenCells = new Set();
+    let sends = 0;
+    let stale = 0;
+    let breakerOpen = false;
 
     for (const device of rows) {
       try {
@@ -66,34 +111,71 @@ function createDailyDigestJob({ db, getWeather, evaluateAll, sendPush, now = Dat
         const sent = dateOnlyString(device.last_digest_date);
         if (sent !== null && sent >= today) continue;
 
+        // A cell already read in this tick is a cache hit and costs nothing; a
+        // proven row (token_last_ok_at set) never draws on the cell budget.
+        const cell = cellKey(device.home_lat, device.home_lon);
+        const proven = device.token_last_ok_at != null;
+        const claim = seenCells.has(cell) ? 'hit' : budget.claim(cell, { proven });
+        if (claim === 'refused') {
+          stats.budgetHit = true;
+          budgetSkipped += 1;
+          continue;
+        }
+        seenCells.add(cell);
+        if (claim === 'hit') {
+          stats.cacheHits += 1;
+        } else {
+          stats.fetched += 1;
+          if (proven) stats.provenCells += 1;
+        }
+
         const { forecastStart, timezone, hours } = await getWeather(device.home_lat, device.home_lon);
         const results = evaluateAll(hours, device.activities);
         const message = composeDigest(results, device.activities, forecastStart, timezone);
         if (!message) continue;
 
+        sends += 1;
         try {
           await sendPush(device.apns_token, message);
         } catch (err) {
           if (err instanceof StaleTokenError) {
+            stale += 1;
+            if (!breakerOpen && sends > STALE_BREAKER_MIN_SENDS && stale * 2 > sends) {
+              breakerOpen = true;
+              console.error(`daily digest: stale-token breaker open — ${stale} of ${sends} sends stale; no more tokens blanked this pass`);
+            }
+            if (breakerOpen) continue;
             // Never-erase (ADR-0010): blank the dead push address, keep the row.
             await db.query(
               'UPDATE devices SET apns_token = NULL, updated_at = now() WHERE device_id = $1',
               [device.device_id]
             );
+            stats.staleBlanked += 1;
             console.warn(`daily digest: device ${device.device_id} token rejected by APNs (stale) — token blanked, row kept`);
             continue;
           }
           throw err;
         }
+        stats.pushed += 1;
 
-        await db.query('UPDATE devices SET last_digest_date = $2::date WHERE device_id = $1', [
-          device.device_id,
-          today,
-        ]);
+        await db.query(
+          'UPDATE devices SET last_digest_date = $2::date, token_last_ok_at = now() WHERE device_id = $1',
+          [device.device_id, today]
+        );
       } catch (err) {
+        stats.failed += 1;
         console.error(`daily digest: device ${device.device_id} failed`, err);
       }
     }
+
+    if (stats.rowLimitHit || stats.budgetHit) {
+      stats.budgetHit = true;
+      console.error(`job budget reached: daily digest pass — ${stats.selected} rows selected (row limit ${rowLimit}), `
+        + `${stats.fetched} cells fetched this pass (${stats.provenCells} for proven rows), ${budgetSkipped} rows skipped by the tick cell budget`
+        + (budget.cellLimit === undefined ? '' : ` of ${budget.cellLimit}`));
+    }
+    stats.ms = now() - startedMs;
+    return stats;
   }
 
   return { runDigestPass };

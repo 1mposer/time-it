@@ -31,6 +31,8 @@ function validateFeedback(body) {
     errors.push({ path: 'message', message: 'message is required and must be a non-empty string' });
   } else if (body.message.length > MAX_MESSAGE_CHARS) {
     errors.push({ path: 'message', message: `message must be at most ${MAX_MESSAGE_CHARS} characters` });
+  } else if (body.message.includes('\u0000')) {
+    errors.push({ path: 'message', message: 'message must not contain NUL characters' });
   }
 
   for (const field of META_FIELDS) {
@@ -39,6 +41,8 @@ function validateFeedback(body) {
       errors.push({ path: field, message: `${field} is required and must be a non-empty string` });
     } else if (value.length > MAX_FIELD_CHARS) {
       errors.push({ path: field, message: `${field} must be at most ${MAX_FIELD_CHARS} characters` });
+    } else if (value.includes('\u0000')) {
+      errors.push({ path: field, message: `${field} must not contain NUL characters` });
     }
   }
 

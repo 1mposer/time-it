@@ -13,16 +13,39 @@ test('sendPush passes the token and message through the transport', async () => 
   assert.deepStrictEqual(sent, [{ token: 'a1b2c3', message }]);
 });
 
-test('APNs Unregistered / BadDeviceToken → typed StaleTokenError', async () => {
+const failingWith = (reason) => ({ send: async () => { const e = new Error('gone'); e.reason = reason; throw e; } });
+
+test('APNs Unregistered / BadDeviceToken → typed StaleTokenError (production host)', async () => {
   for (const reason of ['Unregistered', 'BadDeviceToken']) {
-    const transport = { send: async () => { const e = new Error('gone'); e.reason = reason; throw e; } };
-    const { sendPush } = createPushSender({ transport });
+    const transport = failingWith(reason);
+    const { sendPush } = createPushSender({ transport, host: 'api.push.apple.com' });
     await assert.rejects(() => sendPush('t', { title: 't', body: 'b' }), (err) => {
       assert.ok(err instanceof StaleTokenError);
       assert.equal(err.name, 'StaleTokenError');
       return true;
     });
   }
+});
+
+test('on the sandbox host, BadDeviceToken is a plain error (nothing is blanked); Unregistered stays stale', async () => {
+  const original = new Error('bad token');
+  original.reason = 'BadDeviceToken';
+  for (const options of [{ host: 'api.sandbox.push.apple.com' }, {}]) {
+    const { sendPush } = createPushSender({ transport: { send: async () => { throw original; } }, ...options });
+    await assert.rejects(() => sendPush('t', { title: 't', body: 'b' }), (err) => {
+      assert.equal(err, original, 'rethrown as-is');
+      assert.equal(err instanceof StaleTokenError, false);
+      return true;
+    });
+  }
+  const { sendPush } = createPushSender({ transport: failingWith('Unregistered'), host: 'api.sandbox.push.apple.com' });
+  await assert.rejects(() => sendPush('t', { title: 't', body: 'b' }), StaleTokenError);
+});
+
+test('the guard reads the host the real transport was built with', async () => {
+  const transport = { ...failingWith('BadDeviceToken'), host: 'api.push.apple.com' };
+  const { sendPush } = createPushSender({ transport });
+  await assert.rejects(() => sendPush('t', { title: 't', body: 'b' }), StaleTokenError);
 });
 
 test('any other APNs failure is rethrown as-is, not swallowed into StaleTokenError', async () => {

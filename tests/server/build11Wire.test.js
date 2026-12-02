@@ -96,8 +96,10 @@ test('build 11 device snapshot (uppercase device id, two activities) → 204', a
   const { app, db, providerCalls } = makeApp();
   const res = await supertest(app).put(`/api/v1/devices/${snapshot.deviceId}`).send(snapshot.body);
   assert.equal(res.status, 204);
-  assert.equal(db.queries.length, 1);
-  assert.equal(db.queries[0].params[0], snapshot.deviceId);
+  const upserts = db.queries.filter((q) => q.text.includes('INSERT INTO devices'));
+  assert.equal(upserts.length, 1);
+  assert.equal(upserts[0].params[0], snapshot.deviceId);
+  assert.equal(upserts[0].params[1], snapshot.body.apnsToken);
   assert.equal(providerCalls.length, 1, 'the timezone lookup went through the cache');
 });
 

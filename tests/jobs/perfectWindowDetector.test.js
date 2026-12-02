@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 
 const { createPerfectWindowDetectorJob } = require('../../src/jobs/perfectWindowDetector');
 const { StaleTokenError } = require('../../src/notifications/apns');
+const { answerDevicesSelect, answerTokenOk } = require('./fakeDevicesSelect');
 
 // ---------------------------------------------------------------------------
 // Fakes. The db fake keeps a STATEFUL notification_state set (keys
@@ -18,14 +19,10 @@ function makeDetectorDb(rows, seedKeys = []) {
     state,
     deactivatedDevices,
     query: async (text, params) => {
-      if (text.startsWith('SELECT')) {
-        // Mirror the WHERE clause (see the digest fake): only a filtering
-        // SELECT gets filtered rows.
-        if (text.includes('apns_token IS NOT NULL')) {
-          return { rows: rows.filter((r) => r.apns_token != null) };
-        }
-        return { rows };
-      }
+      // The pass SELECTs, checked clause by clause and evaluated (see
+      // fakeDevicesSelect.js), and the accepted-send bookkeeping.
+      const answered = answerDevicesSelect(rows, text, params) ?? answerTokenOk(rows, text, params, Date.now);
+      if (answered) return answered;
       if (text.startsWith('UPDATE devices SET apns_token = NULL')) {
         deactivatedDevices.push(params[0]);
         const row = rows.find((r) => r.device_id === params[0]);
@@ -377,11 +374,13 @@ test('one device failing never stops the pass', async () => {
   assert.equal(sent[0].token, 'healthy-token');
 });
 
-test('a dormant (empty) snapshot evaluates to [] and sends nothing', async () => {
+test('a dormant (empty) snapshot is never evaluated and sends nothing', async () => {
+  let evaluated = false;
   const { sent } = await runPass({
     rows: [makeDevice({ activities: [] })],
-    results: (hours, activities) => { assert.deepStrictEqual(activities, []); return []; },
+    results: () => { evaluated = true; return []; },
     nowIso: '2026-08-01T02:30:00Z',
   });
+  assert.equal(evaluated, false, 'dormant rows are filtered in SQL, before any weather call');
   assert.equal(sent.length, 0);
 });

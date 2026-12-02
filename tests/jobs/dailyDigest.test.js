@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const { createDailyDigestJob } = require('../../src/jobs/dailyDigest');
 const { StaleTokenError } = require('../../src/notifications/apns');
 const { bucketDate } = require('../../src/weather/timeBoundary');
+const { answerDevicesSelect, answerTokenOk } = require('./fakeDevicesSelect');
 
 // ---------------------------------------------------------------------------
 // Fakes. The db fake returns rows in the REAL pg driver shape — in particular
@@ -18,15 +19,10 @@ function makeJobDb(rows) {
     deactivated,
     markers,
     query: async (text, params) => {
-      if (text.startsWith('SELECT')) {
-        // Mirror the WHERE clause: only a SELECT that actually filters gets
-        // filtered rows — a job SQL missing the clause would see blank-token
-        // rows and fail the never-selected test.
-        if (text.includes('apns_token IS NOT NULL')) {
-          return { rows: rows.filter((r) => r.apns_token != null) };
-        }
-        return { rows };
-      }
+      // The pass SELECTs: each clause is checked, then evaluated — a job SQL
+      // missing the token filter would throw, not see blank-token rows.
+      const selected = answerDevicesSelect(rows, text, params);
+      if (selected) return selected;
       if (text.startsWith('UPDATE devices SET apns_token = NULL')) {
         deactivated.push(params[0]);
         const row = rows.find((r) => r.device_id === params[0]);
@@ -35,7 +31,7 @@ function makeJobDb(rows) {
       }
       if (text.startsWith('UPDATE devices SET last_digest_date')) {
         markers.push({ deviceId: params[0], date: params[1] });
-        return { rows: [] };
+        return answerTokenOk(rows, text, params, Date.now);
       }
       throw new Error(`fake db: unexpected query: ${text}`);
     },
@@ -169,12 +165,14 @@ test('nothing qualifying (all-null days) sends nothing and leaves the marker uns
   assert.equal(db.markers.length, 0, 'a later pass in the band may still deliver if the forecast improves');
 });
 
-test('a dormant (empty) snapshot evaluates to [] and sends nothing', async () => {
+test('a dormant (empty) snapshot is never evaluated and sends nothing', async () => {
+  let evaluated = false;
   const { sent } = await runPass({
     rows: [makeDevice({ activities: [] })],
-    results: (hours, activities) => { assert.deepStrictEqual(activities, []); return []; },
+    results: () => { evaluated = true; return []; },
     nowIso: '2026-08-01T02:30:00Z',
   });
+  assert.equal(evaluated, false, 'dormant rows are filtered in SQL, before any weather call');
   assert.equal(sent.length, 0);
 });
 

@@ -213,3 +213,9 @@ test('moon in displayMetrics alone (show-but-don\'t-judge) is still valid', () =
   b.activities[0].displayMetrics.push('moon');
   assert.deepStrictEqual(validateRatingRequest(b), []);
 });
+
+test('no length cap on /rating labels: a 2,000-character label is valid', () => {
+  const body = validBody();
+  body.activities[0].label = 'l'.repeat(2000);
+  assert.deepStrictEqual(validateRatingRequest(body), []);
+});

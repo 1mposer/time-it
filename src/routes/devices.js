@@ -1,7 +1,11 @@
 // Device-snapshot routes for the push path (ADR-0006).
 // PUT /api/v1/devices/:deviceId — full-snapshot upsert, last-write-wins. Home
 // coords are rounded to 2 dp at write (ADR-0010 coarse-location ruling);
-// last_digest_date survives re-upserts.
+// last_digest_date survives re-upserts. Order: validate → per-IP new-row
+// limit (a PUT that would create a row counts; DEVICE_NEW_ROWS_PER_HOUR,
+// default 10, refused with 429 only under RATE_LIMIT_MODE=enforce) → timezone
+// lookup through the shared cache (stale allowed, keyed on the client) →
+// release the token from any other row (blank, never delete) → upsert → 204.
 // DELETE /api/v1/devices/:deviceId — deactivate: blanks the APNs token but
 // keeps the row (ADR-0010 never-erase). Idempotent, never creates a row. Both
 // return 204. No auth — the deviceId is an unguessable client-minted UUID
@@ -10,14 +14,64 @@
 const express = require('express');
 const { getCachedWeather } = require('../services/weatherCache');
 const defaultDb = require('../db');
-const { validateActivities, isFiniteNumber, isNonEmptyString } = require('./validateActivities');
+const { validateActivities, isFiniteNumber } = require('./validateActivities');
 const { sendRouteError } = require('./errorEnvelope');
+const { createRateLimiter, rateLimitMode, readLimit } = require('../middleware/rateLimit');
 
-const APNS_TOKEN_RE = /^[0-9a-fA-F]+$/;
+const HOUR_MS = 60 * 60 * 1000;
+const DEFAULT_NEW_ROWS_PER_HOUR = 10;
+
+// The device id is the client-minted install UUID, in either letter case.
+const DEVICE_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const APNS_TOKEN_RE = /^[0-9a-fA-F]{64,200}$/;
+// Field caps for stored snapshots (this route only — /rating has none).
+const MAX_ACTIVITY_ID_CHARS = 128;
+const MAX_LABEL_CHARS = 500;
+
+const isDeviceId = (value) => typeof value === 'string' && DEVICE_ID_RE.test(value);
+
+// Pushes an error for every string (value or object key) under `value` that
+// contains a NUL character — Postgres text and JSONB cannot store one. Walks
+// with an explicit stack, so nesting depth never touches the call stack.
+function collectNulErrors(root, rootPath, errors) {
+  const stack = [[root, rootPath]];
+  while (stack.length > 0) {
+    const [value, path] = stack.pop();
+    if (typeof value === 'string') {
+      if (value.includes('\u0000')) errors.push({ path, message: `${path} must not contain NUL characters` });
+    } else if (Array.isArray(value)) {
+      for (let i = value.length - 1; i >= 0; i--) stack.push([value[i], `${path}[${i}]`]);
+    } else if (value !== null && typeof value === 'object') {
+      const entries = Object.entries(value);
+      for (let i = entries.length - 1; i >= 0; i--) {
+        const [key, item] = entries[i];
+        if (key.includes('\u0000')) {
+          errors.push({ path, message: `${path} must not contain NUL characters in its keys` });
+        } else {
+          stack.push([item, `${path}.${key}`]);
+        }
+      }
+    }
+  }
+}
+
+function collectFieldCapErrors(activities, errors) {
+  activities.forEach((activity, i) => {
+    if (activity === null || typeof activity !== 'object') return;
+    if (typeof activity.id === 'string' && activity.id.length > MAX_ACTIVITY_ID_CHARS) {
+      errors.push({ path: `activities[${i}].id`, message: `id must be at most ${MAX_ACTIVITY_ID_CHARS} characters` });
+    }
+    if (typeof activity.label === 'string' && activity.label.length > MAX_LABEL_CHARS) {
+      errors.push({ path: `activities[${i}].label`, message: `label must be at most ${MAX_LABEL_CHARS} characters` });
+    }
+  });
+}
 
 // Returns { path, message } errors; empty array = valid. Same shared ADR-0005
 // rules as the rating body, with one divergence: an empty activities[] is
-// valid here (a dormant snapshot).
+// valid here (a dormant snapshot). On top of those, this route caps the
+// stored fields: deviceId a UUID, apnsToken 64–200 hex, activity id ≤ 128
+// and label ≤ 500 characters, and no NUL character in any string.
 function validateDeviceUpsert(deviceId, body) {
   const errors = [];
 
@@ -25,12 +79,12 @@ function validateDeviceUpsert(deviceId, body) {
     return [{ path: '', message: 'request body must be a JSON object' }];
   }
 
-  if (!isNonEmptyString(deviceId)) {
-    errors.push({ path: 'deviceId', message: 'deviceId is required and must be a non-empty string' });
+  if (!isDeviceId(deviceId)) {
+    errors.push({ path: 'deviceId', message: 'deviceId must be a UUID' });
   }
 
-  if (!isNonEmptyString(body.apnsToken) || !APNS_TOKEN_RE.test(body.apnsToken)) {
-    errors.push({ path: 'apnsToken', message: 'apnsToken is required and must be a non-empty hex string' });
+  if (typeof body.apnsToken !== 'string' || !APNS_TOKEN_RE.test(body.apnsToken)) {
+    errors.push({ path: 'apnsToken', message: 'apnsToken is required and must be 64–200 hex characters' });
   }
 
   const home = body.home;
@@ -49,13 +103,33 @@ function validateDeviceUpsert(deviceId, body) {
     errors.push({ path: 'activities', message: 'activities is required and must be an array' });
   } else {
     errors.push(...validateActivities(body.activities));
+    collectFieldCapErrors(body.activities, errors);
+    collectNulErrors(body.activities, 'activities', errors);
   }
 
   return errors;
 }
 
-function createDevicesRouter({ getWeather = getCachedWeather, db = defaultDb } = {}) {
+function createDevicesRouter({
+  getWeather = getCachedWeather,
+  db = defaultDb,
+  newRowsPerHour = readLimit('DEVICE_NEW_ROWS_PER_HOUR', DEFAULT_NEW_ROWS_PER_HOUR),
+  rateLimitMode: mode = rateLimitMode(),
+  now = Date.now,
+  log = console.log,
+} = {}) {
   const router = express.Router();
+
+  // Counts only PUTs that would create a row; answers 429 itself in enforce
+  // mode, otherwise logs and lets the PUT through.
+  const newRowLimiter = createRateLimiter({
+    name: 'device-new-rows-hour', limit: newRowsPerHour, windowMs: HOUR_MS, mode, now, log,
+  });
+  const admitNewRow = (req, res) => {
+    let admitted = false;
+    newRowLimiter(req, res, () => { admitted = true; });
+    return admitted;
+  };
 
   router.put('/devices/:deviceId', async (req, res) => {
     const { deviceId } = req.params;
@@ -65,10 +139,20 @@ function createDevicesRouter({ getWeather = getCachedWeather, db = defaultDb } =
     if (errors.length > 0) return res.status(400).json({ errors });
 
     try {
+      const existing = await db.query('SELECT 1 FROM devices WHERE device_id = $1', [deviceId]);
+      if (existing.rows.length === 0 && !admitNewRow(req, res)) return;
+
       const homeLat = Math.round(body.home.lat * 100) / 100;
       const homeLon = Math.round(body.home.lon * 100) / 100;
 
-      const { timezone } = await getWeather(homeLat, homeLon);
+      const { timezone } = await getWeather(homeLat, homeLon, { allowStale: true, clientKey: req.ip });
+
+      // One tokened row per APNs token: any other row holding it is blanked
+      // (never deleted — ADR-0010).
+      await db.query(
+        'UPDATE devices SET apns_token = NULL, updated_at = now() WHERE apns_token = $1 AND device_id <> $2',
+        [body.apnsToken, deviceId]
+      );
 
       await db.query(
         `INSERT INTO devices (device_id, apns_token, home_lat, home_lon, timezone, activities, updated_at)
@@ -90,6 +174,8 @@ function createDevicesRouter({ getWeather = getCachedWeather, db = defaultDb } =
   });
 
   router.delete('/devices/:deviceId', async (req, res) => {
+    // A non-UUID id can match no row: answer the idempotent 204 untouched.
+    if (!isDeviceId(req.params.deviceId)) return res.status(204).end();
     try {
       await db.query(
         'UPDATE devices SET apns_token = NULL, updated_at = now() WHERE device_id = $1',
