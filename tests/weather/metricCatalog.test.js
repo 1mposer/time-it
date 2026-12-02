@@ -19,6 +19,23 @@ test('live metrics are exactly the real-data fields parse.js emits', () => {
   );
 });
 
+test('the catalog and parse.js agree: every parsed hour key is catalogued, and every coming-soon key is a 0/false placeholder', () => {
+  const { parseWeather } = require('../../src/weather/parse');
+  const { meteosourceAdapter } = require('../../src/weather/adapters/meteosource');
+  const providerSample = require('../fixtures/meteosource-point-sample.json');
+  const { hours } = parseWeather(structuredClone(providerSample), meteosourceAdapter);
+  const parsedKeys = Object.keys(hours[0]);
+  const cataloguedKeys = [...LIVE_METRICS, ...COMING_SOON_METRICS];
+  assert.deepStrictEqual([...parsedKeys].sort(), [...cataloguedKeys].sort(),
+    'a metric parse.js emits but the catalog lacks (or the reverse) fails here');
+  for (const hour of hours) {
+    for (const placeholderKey of COMING_SOON_METRICS) {
+      assert.ok(hour[placeholderKey] === 0 || hour[placeholderKey] === false,
+        `${placeholderKey} is a placeholder, got ${hour[placeholderKey]}`);
+    }
+  }
+});
+
 test('coming-soon metrics are exactly the parse.js placeholder fields', () => {
   assert.deepStrictEqual(
     [...COMING_SOON_METRICS].sort(),

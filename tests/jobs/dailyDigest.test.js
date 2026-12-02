@@ -28,7 +28,7 @@ function makeJobDb(rows) {
         deactivated.push(params[0]);
         const row = rows.find((r) => r.device_id === params[0]);
         if (row) row.apns_token = null; // token blanked, row kept (ADR-0010)
-        return { rows: [] };
+        return { rows: [], rowCount: row ? 1 : 0 };
       }
       // `markers` lists the digest dates still claimed: a claim that updated a
       // row adds one, a restore that updated a row removes it.
@@ -285,12 +285,17 @@ test('StaleTokenError blanks the token, KEEPS the row, logs a warning, and does 
   const warnings = [];
   const originalWarn = console.warn;
   console.warn = (...args) => warnings.push(args.join(' '));
+  let stats;
   try {
-    await job.runDigestPass();
+    stats = await job.runDigestPass();
   } finally {
     console.warn = originalWarn;
   }
   assert.deepStrictEqual(db.deactivated, ['stale'], 'dead push addresses must not accumulate');
+  // A stale answer is a send that blanked a token, not a failure: counting it
+  // as failed would make a wave of stale tokens look like an unhealthy tick.
+  assert.equal(stats.failed, 0, 'a stale-token answer is not a failed send');
+  assert.equal(stats.staleBlanked, 1);
   const staleRow = rows.find((r) => r.device_id === 'stale');
   assert.equal(staleRow.apns_token, null, 'only the token is blanked');
   assert.deepStrictEqual(staleRow.activities, makeDevice().activities, 'authored data survives');
@@ -331,6 +336,9 @@ test('a deactivated (token-less) row is never selected: no weather call, no push
 // with no APNs response keeps the claim.
 // ---------------------------------------------------------------------------
 
+// The fake applies the claim atomically in single-threaded JavaScript: this
+// proves the job sends only after a claim that updated a row, not how the
+// claim behaves under two real PostgreSQL sessions.
 test('two concurrent passes over the same rows send one digest', async () => {
   const rows = [makeDevice()];
   const db = makeJobDb(rows);
@@ -339,10 +347,14 @@ test('two concurrent passes over the same rows send one digest', async () => {
   let weatherCallsWaiting = 0;
   let releaseBothPasses;
   const bothPassesHaveRead = new Promise((resolve) => { releaseBothPasses = resolve; });
+  // Bounded wait: if the second pass never reads, the first goes on after 2 s
+  // and the weatherCallsWaiting assertion below fails, instead of a hang.
+  let waitBoundTimer;
+  const waitBound = new Promise((resolve) => { waitBoundTimer = setTimeout(resolve, 2000); });
   const getWeather = async () => {
     weatherCallsWaiting += 1;
     if (weatherCallsWaiting === 2) releaseBothPasses();
-    await bothPassesHaveRead;
+    await Promise.race([bothPassesHaveRead, waitBound]);
     return { forecastStart: FORECAST_START, timezone: DUBAI, hours: [] };
   };
   const makeJob = () => createDailyDigestJob({
@@ -350,6 +362,7 @@ test('two concurrent passes over the same rows send one digest', async () => {
     now: () => Date.parse('2026-08-01T02:30:00Z'),
   });
   const [firstStats, secondStats] = await Promise.all([makeJob().runDigestPass(), makeJob().runDigestPass()]);
+  clearTimeout(waitBoundTimer);
   assert.equal(weatherCallsWaiting, 2, 'both passes evaluated the device');
   assert.equal(sent.length, 1, 'at most one digest per device per local day');
   assert.equal(firstStats.pushed + secondStats.pushed, 1);

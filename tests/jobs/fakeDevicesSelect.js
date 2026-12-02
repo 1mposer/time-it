@@ -3,6 +3,12 @@
 // checking each statement clause by clause, by evaluating what the real SQL
 // expresses against in-memory rows — so a statement missing a clause throws
 // instead of quietly getting pre-filtered rows.
+//
+// The evaluation is this file's own JavaScript, including the digest's claim
+// and restore. So the job tests prove the statements' text, parameters and the
+// job logic around them, NOT how those statements behave on a real PostgreSQL
+// (two sessions racing for one claim above all). That was checked once, by
+// hand, against a real database before release; no test here proves it.
 
 const assert = require('node:assert/strict');
 const { dateOnlyString } = require('../../src/weather/timeBoundary');

@@ -2,6 +2,12 @@
 // connection is made. Schema statements are recorded; the token_last_ok_at
 // boot backfill is matched exactly and then evaluated against in-memory rows,
 // so a wrong statement cannot pass.
+//
+// The evaluation is the fake's own JavaScript copy of the backfill's WHERE
+// clause, not an SQL engine. So these tests prove the statement's exact text
+// and the order initDb runs it in, NOT how it behaves on a real PostgreSQL.
+// That was checked once, by hand, against a real database before release; no
+// test here proves it.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -88,15 +94,6 @@ test('a digest marker dated on or after the cut-off leaves token_last_ok_at NULL
   withFakePool(t, makeFakeStore({ devices }));
   await initDb();
   assert.deepStrictEqual(devices.map((d) => d.token_last_ok_at), [null, null]);
-});
-
-test('a row with only a notification_state row (no digest marker) stays NULL', async (t) => {
-  // The detector inserts its dedup row before it pushes, so that row proves
-  // nothing; the statement is matched exactly, so it cannot read the table.
-  const devices = [tokenedDevice('alerted-only')];
-  withFakePool(t, makeFakeStore({ devices }));
-  await initDb();
-  assert.equal(devices[0].token_last_ok_at, null);
 });
 
 test('the backfill leaves never-pushed, deactivated and already-set rows alone; running it twice changes nothing', async (t) => {

@@ -6,24 +6,73 @@ const supertest = require('supertest');
 const createDevicesRouter = require('../../src/routes/devices');
 const { UpstreamError } = require('../../src/weather/UpstreamError');
 
+// The upsert's INSERT column list and VALUES list, read from the statement
+// itself, turned into the row it inserts. A value is a $n parameter or now();
+// activities arrive as JSON text and are stored parsed, as JSONB comes back.
+function rowFromInsert(text, params) {
+  const sql = text.replace(/\s+/g, ' ');
+  const insertMatch = sql.match(/INSERT INTO devices \(([^)]*)\) VALUES \((.*?)\) ON CONFLICT \(device_id\) DO UPDATE SET /);
+  assert.ok(insertMatch, `fake db: unexpected upsert shape: ${sql}`);
+  const columns = insertMatch[1].split(',').map((column) => column.trim());
+  const values = insertMatch[2].split(',').map((value) => value.trim());
+  assert.equal(columns.length, values.length, 'fake db: one value per inserted column');
+  const insertedRow = {};
+  columns.forEach((column, position) => {
+    const value = values[position];
+    const parameterMatch = value.match(/^\$(\d+)$/);
+    if (parameterMatch) insertedRow[column] = params[Number(parameterMatch[1]) - 1];
+    else if (value === 'now()') insertedRow[column] = new Date();
+    else assert.fail(`fake db: unknown inserted value form: ${value}`);
+  });
+  if (typeof insertedRow.activities === 'string') insertedRow.activities = JSON.parse(insertedRow.activities);
+  return insertedRow;
+}
+
+// Applies each `column = <value>` of the statement's DO UPDATE SET list to
+// the existing row. Known value forms: EXCLUDED.<column>, now(), NULL; any
+// other form fails the test, so the fake never guesses what the SQL means.
+function applyUpsertSetList(text, existingRow, insertedRow) {
+  const sql = text.replace(/\s+/g, ' ').trim();
+  const setList = sql.slice(sql.indexOf('DO UPDATE SET ') + 'DO UPDATE SET '.length);
+  for (const assignment of setList.split(',')) {
+    const assignmentMatch = assignment.trim().match(/^(\w+) = (.+)$/);
+    assert.ok(assignmentMatch, `fake db: unknown SET assignment: ${assignment}`);
+    const [, column, value] = assignmentMatch;
+    if (value === `EXCLUDED.${column}`) existingRow[column] = insertedRow[column];
+    else if (value === 'now()') existingRow[column] = new Date();
+    else if (value === 'NULL') existingRow[column] = null;
+    else assert.fail(`fake db: unknown SET value form: ${assignment}`);
+  }
+}
+
 // Stateful fake db: interprets exactly the queries the router issues, storing
 // rows the way the pg driver would return them (activities parsed from JSONB,
-// last_digest_date as a JS Date or null).
+// last_digest_date as a JS Date or null). Each query's kind (a name this fake
+// gives the branch that answered it) is recorded in queryKinds.
+//
+// The fake applies each statement's rule itself, in JavaScript (the upsert's
+// SET list, the token release, the erase's id match). So these tests prove the
+// route's logic and the statements' text and parameters, NOT how those
+// statements behave on a real PostgreSQL. That was checked once, by hand,
+// against a real database before release; no test here proves it.
 function makeFakeDb() {
   const rows = new Map(); // device_id -> row
   // The other two tables the erase route reaches, as arrays of rows.
   const suggestions = [];
   const notificationState = [];
   const queries = [];
+  const queryKinds = [];
   const fakeDb = {
     rows,
     suggestions,
     notificationState,
     queries,
+    queryKinds,
     failErase: false,
     query: async (text, params) => {
       queries.push({ text, params });
       if (text.trimStart().startsWith('WITH')) {
+        queryKinds.push('erase');
         // The erase statement. Assert its exact text and parameter, then
         // apply the condition it expresses — device_id = ANY($1::text[]) —
         // to all three tables the way Postgres would: exact string
@@ -35,37 +84,45 @@ function makeFakeDb() {
         assert.equal(new Set(deviceIdSpellings).size, deviceIdSpellings.length, 'no duplicate spellings');
         if (fakeDb.failErase) throw new Error('fake db: connection lost');
         const matches = (row) => deviceIdSpellings.includes(row.device_id);
-        for (const [deviceId, row] of [...rows]) if (matches(row)) rows.delete(deviceId);
+        // pg reports the main statement's count only: devices rows, not the CTEs'.
+        let devicesRowCount = 0;
+        for (const [deviceId, row] of [...rows]) {
+          if (matches(row)) {
+            rows.delete(deviceId);
+            devicesRowCount += 1;
+          }
+        }
         for (const table of [suggestions, notificationState]) {
           for (let i = table.length - 1; i >= 0; i--) if (matches(table[i])) table.splice(i, 1);
         }
-        return { rows: [] };
+        return { rows: [], rowCount: devicesRowCount };
       }
       if (text.includes('INSERT INTO devices')) {
-        const [deviceId, apnsToken, lat, lon, timezone, activitiesJson] = params;
-        const existing = rows.get(deviceId);
-        rows.set(deviceId, {
-          device_id: deviceId,
-          apns_token: apnsToken,
-          home_lat: lat,
-          home_lon: lon,
-          timezone,
-          activities: JSON.parse(activitiesJson),
-          last_digest_date: existing ? existing.last_digest_date : null,
-          // The upsert's SET list never names token_last_ok_at (pinned below).
-          token_last_ok_at: existing ? existing.token_last_ok_at : null,
-          updated_at: new Date(),
-        });
-        return { rows: [] };
+        queryKinds.push('upsert');
+        const insertedRow = rowFromInsert(text, params);
+        const existing = rows.get(insertedRow.device_id);
+        if (!existing) {
+          rows.set(insertedRow.device_id, {
+            last_digest_date: null, token_last_ok_at: null, ...insertedRow,
+          });
+        } else {
+          // ON CONFLICT: apply the statement's own DO UPDATE SET list to the
+          // existing row; every column the list does not name keeps its value.
+          applyUpsertSetList(text, existing, insertedRow);
+        }
+        return { rows: [], rowCount: 1 };
       }
       if (text.startsWith('SELECT')) {
         // The new-row check: does a row with this device_id exist?
-        assert.match(text, /^SELECT 1 FROM devices WHERE device_id = \$1$/);
+        queryKinds.push('newRowCheck');
+        // Pins the table and the WHERE only; the selected expression is free.
+        assert.match(text, /^SELECT \S+ FROM devices WHERE device_id = \$1$/);
         return { rows: rows.has(params[0]) ? [{ '?column?': 1 }] : [] };
       }
       if (text.startsWith('UPDATE devices SET apns_token = NULL') && text.includes('WHERE apns_token = $1')) {
         // Token uniqueness: blank (never delete — ADR-0010) every OTHER row
         // holding this token.
+        queryKinds.push('tokenRelease');
         assert.match(text, /WHERE apns_token = \$1 AND device_id <> \$2$/);
         const [token, deviceId] = params;
         let rowCount = 0;
@@ -81,12 +138,13 @@ function makeFakeDb() {
       if (text.startsWith('UPDATE devices SET apns_token = NULL')) {
         // Deactivate (ADR-0010): an UPDATE matches zero rows for an unknown
         // device_id — it must never create one.
+        queryKinds.push('deactivate');
         const row = rows.get(params[0]);
         if (row) {
           row.apns_token = null;
           row.updated_at = new Date();
         }
-        return { rows: [] };
+        return { rows: [], rowCount: row ? 1 : 0 };
       }
       throw new Error(`fake db: unexpected query: ${text}`);
     },
@@ -449,16 +507,18 @@ test('PUT order: validate → new-row check → cached timezone lookup (stale al
   const events = [];
   const db = makeFakeDb();
   const inner = db.query;
+  // Each db call is named by the fake branch that answered it.
   db.query = async (text, params) => {
-    events.push(text.split(/\s+/).slice(0, 2).join(' ') + (text.includes('WHERE apns_token = $1') ? ' release' : ''));
-    return inner(text, params);
+    const result = await inner(text, params);
+    events.push(db.queryKinds.at(-1));
+    return result;
   };
   const lookups = [];
   const getWeather = async (lat, lon, options) => { events.push('weather'); lookups.push([lat, lon, options]); return DUBAI_WEATHER; };
   const { app } = makeApp({ getWeather, db });
   const res = await putFrom(app, '203.0.113.7', DEVICE_ID);
   assert.equal(res.status, 204);
-  assert.deepStrictEqual(events, ['SELECT 1', 'weather', 'UPDATE devices release', 'INSERT INTO']);
+  assert.deepStrictEqual(events, ['newRowCheck', 'weather', 'tokenRelease', 'upsert']);
   assert.deepStrictEqual(lookups, [[25.16, 55.21, { allowStale: true, clientKey: '203.0.113.7' }]]);
 });
 
@@ -482,8 +542,7 @@ test('token_last_ok_at survives a re-upsert, including one with a changed token'
   body.apnsToken = TOKEN_2;
   assert.equal((await put(app, body)).status, 204);
   assert.deepStrictEqual(db.rows.get(DEVICE_ID).token_last_ok_at, proven);
-  const upsert = db.queries.filter((q) => q.text.includes('INSERT INTO devices')).at(-1);
-  assert.doesNotMatch(upsert.text, /token_last_ok_at/, 'the upsert leaves the column alone');
+  assert.equal(db.rows.get(DEVICE_ID).apns_token, TOKEN_2, 'the token itself is replaced');
 });
 
 // --- DELETE /devices/:deviceId/data = erase every row for the install ---

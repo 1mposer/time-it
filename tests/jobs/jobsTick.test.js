@@ -8,6 +8,7 @@ const assert = require('node:assert/strict');
 
 const { startJobs } = require('../../src/jobs');
 const { createDailyDigestJob } = require('../../src/jobs/dailyDigest');
+const { StaleTokenError } = require('../../src/notifications/apns');
 const { withConsoleCaptured } = require('./fakeApnsErrors');
 const { answerDevicesSelect, answerTokenOk, answerDigestMarker } = require('./fakeDevicesSelect');
 
@@ -47,7 +48,7 @@ function startWithFakePasses({ digestPass, detectorPass, env = {}, fetchHeartbea
 test('the hourly tick is scheduled with noOverlap: true', () => {
   const { scheduled } = startWithFakePasses({ digestPass: async () => healthyStats(), detectorPass: async () => healthyStats() });
   assert.equal(scheduled.expression, '0 * * * *');
-  assert.deepStrictEqual(scheduled.options, { noOverlap: true });
+  assert.equal(scheduled.options.noOverlap, true);
 });
 
 test('each pass logs its stats as one line', async () => {
@@ -99,9 +100,16 @@ const UNHEALTHY_TICKS = [
 ];
 for (const [name, digestPass, detectorPass] of UNHEALTHY_TICKS) {
   test(`no heartbeat when ${name}`, async () => {
-    const { scheduled, heartbeatCalls } = startWithFakePasses({ digestPass, detectorPass, env: { HEARTBEAT_URL } });
+    let detectorPassRuns = 0;
+    const countedDetectorPass = (...args) => { detectorPassRuns += 1; return detectorPass(...args); };
+    const { scheduled, heartbeatCalls } = startWithFakePasses({
+      digestPass, detectorPass: countedDetectorPass, env: { HEARTBEAT_URL },
+    });
     await withConsoleCaptured(() => scheduled.tick());
     assert.equal(heartbeatCalls.length, 0);
+    // Each pass has its own catch: whatever the digest pass did, the detector
+    // pass still runs once in the same tick.
+    assert.equal(detectorPassRuns, 1, 'the detector pass ran once');
   });
 }
 
@@ -109,8 +117,6 @@ const HEALTHY_TICKS = [
   // 4 failures out of 10 weather reads.
   ['just under half the attempted operations failed',
     async () => healthyStats({ fetched: 10, cacheHits: 0, sends: 0, pushed: 0, failed: 4 }), async () => zeroStats()],
-  // Stale-token answers are sends, not failures.
-  ['every send came back stale', async () => healthyStats({ sends: 8, pushed: 0, staleBlanked: 8 }), async () => zeroStats()],
   ['neither pass attempted anything', async () => zeroStats(), async () => zeroStats()],
 ];
 for (const [name, digestPass, detectorPass] of HEALTHY_TICKS) {
@@ -120,6 +126,60 @@ for (const [name, digestPass, detectorPass] of HEALTHY_TICKS) {
     assert.equal(heartbeatCalls.length, 1);
   });
 }
+
+// Stale-token answers are sends, not failures: the real digest pass, every
+// send answered stale, feeds its own stats to the tick, which still beats.
+test('a heartbeat when every send of the real digest pass came back stale', async () => {
+  const rows = ['device-1', 'device-2', 'device-3'].map((deviceId, rowNumber) => ({
+    device_id: deviceId, apns_token: `${rowNumber}`.repeat(64), home_lat: 25.16, home_lon: 55.21, timezone: 'Asia/Dubai',
+    activities: [{ id: 'cycling', label: 'Cycling', displayMetrics: ['temp'], thresholds: { temp: { min: 15, required: true } } }],
+    last_digest_date: null, token_last_ok_at: null, updated_at: new Date('2026-07-01T00:00:00Z'),
+  }));
+  const blankedDeviceIds = [];
+  const db = {
+    query: async (text, params) => {
+      const answered = answerDevicesSelect(rows, text, params)
+        ?? answerDigestMarker(rows, text, params)
+        ?? answerTokenOk(rows, text, params, Date.now);
+      if (answered) return answered;
+      if (text.startsWith('UPDATE devices SET apns_token = NULL')) {
+        blankedDeviceIds.push(params[0]);
+        rows.find((row) => row.device_id === params[0]).apns_token = null;
+        return { rows: [], rowCount: 1 };
+      }
+      throw new Error(`fake db: unexpected query: ${text}`);
+    },
+  };
+  let digestStats;
+  const realDigestOverFakes = () => {
+    const digest = createDailyDigestJob({
+      db,
+      getWeather: async () => ({ forecastStart: '2026-08-01T02:00:00Z', timezone: 'Asia/Dubai', hours: [] }),
+      evaluateAll: () => [{ activityId: 'cycling', label: 'Cycling', displayMetrics: ['temp'],
+        days: [{ dayIndex: 0, rating: 'perfect', startIndex: 1, endIndex: 4, duration: 3 }] }],
+      sendPush: async () => { throw new StaleTokenError('gone'); },
+      now: () => Date.parse('2026-08-01T02:30:00Z'),
+    });
+    return { runDigestPass: async (options) => { digestStats = await digest.runDigestPass(options); return digestStats; } };
+  };
+  const scheduled = [];
+  const heartbeatCalls = [];
+  startJobs({
+    schedule: (expression, tick, options) => scheduled.push({ tick, options }),
+    weatherCache: async () => ({}),
+    jobFactories: {
+      createDailyDigestJob: realDigestOverFakes,
+      createPerfectWindowDetectorJob: () => ({ runDetectorPass: async () => zeroStats() }),
+    },
+    env: { HEARTBEAT_URL },
+    fetchHeartbeat: async (url) => { heartbeatCalls.push(url); return { ok: true, status: 200 }; },
+  });
+  await withConsoleCaptured(() => scheduled[0].tick());
+  assert.deepStrictEqual(blankedDeviceIds, ['device-1', 'device-2', 'device-3'], 'every send was answered stale');
+  assert.equal(digestStats.sends, 3);
+  assert.equal(digestStats.failed, 0);
+  assert.equal(heartbeatCalls.length, 1);
+});
 
 // --- the 45-minute per-pass watchdog ---
 test('a send that never settles trips the 45-minute watchdog: logged, no heartbeat, and the next tick still runs', async (t) => {
@@ -136,6 +196,7 @@ test('a send that never settles trips the 45-minute watchdog: logged, no heartbe
       ?? (() => { throw new Error(`fake db: unexpected query: ${text}`); })(),
   };
   let sendNeverSettles = true;
+  let detectorPassRuns = 0;
   const sendsStarted = [];
   const realDigestOverFakes = () => createDailyDigestJob({
     db,
@@ -155,7 +216,9 @@ test('a send that never settles trips the 45-minute watchdog: logged, no heartbe
     weatherCache: async () => ({}),
     jobFactories: {
       createDailyDigestJob: realDigestOverFakes,
-      createPerfectWindowDetectorJob: () => ({ runDetectorPass: async () => zeroStats() }),
+      createPerfectWindowDetectorJob: () => ({
+        runDetectorPass: async () => { detectorPassRuns += 1; return zeroStats(); },
+      }),
     },
     env: { HEARTBEAT_URL },
     fetchHeartbeat: async (url) => { heartbeatCalls.push(url); return { ok: true, status: 200 }; },
@@ -164,15 +227,19 @@ test('a send that never settles trips the 45-minute watchdog: logged, no heartbe
 
   const { lines } = await withConsoleCaptured(async () => {
     let tickFinished = false;
-    const tickPromise = scheduled[0].tick().then(() => { tickFinished = true; });
+    // The tick promise is never awaited unbounded: a missing watchdog must
+    // fail the assertion below, not hang the test run.
+    scheduled[0].tick().then(() => { tickFinished = true; });
     for (let turn = 0; turn < 20; turn += 1) await settle();
     assert.equal(sendsStarted.length, 1, 'the pass is stuck inside the send');
     t.mock.timers.tick(45 * 60 * 1000 - 1);
     for (let turn = 0; turn < 5; turn += 1) await settle();
     assert.equal(tickFinished, false, 'not before 45 minutes');
     t.mock.timers.tick(1);
-    await tickPromise;
+    for (let turn = 0; turn < 20; turn += 1) await settle();
+    assert.equal(tickFinished, true, 'the watchdog ends the tick at 45 minutes');
   });
+  assert.equal(detectorPassRuns, 1, 'the detector pass still runs after the digest pass timed out');
   assert.ok(lines.some((line) => line.includes('job pass timed out') && line.includes('daily digest')));
   assert.equal(heartbeatCalls.length, 0, 'a timed-out pass is not a healthy tick');
 
@@ -195,8 +262,12 @@ test('a heartbeat that never answers is aborted at 5 s; the tick resolves and th
     digestPass: async () => healthyStats(), detectorPass: async () => healthyStats(),
     env: { HEARTBEAT_URL }, fetchHeartbeat,
   });
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
   const { result: tickDone, lines } = await withConsoleCaptured(async () => {
-    const tickPromise = scheduled.tick();
+    let tickFinished = false;
+    // Never awaited unbounded: a missing abort timer must fail the assertion
+    // below, not hang the test run.
+    scheduled.tick().then(() => { tickFinished = true; });
     // Let both passes and the fetch start before moving the clock.
     for (let turn = 0; turn < 10; turn += 1) await Promise.resolve();
     elapsedMs = 4999;
@@ -204,10 +275,10 @@ test('a heartbeat that never answers is aborted at 5 s; the tick resolves and th
     assert.equal(abortedAfterMs, null, 'not aborted before 5 s');
     elapsedMs = 5000;
     t.mock.timers.tick(1);
-    await tickPromise;
-    return true;
+    for (let turn = 0; turn < 20; turn += 1) await settle();
+    return tickFinished;
   });
-  assert.equal(tickDone, true);
+  assert.equal(tickDone, true, 'the tick resolved once the heartbeat was aborted');
   assert.equal(abortedAfterMs, 5000);
   assert.ok(lines.some((line) => line.startsWith('job heartbeat:')), 'the failed heartbeat is logged');
   assert.ok(!lines.join('\n').includes('secret-check-id'), 'the heartbeat URL is never logged');

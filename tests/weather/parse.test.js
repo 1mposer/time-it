@@ -3,7 +3,9 @@ const assert = require('node:assert/strict');
 const { parseWeather } = require('../../src/weather/parse');
 const { UpstreamError } = require('../../src/weather/UpstreamError');
 
-// Minimal stub adapter — exercises parseWeather in isolation.
+// Minimal stub adapter — exercises parseWeather in isolation. Each metric's
+// default is a distinct value, so a parse.js line wired to the wrong
+// extractor shows up as a wrong value (see the per-metric test below).
 function makeStubAdapter(overrides = {}) {
   return {
     extractHours:     (res) => res.hourly.data,
@@ -14,10 +16,10 @@ function makeStubAdapter(overrides = {}) {
     forecastStart:    (row) => row.date,
     temp:       (h) => h.temp ?? 25,
     humidity:   (h) => h.humidity ?? 40,
-    windSpeed:  (h) => h.windSpeed ?? 10,
-    rainFall:   (h) => h.rainFall ?? 0,
-    cloudCover: (h) => h.cloudCover ?? 10,
-    visibility: (h) => h.visibility ?? 10,
+    windSpeed:  (h) => h.windSpeed ?? 11,
+    rainFall:   (h) => h.rainFall ?? 0.5,
+    cloudCover: (h) => h.cloudCover ?? 12,
+    visibility: (h) => h.visibility ?? 9,
     uV:         (h) => h.uV ?? 3,
     dustAlert:  (h) => h.dustAlert ?? false,
     ...overrides,
@@ -33,6 +35,7 @@ function makeRaw(hourCount = 24) {
       date: new Date(start + i * 3600_000).toISOString().slice(0, 19), hour: i,
     })) },
     moonByDay: { '2026-06-10': 'waxing crescent', '2026-06-11': 'first quarter' },
+    timezone: 'Pacific/Auckland',
   };
 }
 
@@ -44,7 +47,16 @@ test('parseWeather returns forecastStart from the first hour (stub adapter passe
 
 test('parseWeather surfaces the top-level timezone from the adapter', () => {
   const { timezone } = parseWeather(makeRaw(), makeStubAdapter());
-  assert.equal(timezone, 'Asia/Dubai');
+  assert.equal(timezone, 'Pacific/Auckland', 'the payload\'s own zone, not a default');
+});
+
+test('each metric comes from its own adapter extractor', () => {
+  const { hours } = parseWeather(makeRaw(), makeStubAdapter());
+  const { temp, humidity, windSpeed, rainFall, cloudCover, visibility, uV, dustAlert } = hours[0];
+  assert.deepStrictEqual(
+    { temp, humidity, windSpeed, rainFall, cloudCover, visibility, uV, dustAlert },
+    { temp: 25, humidity: 40, windSpeed: 11, rainFall: 0.5, cloudCover: 12, visibility: 9, uV: 3, dustAlert: false },
+  );
 });
 
 // ADR-0003: 168 is a CEILING, not a count. Slice caps at 168; fewer passes through.

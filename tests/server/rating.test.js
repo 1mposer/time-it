@@ -168,7 +168,10 @@ test('a stray timezone field in the body is ignored — getWeather gets (lat, lo
   const res = await post(app, body);
   assert.equal(res.status, 200);
   assert.equal(receivedArgs.length, 3, `expected (lat, lon, options), got ${receivedArgs.length}`);
-  assert.deepStrictEqual(Object.keys(receivedArgs[2]).sort(), ['allowStale', 'clientKey']);
+  assert.equal(receivedArgs[2].allowStale, true);
+  assert.equal(typeof receivedArgs[2].clientKey, 'string');
+  assert.equal('timezone' in receivedArgs[2], false, 'the body timezone never reaches the weather call');
+  assert.ok(!JSON.stringify(receivedArgs).includes('Asia/Dubai'), 'no argument carries the stray zone');
 });
 
 // --- cache options: /rating may be served the last good forecast, and its

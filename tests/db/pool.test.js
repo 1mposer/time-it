@@ -2,6 +2,12 @@
 // EventEmitter 'error' with no listener throws. The pool must log it instead,
 // and carry its connection and idle timeouts. No connection is made: the pg
 // Pool's query is replaced so the pool instance can be captured.
+//
+// The timeout tests are deliberate config pins: they check the option values
+// handed to the pool, not that pg applies them. The four key names
+// (connectionTimeoutMillis, idleTimeoutMillis, statement_timeout,
+// query_timeout) were checked by reading the pg 8.22 and pg-pool 3.14 sources,
+// where each is a real option.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');

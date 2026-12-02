@@ -11,6 +11,12 @@ const { apnsResponseError, requestTimeoutError, withConsoleCaptured } = require(
 // 'device|activity|date') so re-run tests exercise the real dedup semantics:
 // INSERT ... ON CONFLICT DO NOTHING reports rowCount 0 on a hit, and the pass's
 // prune deletes keys older than (today − 2 days) exactly as the SQL would.
+//
+// The fake enforces the dedup and the prune cut-off itself, in JavaScript. So
+// these tests prove the job's logic around those statements (insert first,
+// push only on rowCount 1, the bucket date it passes), NOT how the INSERT and
+// DELETE statements behave on a real PostgreSQL. That was checked once, by
+// hand, against a real database before release; no test here proves it.
 // ---------------------------------------------------------------------------
 
 function makeDetectorDb(rows, seedKeys = []) {
@@ -28,9 +34,15 @@ function makeDetectorDb(rows, seedKeys = []) {
         deactivatedDevices.push(params[0]);
         const row = rows.find((r) => r.device_id === params[0]);
         if (row) row.apns_token = null; // token blanked, row kept (ADR-0010)
-        return { rows: [] };
+        return { rows: [], rowCount: row ? 1 : 0 };
       }
       if (text.startsWith('INSERT INTO notification_state')) {
+        const bucketDate = params[2];
+        // The pg driver sends a JS string as text; the statement casts it to
+        // DATE. A Date object or any other shape would be a different bug.
+        if (typeof bucketDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(bucketDate)) {
+          throw new Error(`fake db: bucket date must be a 'YYYY-MM-DD' string, got ${String(bucketDate)}`);
+        }
         const key = params.join('|');
         if (state.has(key)) return { rowCount: 0, rows: [] };
         state.add(key);
@@ -40,10 +52,14 @@ function makeDetectorDb(rows, seedKeys = []) {
         // Mirror `bucket_date < $1::date - 2`.
         const cutoff = new Date(Date.parse(`${params[0]}T00:00:00Z`) - 2 * 86400000)
           .toISOString().slice(0, 10);
+        let rowCount = 0;
         for (const key of [...state]) {
-          if (key.split('|')[2] < cutoff) state.delete(key);
+          if (key.split('|')[2] < cutoff) {
+            state.delete(key);
+            rowCount += 1;
+          }
         }
-        return { rows: [] };
+        return { rows: [], rowCount };
       }
       throw new Error(`fake db: unexpected query: ${text}`);
     },
@@ -87,7 +103,7 @@ function runPass({ rows, results, nowIso, forecastStart, timezone, db, sendPush,
     sendPush: sendPush || (sent ? async (t, m) => sent.push({ token: t, message: m }) : log.sendPush),
     now: () => Date.parse(nowIso),
   });
-  return job.runDetectorPass().then(() => ({ db: theDb, sent: sent || log.sent }));
+  return job.runDetectorPass().then((stats) => ({ db: theDb, sent: sent || log.sent, stats }));
 }
 
 const perfectDay = (dayIndex, startIndex, endIndex) =>
@@ -313,12 +329,17 @@ test('StaleTokenError blanks the token, KEEPS the row and its state rows, logs, 
   const warnings = [];
   const originalWarn = console.warn;
   console.warn = (...args) => warnings.push(args.join(' '));
+  let stats;
   try {
-    await job.runDetectorPass();
+    stats = await job.runDetectorPass();
   } finally {
     console.warn = originalWarn;
   }
   assert.deepStrictEqual(db.deactivatedDevices, ['stale'], 'dead push addresses must not accumulate');
+  // A stale answer is a send that blanked a token, not a failure: counting it
+  // as failed would make a wave of stale tokens look like an unhealthy tick.
+  assert.equal(stats.failed, 0, 'a stale-token answer is not a failed send');
+  assert.equal(stats.staleBlanked, 1);
   const staleRow = rows.find((r) => r.device_id === 'stale');
   assert.equal(staleRow.apns_token, null, 'only the token is blanked');
   assert.ok(
@@ -370,9 +391,10 @@ test('one device failing never stops the pass', async () => {
     sendPush,
     now: () => Date.parse('2026-08-01T02:30:00Z'),
   });
-  await job.runDetectorPass();
+  const stats = await job.runDetectorPass();
   assert.equal(sent.length, 1);
   assert.equal(sent[0].token, 'healthy-token');
+  assert.equal(stats.failed, 1, 'the broken device is counted as one failure');
 });
 
 test('a dormant (empty) snapshot is never evaluated and sends nothing', async () => {
@@ -390,12 +412,13 @@ test('a dormant (empty) snapshot is never evaluated and sends nothing', async ()
 test('a non-stale APNs error is logged with reason, status and a device id prefix — never the token or the copy', async () => {
   const deviceId = '9F3A0C1E-4B2D-4E8A-9C61-0D2B7A5E3F10';
   const token = 'cd'.repeat(32);
-  const { lines } = await withConsoleCaptured(() => runPass({
+  const { lines, result: { stats } } = await withConsoleCaptured(() => runPass({
     rows: [makeDevice({ device_id: deviceId, apns_token: token })],
     results: PERFECT_BUCKET0,
     nowIso: '2026-08-01T02:30:00Z',
     sendPush: async (pushToken, message) => { throw apnsResponseError(403, 'TopicDisallowed', { token: pushToken, message }); },
   }));
+  assert.equal(stats.failed, 1, 'a refused send is counted as a failure');
   const logged = lines.join('\n');
   assert.ok(!logged.includes(token), 'no device token in the logs');
   assert.ok(!logged.includes('Today 7–10am (3h)'), 'no notification copy in the logs');
@@ -408,12 +431,13 @@ test('a non-stale APNs error is logged with reason, status and a device id prefi
 
 test('a send with no APNs answer is logged with the error class name and code — never the token or the copy', async () => {
   const token = 'cd'.repeat(32);
-  const { lines } = await withConsoleCaptured(() => runPass({
+  const { lines, result: { stats } } = await withConsoleCaptured(() => runPass({
     rows: [makeDevice({ apns_token: token })],
     results: PERFECT_BUCKET0,
     nowIso: '2026-08-01T02:30:00Z',
     sendPush: async () => { throw requestTimeoutError(); },
   }));
+  assert.equal(stats.failed, 1, 'a send with no answer is counted as a failure');
   const sendLine = lines.find((line) => line.includes('push not accepted'));
   assert.ok(sendLine, 'the failed send is logged');
   assert.match(sendLine, /HeadersTimeoutError/);
@@ -421,4 +445,23 @@ test('a send with no APNs answer is logged with the error class name and code �
   const logged = lines.join('\n');
   assert.ok(!logged.includes(token), 'no device token in the logs');
   assert.ok(!logged.includes('Today 7–10am (3h)'), 'no notification copy in the logs');
+});
+
+test('a non-stale send error counts one failure and stops that device\'s remaining alerts this pass', async () => {
+  // Two Perfect buckets for one device: the first send is refused (not stale).
+  const twoPerfectBuckets = [{ activityId: 'cycling', label: 'Cycling', displayMetrics: ['temp'],
+    days: [perfectDay(0, 1, 4), perfectDay(1, 25, 28)] }];
+  const sendAttempts = [];
+  const { result: { stats } } = await withConsoleCaptured(() => runPass({
+    rows: [makeDevice()],
+    results: twoPerfectBuckets,
+    nowIso: '2026-08-01T02:30:00Z',
+    sendPush: async (pushToken, message) => {
+      sendAttempts.push(message.body);
+      throw apnsResponseError(400, 'BadTopic', { token: pushToken, message });
+    },
+  }));
+  assert.equal(sendAttempts.length, 1, 'after a refusal the device gets no second alert this pass');
+  assert.equal(stats.failed, 1);
+  assert.equal(stats.pushed, 0);
 });
