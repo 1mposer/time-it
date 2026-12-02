@@ -29,4 +29,20 @@ final class SettingsCopyTests: XCTestCase {
         XCTAssertEqual(SettingsCopy.useCurrentLocationSymbol, "location")
         XCTAssertNotNil(UIImage(systemName: SettingsCopy.useCurrentLocationSymbol))
     }
+
+    /// Owner ruling 28: the provider credit, one plain row in About.
+    func testWeatherCreditNamesTheProvider() {
+        XCTAssertEqual(SettingsCopy.weatherCredit, "Weather data by Meteosource")
+    }
+
+    /// Owner ruling 29: the row and both alerts, word for word.
+    func testDeleteMyDataCopy() {
+        XCTAssertEqual(SettingsCopy.deleteMyDataRow, "Delete my data")
+        XCTAssertEqual(SettingsCopy.deleteConfirmationTitle, "Are you sure you want to delete all your data?")
+        XCTAssertEqual(SettingsCopy.deleteConfirmationButton, "Delete")
+        XCTAssertEqual(SettingsCopy.deleteCancelButton, "Cancel")
+        XCTAssertEqual(SettingsCopy.deleteFailureTitle, "Couldn't delete your data")
+        XCTAssertEqual(SettingsCopy.deleteFailureMessage, "Check your connection and try again. Nothing was deleted.")
+        XCTAssertEqual(SettingsCopy.deleteFailureButton, "OK")
+    }
 }

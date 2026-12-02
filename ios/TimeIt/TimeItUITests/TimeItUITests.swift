@@ -2142,6 +2142,99 @@ final class TimeItUITests: XCTestCase {
         XCTAssertTrue(row.label.contains("Privacy Policy"))
     }
 
+    // MARK: - Weather credit and "Delete my data" — rows in Settings
+
+    func testSettingsShowsTheWeatherCreditAsPlainText() {
+        let app = launchApp()
+        XCTAssertTrue(app.buttons["settingsGear"].waitForExistence(timeout: 5))
+        app.buttons["settingsGear"].tap()
+
+        let credit = app.staticTexts["settings.weatherCredit"]
+        for _ in 0..<6 where !(credit.exists && credit.isHittable) {
+            app.swipeUp()
+        }
+        XCTAssertTrue(credit.waitForExistence(timeout: 5), "About carries the weather credit")
+        XCTAssertEqual(credit.label, "Weather data by Meteosource")
+        XCTAssertFalse(app.buttons["settings.weatherCredit"].exists, "the credit is not a button")
+        XCTAssertFalse(app.links["settings.weatherCredit"].exists, "the credit links nowhere")
+    }
+
+    /// Opens Settings and scrolls to the "Delete my data" row.
+    private func openDeleteMyDataRow(_ app: XCUIApplication) -> XCUIElement {
+        let gear = app.buttons["settingsGear"]
+        XCTAssertTrue(gear.waitForExistence(timeout: 5))
+        gear.tap()
+        return scrollToSettingsRow("settings.deleteMyData", in: app)
+    }
+
+    private static let deleteConfirmationTitle = "Are you sure you want to delete all your data?"
+
+    func testDeleteMyDataAsksFirstAndCancelKeepsEverything() {
+        let app = launchApp()
+        XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
+
+        let row = openDeleteMyDataRow(app)
+        XCTAssertEqual(row.label, "Delete my data")
+        row.tap()
+
+        let confirmation = app.alerts[Self.deleteConfirmationTitle]
+        XCTAssertTrue(confirmation.waitForExistence(timeout: 5), "a system alert asks first")
+        XCTAssertTrue(confirmation.buttons["Delete"].exists)
+        XCTAssertTrue(confirmation.buttons["Cancel"].exists)
+        XCTAssertEqual(confirmation.buttons.count, 2, "Delete and Cancel only")
+        confirmation.buttons["Cancel"].tap()
+
+        XCTAssertTrue(confirmation.waitForNonExistence(timeout: 3))
+        XCTAssertTrue(row.isHittable, "Cancel leaves Settings open")
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5), "and the Activities untouched")
+    }
+
+    func testDeleteMyDataLandsOnTheEmptyFirstScreenAndStaysEmpty() {
+        let app = launchApp()
+        XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
+
+        openDeleteMyDataRow(app).tap()
+        let confirmation = app.alerts[Self.deleteConfirmationTitle]
+        XCTAssertTrue(confirmation.waitForExistence(timeout: 5))
+        confirmation.buttons["Delete"].tap()
+
+        XCTAssertTrue(app.buttons["addActivitiesButton"].waitForExistence(timeout: 5),
+                      "the app returns to its first-launch dashboard")
+        XCTAssertTrue(app.staticTexts["firstLaunchMessage"].exists)
+        XCTAssertEqual(cardCount(in: app), 0)
+        XCTAssertFalse(app.alerts.firstMatch.exists, "no success alert")
+
+        // Relaunch WITHOUT the reset or the seed: the wipe was stored.
+        app.terminate()
+        let relaunched = launchApp(arguments: ["UITEST_MOCK_SUCCESS", "UITEST_LOCATION"])
+        XCTAssertTrue(relaunched.buttons["addActivitiesButton"].waitForExistence(timeout: 5),
+                      "still the first-launch dashboard after a relaunch")
+        XCTAssertEqual(cardCount(in: relaunched), 0)
+    }
+
+    func testDeleteMyDataFailureSaysSoAndKeepsEverything() {
+        let app = launchApp(arguments: ["UITEST_MOCK_SUCCESS", "UITEST_RESET", "UITEST_SEED_LIVE",
+                                        "UITEST_LOCATION", "UITEST_ERASE_FAIL"])
+        XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
+
+        openDeleteMyDataRow(app).tap()
+        let confirmation = app.alerts[Self.deleteConfirmationTitle]
+        XCTAssertTrue(confirmation.waitForExistence(timeout: 5))
+        confirmation.buttons["Delete"].tap()
+
+        let failure = app.alerts["Couldn't delete your data"]
+        XCTAssertTrue(failure.waitForExistence(timeout: 5), "a failed erase says so")
+        XCTAssertTrue(failure.staticTexts["Check your connection and try again. Nothing was deleted."].exists)
+        XCTAssertEqual(failure.buttons.count, 1)
+        failure.buttons["OK"].tap()
+
+        XCTAssertTrue(failure.waitForNonExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["settings.deleteMyData"].isEnabled, "the row is usable again — no automatic retry")
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5), "nothing was deleted")
+    }
+
     func testSuggestionSheetHappyPathSendsConfirmsAndDismisses() {
         let app = launchApp()
 
