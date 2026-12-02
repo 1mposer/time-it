@@ -10,9 +10,11 @@ import Foundation
 ///    FIRST, then every store holding the user's data is cleared, and the
 ///    view returns to the first-launch dashboard (no success alert).
 ///
-/// Any failure (offline, 429, 5xx, anything but a 204) deletes nothing on
-/// the phone, restores push exactly, and shows the failure alert. There is
-/// no automatic retry, and the row is disabled while the call is in flight.
+/// Any failure (offline, a timeout, 429, 5xx, anything but a 204) deletes
+/// nothing on the phone, restores push exactly, and shows the failure
+/// alert — saying "Nothing was deleted" only when the client proved the
+/// server's copy intact (see `DataEraseError`). There is no automatic
+/// retry, and the row is disabled while the call is in flight.
 @MainActor
 final class DataEraseFlow: ObservableObject {
 
@@ -20,6 +22,9 @@ final class DataEraseFlow: ObservableObject {
     @Published var isConfirmationPresented = false
     /// The "Couldn't delete your data" alert is up.
     @Published var isFailurePresented = false
+    /// The failure alert's message. Set before the alert is presented and
+    /// left alone afterwards, so the text never changes while it fades out.
+    @Published private(set) var failureMessage = SettingsCopy.deleteFailureUnconfirmedMessage
     /// True while the erase call is in flight — the row is disabled.
     @Published private(set) var isErasing = false
     /// True once the server confirmed and the phone is wiped — the view
@@ -55,7 +60,7 @@ final class DataEraseFlow: ObservableObject {
     private static func defaultEraseAPI() -> DeviceDataErasing {
         #if DEBUG
         if ProcessInfo.processInfo.isUITestMockRun {
-            return UITestEraseAPI(fails: ProcessInfo.processInfo.arguments.contains("UITEST_ERASE_FAIL"))
+            return UITestEraseAPI(arguments: ProcessInfo.processInfo.arguments)
         }
         #endif
         return DevicesClient.shared
@@ -90,6 +95,7 @@ final class DataEraseFlow: ObservableObject {
         } catch {
             // Nothing on the phone has been touched yet.
             registration.endSyncSuspensionForErase()
+            failureMessage = Self.failureMessage(for: error)
             isFailurePresented = true
             return
         }
@@ -99,6 +105,18 @@ final class DataEraseFlow: ObservableObject {
         clearEveryUserStore()
         registration.endSyncSuspensionForErase()
         hasErased = true
+    }
+
+    /// "Nothing was deleted" only when the client proved it. Any error the
+    /// client did not classify gets the unconfirmed wording: the screen must
+    /// never claim the server's copy is intact without proof.
+    private static func failureMessage(for error: Error) -> String {
+        switch error as? DataEraseError {
+        case .provenNotErased:
+            return SettingsCopy.deleteFailureNothingDeletedMessage
+        case .unconfirmed, nil:
+            return SettingsCopy.deleteFailureUnconfirmedMessage
+        }
     }
 
     /// Everything the app stores about the user (owner ruling 29). Kept:

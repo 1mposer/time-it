@@ -45,6 +45,20 @@ final class PrivacyManifestTests: XCTestCase {
         }
     }
 
+    /// The app reads and writes UserDefaults (its own settings and data), a
+    /// "required reason" API: without this declaration App Store Connect
+    /// rejects the upload. CA92.1 = only the app itself reads what it wrote.
+    func testTheManifestDeclaresTheUserDefaultsReason() throws {
+        let accessedAPIEntries = try XCTUnwrap(try bundledManifest()["NSPrivacyAccessedAPITypes"] as? [[String: Any]],
+                                               "the manifest lists its required-reason APIs")
+        let userDefaultsEntries = accessedAPIEntries.filter {
+            $0["NSPrivacyAccessedAPIType"] as? String == "NSPrivacyAccessedAPICategoryUserDefaults"
+        }
+
+        XCTAssertEqual(userDefaultsEntries.count, 1, "UserDefaults is declared once")
+        XCTAssertEqual(userDefaultsEntries.first?["NSPrivacyAccessedAPITypeReasons"] as? [String], ["CA92.1"])
+    }
+
     func testTheAppDoesNotTrack() throws {
         let manifest = try bundledManifest()
 

@@ -55,14 +55,38 @@ struct UITestDevicesAPI: DeviceSnapshotSending {
     func deleteDevice(deviceId: String) async throws {}
 }
 
-/// Deterministic erase route for XCUI: a 204, or a 500 under
-/// UITEST_ERASE_FAIL — "Delete my data" needs no server.
+/// Deterministic erase route for XCUI — "Delete my data" needs no server.
+/// A 204 by default; UITEST_ERASE_FAIL = the server answers a 500 (the
+/// erase provably did not happen); UITEST_ERASE_TIMEOUT = the call times
+/// out (the erase may or may not have happened). Each throws what the real
+/// client throws in that case.
 struct UITestEraseAPI: DeviceDataErasing {
-    let fails: Bool
+    enum Outcome {
+        case erased
+        case refusedByServer
+        case timedOut
+    }
+
+    let outcome: Outcome
+
+    init(arguments: [String]) {
+        if arguments.contains("UITEST_ERASE_FAIL") {
+            outcome = .refusedByServer
+        } else if arguments.contains("UITEST_ERASE_TIMEOUT") {
+            outcome = .timedOut
+        } else {
+            outcome = .erased
+        }
+    }
 
     func eraseDeviceData(deviceId: String) async throws {
-        if fails {
-            throw APIError.serverError(statusCode: 500)
+        switch outcome {
+        case .erased:
+            return
+        case .refusedByServer:
+            throw DataEraseError.provenNotErased
+        case .timedOut:
+            throw DataEraseError.classifyingTransportFailure(URLError(.timedOut))
         }
     }
 }

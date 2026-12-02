@@ -42,7 +42,10 @@ final class SettingsCopyTests: XCTestCase {
         XCTAssertEqual(SettingsCopy.deleteConfirmationButton, "Delete")
         XCTAssertEqual(SettingsCopy.deleteCancelButton, "Cancel")
         XCTAssertEqual(SettingsCopy.deleteFailureTitle, "Couldn't delete your data")
-        XCTAssertEqual(SettingsCopy.deleteFailureMessage, "Check your connection and try again. Nothing was deleted.")
+        XCTAssertEqual(SettingsCopy.deleteFailureNothingDeletedMessage,
+                       "Check your connection and try again. Nothing was deleted.")
+        XCTAssertEqual(SettingsCopy.deleteFailureUnconfirmedMessage,
+                       "Time it couldn't confirm the deletion. Check your connection and try again.")
         XCTAssertEqual(SettingsCopy.deleteFailureButton, "OK")
     }
 }
