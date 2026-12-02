@@ -17,6 +17,8 @@ const { readLimit } = require('../middleware/rateLimit');
 
 const DEFAULT_TICK_CELL_BUDGET = 500;
 const HEARTBEAT_TIMEOUT_MS = 5000;
+const JOB_PASS_TIMEOUT_MS = 45 * 60 * 1000;
+const PASS_TIMED_OUT = Symbol('pass timed out');
 
 // One tick's cell set and budget, shared by the digest and detector passes.
 // Every weather cell (2 dp key) read in the tick is recorded, and reading it
@@ -57,13 +59,45 @@ function logPassStats(passName, stats) {
   console.log(`job pass: ${passName} ${JSON.stringify(stats)}`);
 }
 
-// A pass is healthy when it finished, did not hit the job budget or the row
-// limit, and fewer than half of its selected rows failed (a pass with no rows
-// is healthy).
-function passWasHealthy(stats) {
-  if (!stats) return false;
-  if (stats.budgetHit) return false;
-  return stats.failed * 2 < Math.max(stats.selected, 1);
+// A tick is healthy when both passes completed (no throw, no watchdog
+// timeout — those leave no stats), neither hit the job budget or the row
+// limit, and failed operations are under half of attempted operations across
+// both passes. An operation is a weather read (fetched or cache hit) or a push
+// send; a stale-token answer is a send, not a failure. No attempts = healthy.
+function tickWasHealthy(passStatsList) {
+  if (passStatsList.some((stats) => !stats || stats.budgetHit)) return false;
+  let attemptedOperations = 0;
+  let failedOperations = 0;
+  for (const stats of passStatsList) {
+    attemptedOperations += stats.fetched + stats.cacheHits + stats.sends;
+    failedOperations += stats.failed;
+  }
+  if (attemptedOperations === 0) return true;
+  return failedOperations * 2 < attemptedOperations;
+}
+
+// Runs one pass against the 45-minute watchdog. Returns the pass stats, or
+// null when the pass threw or timed out. A timed-out pass is abandoned, not
+// stopped: the tick returns so noOverlap lets the next tick start, and the
+// digest's claim-before-send keeps a late finish from sending twice.
+async function runPassWithWatchdog(passName, runPass) {
+  let watchdogTimer;
+  const watchdog = new Promise((resolve) => {
+    watchdogTimer = setTimeout(() => resolve(PASS_TIMED_OUT), JOB_PASS_TIMEOUT_MS);
+  });
+  try {
+    const outcome = await Promise.race([runPass(), watchdog]);
+    if (outcome === PASS_TIMED_OUT) {
+      console.error(`job pass timed out: ${passName} still running after ${JOB_PASS_TIMEOUT_MS / 60000} minutes`);
+      return null;
+    }
+    return outcome;
+  } catch (err) {
+    console.error(`${passName} pass failed`, err);
+    return null;
+  } finally {
+    clearTimeout(watchdogTimer);
+  }
 }
 
 // The dead-man heartbeat: a GET to HEARTBEAT_URL after a healthy tick, so an
@@ -97,13 +131,11 @@ function startJobs({
   // skip that hour instead of starting a second tick beside it.
   schedule('0 * * * *', async () => {
     const budget = createTickBudget();
-    const digestStats = await digest.runDigestPass({ budget })
-      .catch((err) => { console.error('daily digest pass failed', err); return null; });
+    const digestStats = await runPassWithWatchdog('daily digest', () => digest.runDigestPass({ budget }));
     if (digestStats) logPassStats('daily digest', digestStats);
-    const detectorStats = await detector.runDetectorPass({ budget })
-      .catch((err) => { console.error('perfect-window detector pass failed', err); return null; });
+    const detectorStats = await runPassWithWatchdog('perfect-window detector', () => detector.runDetectorPass({ budget }));
     if (detectorStats) logPassStats('perfect-window detector', detectorStats);
-    if (passWasHealthy(digestStats) && passWasHealthy(detectorStats)) {
+    if (tickWasHealthy([digestStats, detectorStats])) {
       await sendHeartbeat(env.HEARTBEAT_URL, fetchHeartbeat);
     }
   }, { noOverlap: true });

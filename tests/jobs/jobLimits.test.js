@@ -368,11 +368,11 @@ for (const pass of ['digest', 'detector']) {
     const stats = pass === 'digest' ? await jobs.digest.runDigestPass() : await jobs.detector.runDetectorPass();
     assert.deepStrictEqual(Object.keys(stats).sort(), [
       'budgetHit', 'cacheHits', 'failed', 'fetched', 'ms', 'provenCells', 'pushed', 'rowLimitHit',
-      'selected', 'skippedDormant', 'staleBlanked',
+      'selected', 'sends', 'skippedDormant', 'staleBlanked',
     ]);
     assert.deepStrictEqual({ ...stats, ms: 0 }, {
       selected: 2, skippedDormant: 1, fetched: 1, cacheHits: 1, provenCells: 0, budgetHit: false, rowLimitHit: false,
-      pushed: 2, staleBlanked: 0, failed: 0, ms: 0,
+      pushed: 2, sends: 2, staleBlanked: 0, failed: 0, ms: 0,
     });
     assert.equal(typeof stats.ms, 'number');
   });
