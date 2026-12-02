@@ -10,7 +10,13 @@ Anything marked **(confirm against the hosting dashboard)** is a step whose exac
 
 - Every push to `main` on GitHub triggers a new Railway deploy of the server. There is no manual deploy step.
 - GitHub Actions runs `npm test` on Node 22 for every push and pull request (`.github/workflows/ci.yml`).
-- Whether Railway waits for that test run, and whether it skips pushes that touch only docs or the iOS app, depends on two service settings ("Wait for CI" and "Watch paths"). Read them in the service's settings **(confirm against the hosting dashboard)**.
+- The service's deploy settings live in `railway.json` at the repo root, and that file wins over the dashboard. It sets:
+  - the start command `node app.js`;
+  - **watch paths**: only a push that changes `src/`, `app.js`, `package.json`, `package-lock.json` or `railway.json` redeploys. A push that touches only docs or the iOS app does not;
+  - a **health check** on `/health` with a 120-second limit. A new deploy that never answers it fails, and the previous deploy keeps serving;
+  - **restart on failure**, up to 10 retries.
+- The service runs **one replica**. That is set in the dashboard, not in `railway.json`, and must stay at one: two copies would send duplicate pushes.
+- **"Wait for CI"** is a dashboard switch, not part of `railway.json`. When it is on, Railway waits for the GitHub test run to pass before deploying.
 - The server's Node version is pinned to 22.x in `package.json` (`engines`), so Railway builds on the same major version CI tests.
 - A deploy restarts the process. That empties the in-memory weather cache and resets the in-memory rate-limit counts. Both refill on their own.
 
@@ -27,7 +33,7 @@ git switch main && git pull
 git log --oneline -10                 # find the bad commit
 git revert -m 1 <merge-commit-sha>    # a merge commit (a merged branch)
 # or: git revert <commit-sha>         # a plain commit
-git push                              # this push redeploys
+git push                              # redeploys, if the revert touches a watched path (§1)
 ```
 
 Then do the checks in §3.
@@ -40,8 +46,8 @@ Then do the checks in §3.
    - `in-process jobs started (daily digest, hourly pass)`
    - then, as phones connect, up to 50 `proxy self-check …` lines.
 3. **Bad signs in the log:**
-   - `database init failed` — the server could not reach Postgres and exited. Railway restarts it according to the service's restart policy **(confirm against the hosting dashboard)**. If it keeps repeating, check that the Postgres service is running and that `DATABASE_URL` is set on the web service.
-   - `uncaught exception, exiting` — a code error crashed the process. Railway restarts it according to the same restart policy. If it repeats after the deploy, undo the deploy (§2).
+   - `database init failed` — the server could not reach Postgres and exited. Railway restarts it, up to 10 times (the restart policy in `railway.json`). If it keeps repeating, check that the Postgres service is running and that `DATABASE_URL` is set on the web service.
+   - `uncaught exception, exiting` — a code error crashed the process. Railway restarts it under the same policy. If it repeats after the deploy, undo the deploy (§2).
    - `unhandled promise rejection` — a code error that did not crash the process. Note it and fix it in code. It does not need an undo unless the app misbehaves.
 4. **The app.** Open the app on your phone. A forecast should load.
 
@@ -82,7 +88,9 @@ What you see: no morning digest, or no Perfect-window alert when one should have
 
 ## 6. Restore the database from a backup
 
-How to open a `psql` session: copy the database's connection command from the Postgres service in Railway and run it in your terminal **(confirm against the hosting dashboard)**. Use your terminal, not Railway's web query box, for anything that changes data. The web box may run each statement on its own, so a transaction would not protect you.
+How to open a `psql` session: the database has no public address, so `psql` on your laptop cannot reach it directly. How to open a session for the SQL steps in this runbook is **to be confirmed with the owner**. Until then, do not run the changing steps (§8). Whatever the route, use a real `psql` session, not Railway's web query box, for anything that changes data. The web box may run each statement on its own, so a transaction would not protect you.
+
+**Backups.** As of 2026-12-02 no backups are configured, and the owner is turning on daily backups. Until a first backup exists, only the "no backup" path below applies. The steps for restoring a backup stay marked until someone has done one.
 
 **If backups are on** (check the Postgres service for a Backups tab):
 
