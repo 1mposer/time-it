@@ -316,7 +316,11 @@ final class DeviceRegistration: ObservableObject {
     func disable() async {
         // Mid-erase the switch is inert: a failed erase restores push as it
         // was, a confirmed one turns it off anyway.
-        guard !isSyncSuspendedForErase else { return }
+        guard !isSyncSuspendedForErase else {
+            // Re-publish so the switch snaps back to the unchanged state.
+            objectWillChange.send()
+            return
+        }
         isEnabled = false
         cancelPendingEnable()
         defaults.set(false, forKey: Self.enabledKey)
@@ -418,18 +422,18 @@ final class DeviceRegistration: ObservableObject {
     // MARK: "Delete my data" (owner ruling 29)
 
     /// Step 2 of the erase: stop push sync locally before the erase call —
-    /// nothing is sent to the server here. Pending work is cancelled and
-    /// drained (a PUT already on the wire lands BEFORE the erase, never
-    /// after it), and the app unregisters from APNs.
+    /// nothing is sent to the server here. Work not yet sent is stopped by
+    /// the suspend flag; a PUT already on the wire is drained, NOT cancelled
+    /// — cancelling only abandons the client side, and a server still
+    /// handling it could commit after the erase and recreate the record.
+    /// Like `disable()`, the drain can wait out that PUT's own timeout. The
+    /// app unregisters from APNs.
     func suspendSyncForErase() async {
         isSyncSuspendedForErase = true
         isEnablePending = false
         if isEnabled {
             unregisterForRemoteNotifications()
             unregisteredForErase = true
-        }
-        for task in pendingTasks.values {
-            task.cancel()
         }
         await awaitPendingOperations()
     }

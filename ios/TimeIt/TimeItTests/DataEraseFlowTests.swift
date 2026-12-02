@@ -7,6 +7,31 @@ import XCTest
 /// the erase route with the current install ID → only on 204 a new install
 /// ID, then every user store cleared. Any failure deletes nothing and puts
 /// the push state back exactly. Units and Appearance are kept.
+/// A rating fetch that is held open until released — a dashboard request
+/// in flight while the user deletes their data.
+final class HeldRatingService: RatingFetching {
+    private var heldContinuation: CheckedContinuation<Void, Never>?
+    private(set) var fetchCount = 0
+    var isHolding: Bool { heldContinuation != nil }
+
+    func fetchRatings(lat: Double, lon: Double, activities: [ActivityInput]) async throws -> ForecastResponse {
+        fetchCount += 1
+        await withCheckedContinuation { continuation in
+            heldContinuation = continuation
+        }
+        return Fixtures.makeForecast(activities: activities.map {
+            ActivityRating(activityId: $0.id, label: $0.label, displayMetrics: $0.displayMetrics,
+                           days: [Day(dayIndex: 0, rating: .good, startIndex: 1, endIndex: 3,
+                                      duration: 2, score: 50)])
+        })
+    }
+
+    func release() {
+        heldContinuation?.resume()
+        heldContinuation = nil
+    }
+}
+
 @MainActor
 final class DataEraseFlowTests: XCTestCase {
 
@@ -183,6 +208,35 @@ final class DataEraseFlowTests: XCTestCase {
         XCTAssertNil(ForecastCache(fileURL: cacheDirectory.appendingPathComponent("forecast.json"))
             .entry(for: "25.08,55.14"), "and its file")
         XCTAssertFalse(registration.isEnabled, "push is off — a re-opt-in starts a new record")
+    }
+
+    /// In the app the dashboard watches the same stores: a rating fetch in
+    /// flight when the wipe lands must not write a forecast or a resolved
+    /// location back afterwards.
+    func testADashboardFetchInFlightDuringTheWipeWritesNothingBack() async throws {
+        let registration = try await seedEverything()
+        let ratingService = HeldRatingService()
+        let viewModel = DashboardViewModel(api: ratingService,
+                                           locationProvider: location,
+                                           store: store,
+                                           preferences: preferences,
+                                           cache: forecastCache,
+                                           passedDays: passedDays,
+                                           deviceTimeZone: TimeZone(identifier: "Asia/Dubai")!,
+                                           now: { [nowDate] in nowDate })
+        let refresh = Task { await viewModel.refresh() }
+        try await waitUntil { ratingService.isHolding }
+
+        await makeFlow(registration).confirmErase()
+        ratingService.release()
+        await refresh.value
+        for _ in 0..<20 { await Task.yield() }
+
+        XCTAssertEqual(Set(storedDefaults.keys), Self.keptDefaultsKeys)
+        XCTAssertNil(forecastCache.entry(for: "25.08,55.14"))
+        XCTAssertNil(preferences.lastResolvedLocation)
+        XCTAssertNil(viewModel.forecast, "the dashboard is back to its first-launch state")
+        XCTAssertEqual(ratingService.fetchCount, 1, "and asks for nothing — no Activity is left")
     }
 
     func testUnitsAndAppearanceSurviveTheWipe() async throws {

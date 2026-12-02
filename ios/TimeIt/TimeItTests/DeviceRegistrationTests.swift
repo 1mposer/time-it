@@ -41,7 +41,9 @@ final class FakeDevicesAPI: DeviceSnapshotSending, DeviceDataErasing {
     func putSnapshot(deviceId: String, body: DeviceSnapshotBody) async throws {
         putAttempts += 1
         if putDelayNanoseconds > 0 {
-            try? await Task.sleep(nanoseconds: putDelayNanoseconds)
+            // Throws when the task is cancelled, like URLSession does — a
+            // cancelled PUT never reaches the record.
+            try await Task.sleep(nanoseconds: putDelayNanoseconds)
         }
         if let putError { throw putError }
         puts.append((deviceId, body))

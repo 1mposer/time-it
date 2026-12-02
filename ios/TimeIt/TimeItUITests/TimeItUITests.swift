@@ -22,6 +22,8 @@ import XCTest
 ///   granting — the push opt-in toggle must revert.
 /// - `UITEST_FEEDBACK_FAIL`: the mock feedback route throws a 500 — the
 ///   non-204 path must keep the typed text and offer retry.
+/// - `UITEST_ERASE_FAIL`: the mock erase route throws a 500 — "Delete my
+///   data" must delete nothing and show its failure alert.
 /// - `UITEST_NOW=<ISO8601>`: pins the passed-hour clock. `launchApp` adds
 ///   `UITEST_NOW=2026-06-19T00:30:00Z` (4:30am Dubai, before every seeded
 ///   Range) unless the caller passes its own, so the pills and strips show
