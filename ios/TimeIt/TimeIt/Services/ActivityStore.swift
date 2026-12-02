@@ -22,7 +22,9 @@ final class ActivityStore: ObservableObject {
 
     /// Soft quantity cap — must stay well under the server's ~50 hard
     /// ceiling (ADR-0005).
-    static let softCap = 10
+    /// A plain constant, readable off the main actor (the copy that names it
+    /// is not tied to the main actor).
+    nonisolated static let softCap = 10
 
     /// Every id the retired seed catalog ever shipped (incl. "stargazing",
     /// dropped from the catalog before the catalog itself was removed) — the

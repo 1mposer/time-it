@@ -174,10 +174,10 @@ struct DashboardView: View {
                                        rangeHasPassedToday: { viewModel.rangeHasPassedToday($0) })
                 }
             }
-            .alert("You can have up to \(ActivityStore.softCap) Activities.", isPresented: $showingCapAlert) {
-                Button("OK", role: .cancel) {}
+            .alert(ActivityCapCopy.limitSentence, isPresented: $showingCapAlert) {
+                Button(ActivityCapCopy.alertButton, role: .cancel) {}
             } message: {
-                Text("You can keep up to \(ActivityStore.softCap) activities. Delete one to add another.")
+                Text(ActivityCapCopy.alertMessage)
             }
             .sheet(isPresented: $showCityPicker) {
                 CityPickerView(preferences: viewModel.preferences)
@@ -881,7 +881,7 @@ struct DashboardView: View {
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: "plus.circle")
-                Text(atCap ? "You can have up to \(ActivityStore.softCap) Activities." : "Add Activity")
+                Text(atCap ? ActivityCapCopy.limitSentence : "Add Activity")
             }
             .glassCapsule(font: GlassCapsule.addFont,
                           height: GlassCapsule.addHeight,
