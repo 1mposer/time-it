@@ -84,11 +84,18 @@ function makeFakeDb() {
         assert.equal(new Set(deviceIdSpellings).size, deviceIdSpellings.length, 'no duplicate spellings');
         if (fakeDb.failErase) throw new Error('fake db: connection lost');
         const matches = (row) => deviceIdSpellings.includes(row.device_id);
-        for (const [deviceId, row] of [...rows]) if (matches(row)) rows.delete(deviceId);
+        // pg reports the main statement's count only: devices rows, not the CTEs'.
+        let devicesRowCount = 0;
+        for (const [deviceId, row] of [...rows]) {
+          if (matches(row)) {
+            rows.delete(deviceId);
+            devicesRowCount += 1;
+          }
+        }
         for (const table of [suggestions, notificationState]) {
           for (let i = table.length - 1; i >= 0; i--) if (matches(table[i])) table.splice(i, 1);
         }
-        return { rows: [] };
+        return { rows: [], rowCount: devicesRowCount };
       }
       if (text.includes('INSERT INTO devices')) {
         queryKinds.push('upsert');
@@ -108,7 +115,8 @@ function makeFakeDb() {
       if (text.startsWith('SELECT')) {
         // The new-row check: does a row with this device_id exist?
         queryKinds.push('newRowCheck');
-        assert.match(text, /^SELECT 1 FROM devices WHERE device_id = \$1$/);
+        // Pins the table and the WHERE only; the selected expression is free.
+        assert.match(text, /^SELECT \S+ FROM devices WHERE device_id = \$1$/);
         return { rows: rows.has(params[0]) ? [{ '?column?': 1 }] : [] };
       }
       if (text.startsWith('UPDATE devices SET apns_token = NULL') && text.includes('WHERE apns_token = $1')) {
@@ -136,7 +144,7 @@ function makeFakeDb() {
           row.apns_token = null;
           row.updated_at = new Date();
         }
-        return { rows: [] };
+        return { rows: [], rowCount: row ? 1 : 0 };
       }
       throw new Error(`fake db: unexpected query: ${text}`);
     },

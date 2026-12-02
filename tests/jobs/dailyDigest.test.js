@@ -28,7 +28,7 @@ function makeJobDb(rows) {
         deactivated.push(params[0]);
         const row = rows.find((r) => r.device_id === params[0]);
         if (row) row.apns_token = null; // token blanked, row kept (ADR-0010)
-        return { rows: [] };
+        return { rows: [], rowCount: row ? 1 : 0 };
       }
       // `markers` lists the digest dates still claimed: a claim that updated a
       // row adds one, a restore that updated a row removes it.
@@ -336,6 +336,9 @@ test('a deactivated (token-less) row is never selected: no weather call, no push
 // with no APNs response keeps the claim.
 // ---------------------------------------------------------------------------
 
+// The fake applies the claim atomically in single-threaded JavaScript: this
+// proves the job sends only after a claim that updated a row, not how the
+// claim behaves under two real PostgreSQL sessions.
 test('two concurrent passes over the same rows send one digest', async () => {
   const rows = [makeDevice()];
   const db = makeJobDb(rows);

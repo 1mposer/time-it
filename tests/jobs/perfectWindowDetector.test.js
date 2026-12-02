@@ -34,7 +34,7 @@ function makeDetectorDb(rows, seedKeys = []) {
         deactivatedDevices.push(params[0]);
         const row = rows.find((r) => r.device_id === params[0]);
         if (row) row.apns_token = null; // token blanked, row kept (ADR-0010)
-        return { rows: [] };
+        return { rows: [], rowCount: row ? 1 : 0 };
       }
       if (text.startsWith('INSERT INTO notification_state')) {
         const bucketDate = params[2];
@@ -52,10 +52,14 @@ function makeDetectorDb(rows, seedKeys = []) {
         // Mirror `bucket_date < $1::date - 2`.
         const cutoff = new Date(Date.parse(`${params[0]}T00:00:00Z`) - 2 * 86400000)
           .toISOString().slice(0, 10);
+        let rowCount = 0;
         for (const key of [...state]) {
-          if (key.split('|')[2] < cutoff) state.delete(key);
+          if (key.split('|')[2] < cutoff) {
+            state.delete(key);
+            rowCount += 1;
+          }
         }
-        return { rows: [] };
+        return { rows: [], rowCount };
       }
       throw new Error(`fake db: unexpected query: ${text}`);
     },

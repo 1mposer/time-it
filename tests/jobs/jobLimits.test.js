@@ -33,10 +33,10 @@ function makeDb(rows) {
         blanked.push(params[0]);
         const row = rows.find((r) => r.device_id === params[0]);
         if (row) row.apns_token = null;
-        return { rows: [] };
+        return { rows: [], rowCount: row ? 1 : 0 };
       }
       if (text.startsWith('INSERT INTO notification_state')) return { rows: [], rowCount: 1 };
-      if (text.startsWith('DELETE FROM notification_state')) return { rows: [] };
+      if (text.startsWith('DELETE FROM notification_state')) return { rows: [], rowCount: 0 };
       throw new Error(`fake db: unexpected query: ${text}`);
     },
   };
