@@ -54,6 +54,21 @@
 24. Store categories: **Weather** (primary) + **Health & Fitness** (secondary). Apple allows exactly two, so Lifestyle is dropped.
 25. The deferred-items batch: **create all 38 issues** (§5). Label **`ship gate`** on the rows this ship gate produced; the owner's rule: that label takes precedence over any other label or priority when reviewing issues.
 
+**2026-12-02 (round-three page https://claude.ai/artifact/WKwYyYp61Vfxz7BS5MQp53, plus the App Store Connect session's page for 35–37)**
+
+26. Pushing: a standing yes for this ship phase — each piece of work is pushed once its independent check passes, and the owner is told after. (The orchestrator's own limits stay: one merge commit per lane, never across the top of the hour.)
+27. New database statements are proven on a throwaway local PostgreSQL the owner starts (never on production) before they merge.
+28. Meteosource credit (closes ruling 13): **approved** — one more plain Settings row, reading "Weather data by Meteosource" for 1.0 (a fourth frames-first exception). The owner emails the provider; the final form of the credit is a deferred-sheet row ([PR-061](../../post-release/items/PR-061-weather-data-credit-final-format.yaml)).
+29. **Data removal — reverses ruling 15:** 1.0 gets a Settings row that deletes the user's data immediately, after the confirmation "Are you sure you want to delete all your data?" — "it should be easy to delete your data." A real erase on the server and on the phone (a fifth frames-first exception; the Captain fixed the design). [ADR-0010](../../adr/0010-data-retention-privacy-posture.md)'s never-erase rule is amended in the lane that builds it. The by-hand removal stays as the fallback for requests that arrive by email.
+30. "Never see weather unavailable" (ruling 12): 1.0 keeps ruling 7's 6-hour limit; keeping the last forecast across server restarts is a deferred-sheet row ([PR-062](../../post-release/items/PR-062-keep-last-good-forecast-across-restarts.yaml)).
+31. Privacy and support pages (changes ruling 11): built and hosted on **GitHub Pages** for 1.0, in a repository separate from this one (ruling 18 keeps the owner's details out of this repo). Nothing is published before the owner supplies the name and email and approves the text. The app keeps Railway's address for 1.0 (ruling 19's condition not met).
+32. Store opening paragraph (closes ruling 23): "Every outdoor activity wants different weather. Tell Time it what yours needs and it rates the next 7 days, hour by hour, so you know when to go."
+33. The deferred-items sheet is also delivered as an Excel file with Status, Priority and Triaged columns (§5).
+34. Still owed by the owner: the Railway settings read-back (ruling 14) and the read-only check of the stored device records (§7, S-3).
+35. App Privacy (the app's privacy file and the store form agree; every type "App Functionality", not linked, no tracking): Activity profiles are declared as Other User Content; Product Interaction is removed; Other Diagnostic Data is added for the app/build/iOS version sent with a suggestion; the notification address is covered by Device ID; Coarse Location unchanged.
+36. Store forms: not a trader in the EU for 1.0; every country Apple offers except China mainland; manual release after approval; third-party content with rights held (the credit row); age rating 4+; accessibility labels skipped for 1.0. The field-by-field sheet is kept outside the repo by the App Store Connect session.
+37. The "Activity limit reached" wording (ruling 21) is built; the alert's second line is still the owner's to word.
+
 ## 2. The Release Captain
 
 One Opus agent (skill `ship-gate`), final authority below the owner's line.
@@ -85,7 +100,7 @@ Each phase ends with a durable write (this file, the local ledger, or a merge) b
   | Blind review — iOS | Opus, separate session, code-only export | `wave2/blind-ios.md` |
 
 - [x] **P3 — done 2026-11-18** (judge: 88 findings → 54; Captain's rulings in §6, ship criteria in §7; the deferred-items sheet built — 59 rows; the owner's rulings page is out, veto window open). Wave 3 judge (Opus): merge, dedupe, rank → **Wave 4:** the orchestrator sorts each finding into real / documented-and-accepted / needs-ruling against the ADRs, then the Captain rules and writes the fix list and §6. The deferred-items sheet (§5) is built here. Owner veto page.
-- [ ] **P4 — Wave 5 fix lanes** — *progress 2026-11-18:* THROTTLE T1 merged and deployed (CI green on Node 20 and 22; production confirmed serving it); FIRSTRUN merged (build 12; 741 unit / 67 UI green on the Mac); the LIFECYCLE coverage lane reported (two low findings, no blocker); THROTTLE T2a built and verified, **not merged** (waits on real-database evidence for its new queries and one owner check); RELEASE built, **not yet verified**. *Checkpoint 2026-11-18 midday: paused at the owner's instruction until ~16:00 — no agents running; resume from the CHECKPOINT block in the local ledger's README.* — (TDD, worktrees; Opus implements, Sonnet verifies; iOS through the Mac). Provisional lanes, replaced by the Captain's fix list: **THROTTLE** (server traffic limits — the [item 20](../ROADMAP.md) lane, promoted), **DEPLOY** (deploy config as code, recovery runbook), **FIRSTRUN** (#19), **RELEASE** (release-only iOS changes, build bump).
+- [ ] **P4 — Wave 5 fix lanes** — *progress 2026-12-02:* **live:** THROTTLE T1 (since 2026-11-18). **Merged:** FIRSTRUN (build 12). **Built and independently checked, waiting to merge:** THROTTLE T2a (its new statements are proven on a real PostgreSQL; waits only on the owner's read-only check of the stored device records, S-3), DEPLOY D2 (stacked on it), DEPLOY D1's first half (process handlers, Node pin, [`docs/RUNBOOK.md`](../../RUNBOOK.md) on its branch; its settings-file half waits on the Railway read-back). **Merged 2026-12-02:** RELEASE (release-only iOS changes incl. rulings 20 and 21; 761 unit / 68 UI green on the Mac, upgrade from build 11 checked). **Built and independently checked, waiting to merge behind T2a:** the server half of ruling 29's data erase. **Not started:** the follow-up app lane (credit row, "Delete my data", the privacy file, the policy address). The Captain's amendments from this round are in the local ledger — (TDD, worktrees; Opus implements, Sonnet verifies; iOS through the Mac). Provisional lanes, replaced by the Captain's fix list: **THROTTLE** (server traffic limits — the [item 20](../ROADMAP.md) lane, promoted), **DEPLOY** (deploy config as code, recovery runbook), **FIRSTRUN** (#19), **RELEASE** (release-only iOS changes, build bump).
 - [ ] **P4b — test-suite audit (owner instruction 2026-11-18), after every fix lane has merged its tests and before the verdict.** Server (`tests/**`) and iOS (`TimeItTests`, `TimeItUITests`). Flag any test or group that is tautological (asserts what it just set up), too structure-sensitive (breaks on a refactor that changes no behaviour), uses mocks that do not match the real API or data shapes, or cannot fail (a broken implementation would still pass). For each: file, test name, which problem, the fix — then apply the fixes. A corrected test that then fails on the real code is a product finding and goes to the Captain, not into a quiet patch.
 - [ ] **P5 — Wave 6:** the Captain's ship / no-ship verdict (advisor consulted first).
 - [ ] **P6 — Wave 7, owner's hands** (§4).
@@ -94,10 +109,11 @@ Each phase ends with a durable write (this file, the local ledger, or a merge) b
 
 Only the owner can do these; each is a box on the final checklist.
 
-- [ ] Meteosource: the plan's call limit and whether its terms allow a public app.
-- [ ] Railway: the service settings (health check, restart policy, replicas) and whether Postgres backups are on.
-- [ ] Privacy and support pages live on the Time it website (text drafted by an agent, approved by the owner).
-- [ ] The phone checks: #19 fresh install (ruling 3) and the push live checks the Captain keeps (ruling 6).
+- [ ] Meteosource: email the provider to confirm the Settings credit row meets their terms (ruling 28). The plan limit is recorded (ruling 12).
+- [ ] Railway: the service's Settings page (start command, restart policy, health check, watch paths, Wait for CI), whether Postgres backups are on, and whether `NODE_ENV` is set — still owed.
+- [ ] The read-only check of the stored device records against production (S-3) — still owed.
+- [ ] Privacy and support pages: supply the name and email to print, approve the drafted text, and say yes to creating the public pages repository (ruling 31).
+- [ ] The phone checks: #19 fresh install (ruling 3), the push live checks the Captain keeps (ruling 6), and "Delete my data" end to end (ruling 29).
 - [ ] Screen recordings for App Review, from the shot list.
 - [ ] App Store Connect: metadata, screenshots, App Privacy answers, age rating.
 - [ ] Archive, upload, and sync the assigned build number; submit.
@@ -106,7 +122,7 @@ Still open from build 11, outside this phase: answer 12 from the current screens
 
 ## 5. The deferred-items sheet (ruling 2)
 
-**Built 2026-11-18:** [`docs/post-release/backlog.csv`](../../post-release/backlog.csv) — 59 rows, with an `Issue` column. **Batch approved 2026-11-24 (ruling 25):** the 38 unlinked rows (all but PR-003/008/009/010/015, which are done or in 1.0) get issues labelled `triage:parked`, the 16 ship-gate rows (PR-017–032) also `ship gate`.
+**Built 2026-11-18:** [`docs/post-release/backlog.csv`](../../post-release/backlog.csv), and since 2026-12-02 the same sheet as [`backlog.xlsx`](../../post-release/backlog.xlsx) with Status, Priority and Triaged columns (ruling 33); both are regenerated by the exporter, which is the home of the row count. **Batch approved 2026-11-24 (ruling 25):** the 38 unlinked rows (all but PR-003/008/009/010/015, which are done or in 1.0) get issues labelled `triage:parked`, the 16 ship-gate rows (PR-017–032) also `ship gate`.
 
 One spreadsheet of everything deferred past 1.0, for the owner's post-launch review: the existing [post-release backlog](../../post-release/README.md), extended to cover the ship phase's own deferrals, the [ROADMAP Deferred table](../ROADMAP.md) and the open GitHub issues classed post-release. Every row carries its GitHub issue link. Rows whose item has no issue yet get one, created in **one batch after the Captain's list is final and shown to the owner first** (each new issue carries a `triage:` label or a ROADMAP row, per the ROADMAP issue rule). Rows for items that already have a ROADMAP row link to it and do not restate its status.
 
@@ -179,12 +195,12 @@ Ruled 2026-11-18 by the Release Captain on the judge's 54 merged findings (88 ra
 
 A ship verdict in P5 needs every box. The checkable detail of each is in the local ledger (`wave4/captain-rulings.md`, "Ship criteria").
 
-- [ ] **S-1** Every fix lane merged; server and iOS suites green on the release commits; each fix ruling mapped to a merged commit.
+- [ ] **S-1** Every fix lane merged (now including the data-erase server lane and the follow-up app lane); server and iOS suites green on the release commits; each fix ruling mapped to a merged commit.
 - [ ] **S-2** Production redeployed from the final server commit; the owner's phone loads a forecast.
-- [ ] **S-3** The owner's own device record passes the new input rules before THROTTLE T2 merges.
+- [ ] **S-3** The stored device records pass the new input rules before THROTTLE T2 merges (the owner's read-only check against production).
 - [ ] **S-4** The switch-gated limits are turned on only after their live checks pass (otherwise they stay in observe mode and the Captain rules the residual).
 - [ ] **S-5** The provider budgets fit the owner's Meteosource plan, and its terms allow a public app.
-- [ ] **S-6** #19 on a real phone, on the build to be submitted (internal TestFlight), from a deleted app each time: allow; deny; allow → force-quit → relaunch with no Activity. **Fixed criterion (owner ruling 3).**
+- [ ] **S-6** #19 on a real phone, on the build to be submitted (internal TestFlight), from a deleted app each time: allow; deny; allow → force-quit → relaunch with no Activity. **Fixed criterion (owner ruling 3).** Added 2026-12-02: "Delete my data" end to end on that build — the record is gone on the server, the app is back at its first screen, and opting in again creates a new record.
 - [ ] **S-7** The push live checks the Captain kept (digest, toggle-off, one-alert-then-silence, dormant Activity) pass on that build after the server merges.
 - [ ] **S-8** The owner's hands (§4) are done.
 - [ ] **S-9** The archived build's push entitlement reads production (owner, at archive).
@@ -193,3 +209,4 @@ A ship verdict in P5 needs every box. The checkable detail of each is in the loc
 - [ ] **S-12** The deferred-items sheet (§5) holds every deferral, each with an issue or a ROADMAP row.
 - [ ] **S-13** This ledger carries every ruling and no owner veto is open.
 - [ ] **S-14** After upload, the App Store Connect build number is synced into the project.
+- [x] **S-15** (added 2026-12-02) Every new or changed database statement in the unmerged server lanes ran as expected on a real PostgreSQL, including a two-session concurrency check — done 2026-12-02 on a throwaway local database.
