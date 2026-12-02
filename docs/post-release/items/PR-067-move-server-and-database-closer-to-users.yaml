@@ -1,0 +1,24 @@
+id: PR-067
+title: Move the server and database to a region closer to users
+type: Enhancement
+priority: Low
+status: Backlog
+area: Server
+owner: Yaas
+effort: M
+reported: 2026-12-02
+found_in: 1.0 (11)
+fixed_in: null
+issue: null
+source:
+  - Release Captain ruling 2026-12-02 (moving the database needs a planned downtime; pick up after launch)
+summary: |
+  The server and database both run in a US region. The round trip from the Gulf is fine but not ideal.
+proposal: |
+  Move the server and the database to a region closer to the users. Plan the downtime the database move needs.
+acceptance: |
+  - server and database run in the chosen region
+  - the move was done in a planned downtime window
+decision_needed: null
+links:
+  - docs/issues/current/ship-phase.md

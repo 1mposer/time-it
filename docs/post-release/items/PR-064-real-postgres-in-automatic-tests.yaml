@@ -1,0 +1,24 @@
+id: PR-064
+title: Run the database statements against a real PostgreSQL in the automatic tests
+type: Enhancement
+priority: Medium
+status: Backlog
+area: Build
+owner: Yaas
+effort: M
+reported: 2026-12-02
+found_in: 1.0 (11)
+fixed_in: null
+issue: null
+source:
+  - Release Captain ruling 2026-12-02 (adding a database service to the test run was judged too risky while every deploy waits on those tests; pick up after launch)
+summary: |
+  The automatic tests use stand-in databases, so the database statements were proven once by hand against a real PostgreSQL before release, not on every change.
+proposal: |
+  Add a real PostgreSQL service to the test run and run the database statements against it.
+acceptance: |
+  - the automatic tests run the database statements against a real PostgreSQL
+  - a broken statement fails the test run
+decision_needed: null
+links:
+  - docs/issues/current/ship-phase.md

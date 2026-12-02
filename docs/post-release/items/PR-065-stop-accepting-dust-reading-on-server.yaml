@@ -1,0 +1,24 @@
+id: PR-065
+title: Stop accepting the dust reading on the server
+type: Enhancement
+priority: Low
+status: Backlog
+area: Server
+owner: Yaas
+effort: S
+reported: 2026-12-02
+found_in: 1.0 (11)
+fixed_in: null
+issue: null
+source:
+  - Release Captain ruling 2026-12-02 (needed so older test builds keep working; pick up once no build 12 or older is in use)
+summary: |
+  1.0 of the app no longer offers "Dust Alert", because the forecast data has no dust value. The server still accepts it so older test builds keep working.
+proposal: |
+  Remove the dust reading from what the server accepts, and from its tests and docs.
+acceptance: |
+  - the server no longer accepts the dust reading
+  - tests and docs match
+decision_needed: null
+links:
+  - docs/issues/current/ship-phase.md

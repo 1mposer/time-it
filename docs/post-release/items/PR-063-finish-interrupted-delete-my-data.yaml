@@ -1,0 +1,24 @@
+id: PR-063
+title: Finish an interrupted "Delete my data" on the next launch
+type: Enhancement
+priority: Medium
+status: Backlog
+area: Settings
+owner: Yaas
+effort: M
+reported: 2026-12-02
+found_in: 1.0 (11)
+fixed_in: null
+issue: null
+source:
+  - Release Captain ruling 2026-12-02 (kept simple for 1.0; pick up after launch)
+summary: |
+  If the app is force-quit or loses its connection in the middle of "Delete my data", the person has to tap Delete again. The delete can also wait up to about 80 seconds for an update that is already being sent.
+proposal: |
+  Remember an unfinished delete and complete it at the next launch, before any sync. Cap how long the delete waits for an update already in flight.
+acceptance: |
+  - after a force-quit or lost connection mid-delete, the next launch finishes the delete before any sync runs
+  - the delete never waits longer than the chosen cap for an update in flight
+decision_needed: null
+links:
+  - docs/issues/current/ship-phase.md

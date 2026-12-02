@@ -1,0 +1,25 @@
+id: PR-066
+title: Real dust data
+type: Enhancement
+priority: Medium
+status: Needs decision
+area: Server
+owner: Yaas
+effort: L
+reported: 2026-12-02
+found_in: 1.0 (11)
+fixed_in: null
+issue: null
+source:
+  - owner ruling 2026-12-02 (needs a provider decision and possibly cost; owner decides after launch)
+summary: |
+  "Dust Alert" is gone from 1.0 because the forecast data has no dust value. People in dusty regions would like it back as a working reading.
+proposal: |
+  Find a source for dust or sand conditions (the weather provider's air-quality service, or another plan) and bring "Dust Alert" back as a working reading.
+acceptance: |
+  - a chosen source supplies a real dust or sand value
+  - "Dust Alert" works again from that value
+decision_needed: |
+  Which source to use for dust or sand data, and whether its cost is acceptable.
+links:
+  - docs/issues/current/ship-phase.md

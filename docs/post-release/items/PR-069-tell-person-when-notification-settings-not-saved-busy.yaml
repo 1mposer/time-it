@@ -1,0 +1,24 @@
+id: PR-069
+title: Tell the person when notification settings could not be saved because the server is busy
+type: Enhancement
+priority: Medium
+status: Backlog
+area: Notifications
+owner: Yaas
+effort: S
+reported: 2026-12-02
+found_in: 1.0 (11)
+fixed_in: null
+issue: null
+source:
+  - Release Captain ruling 2026-12-02 (only matters once the traffic limits are switched from watch-only to on; pick up together with that switch)
+summary: |
+  If the server answers "too many requests" while the app saves notification settings or an opt-out, the app retries later and shows nothing.
+proposal: |
+  Honour the server's retry time and show a short message that the settings are not saved yet.
+acceptance: |
+  - a "too many requests" answer on a notification-settings save or opt-out shows a short message
+  - the app retries no earlier than the server's retry time
+decision_needed: null
+links:
+  - docs/issues/current/ship-phase.md

@@ -1,0 +1,25 @@
+id: PR-068
+title: Move the deploy settings out of railway.json before 2027-01-01
+type: Enhancement
+priority: Medium
+status: Backlog
+area: Build
+owner: Yaas
+effort: S
+reported: 2026-12-02
+found_in: 1.0 (11)
+fixed_in: null
+issue: null
+source:
+  - Release Captain ruling 2026-12-02 (deadline: before 2027-01-01)
+summary: |
+  The hosting platform's deploy log says the railway.json settings file is deprecated and works until 2027-01-01. Nothing breaks now.
+proposal: |
+  Move the deploy settings to the platform's current way of holding them, and remove railway.json.
+acceptance: |
+  - deploys use the new settings
+  - railway.json is gone
+  - done before 2027-01-01
+decision_needed: null
+links:
+  - docs/issues/current/ship-phase.md
