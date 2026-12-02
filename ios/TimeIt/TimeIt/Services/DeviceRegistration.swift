@@ -165,7 +165,9 @@ final class DeviceRegistration: ObservableObject {
         // snapshot (dormant, never deleted — ADR-0010). Queued for the
         // token's arrival, and the sent-token dedupe is cleared so a launch
         // that never gets its token still owes the PUT next launch.
-        if self.store.purgedOnLoad, isEnabled {
+        // The retired-reading step changed stored Activities the same way
+        // (before this sink existed): the changed list is owed once too.
+        if self.store.purgedOnLoad || self.store.strippedRetiredMetricsOnLoad, isEnabled {
             upsertQueuedForToken = true
             defaults.removeObject(forKey: Self.lastSentTokenKey)
         }

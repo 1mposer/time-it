@@ -13,6 +13,13 @@ import XCTest
 /// The only departure from the app's encoder is `.sortedKeys`: the app's
 /// thresholds are a dictionary, whose key order varies run to run, and JSON
 /// does not care about key order.
+///
+/// The shared files' morning run carries a Dust Alert flag, which the
+/// wizard no longer offers (the forecast data has no dust reading). The
+/// files stay as they are (the server suite still sends that flag, as
+/// older builds do), so here the morning run is authored without it, and
+/// the expected bytes are the shared file's with exactly that flag's two
+/// pieces taken out. Every other byte is still pinned.
 @MainActor
 final class WizardWireBytesTests: XCTestCase {
 
@@ -45,21 +52,52 @@ final class WizardWireBytesTests: XCTestCase {
         return try XCTUnwrap(result.activity, file: file, line: line)
     }
 
+    /// The morning run as the wizard can author it now: without Dust Alert.
+    private static var morningRunWithoutDust: AuthoredActivity {
+        var activity = Build11Activities.morningRun
+        activity.displayMetrics.removeAll { $0 == "dustAlert" }
+        activity.thresholds["dustAlert"] = nil
+        return activity
+    }
+
+    /// The two pieces of the shared files that are the morning run's dust
+    /// flag: its entry in the shown readings and its limit.
+    private static let dustReadingPiece = #","dustAlert""#
+    private static let dustLimitPiece = #""dustAlert":{"forbidTrue":true,"required":true,"type":"flag"},"#
+
+    /// The shared file's bytes with the dust flag's two pieces taken out.
+    /// Each piece must be found exactly once, so a changed file fails here
+    /// rather than slipping past.
+    private func sharedBytesWithoutDust(_ fileName: String,
+                                        file: StaticString = #filePath, line: UInt = #line) throws -> String {
+        var expected = String(decoding: try SharedWireFixtures.data(fileName), as: UTF8.self)
+        for piece in [Self.dustReadingPiece, Self.dustLimitPiece] {
+            XCTAssertEqual(expected.components(separatedBy: piece).count - 1, 1,
+                           "\(fileName) holds the dust piece \(piece) once", file: file, line: line)
+            expected = expected.replacingOccurrences(of: piece, with: "")
+        }
+        return expected
+    }
+
     private func assertBytes(_ encoded: Data, equalTheSharedFile fileName: String,
+                             withoutDust: Bool = false,
                              file: StaticString = #filePath, line: UInt = #line) throws {
-        let expected = try SharedWireFixtures.data(fileName)
-        XCTAssertEqual(String(decoding: encoded, as: UTF8.self), String(decoding: expected, as: UTF8.self),
+        let expected = withoutDust
+            ? try sharedBytesWithoutDust(fileName, file: file, line: line)
+            : String(decoding: try SharedWireFixtures.data(fileName), as: UTF8.self)
+        XCTAssertEqual(String(decoding: encoded, as: UTF8.self), expected,
                        "the client's bytes differ from \(fileName)", file: file, line: line)
     }
 
     func testTheRatingBodyForEveryActivityShapeIsTheSharedBytes() throws {
-        let activities = try [Build11Activities.morningRun, Build11Activities.stargazing]
+        let activities = try [Self.morningRunWithoutDust, Build11Activities.stargazing]
             .map { try savedThroughTheEditor($0) }
         let request = RatingRequest(lat: Build11Activities.homeLatitude,
                                     lon: Build11Activities.homeLongitude,
                                     activities: activities.map(\.activityInput))
 
-        try assertBytes(sortedKeysEncoder.encode(request), equalTheSharedFile: "rating.encoded.json")
+        try assertBytes(sortedKeysEncoder.encode(request), equalTheSharedFile: "rating.encoded.json",
+                        withoutDust: true)
     }
 
     /// The push snapshot as DeviceRegistration builds it from the stored
@@ -88,12 +126,13 @@ final class WizardWireBytesTests: XCTestCase {
     }
 
     func testTheDeviceSnapshotIsTheSharedBytes() async throws {
-        let stored = try [Build11Activities.morningRun, Build11Activities.stargazing]
+        let stored = try [Self.morningRunWithoutDust, Build11Activities.stargazing]
             .map { try savedThroughTheEditor($0) } + [Build11Activities.dormantPadel]
 
         let body = try await capturedSnapshot(storing: stored)
 
-        try assertBytes(sortedKeysEncoder.encode(body), equalTheSharedFile: "device-snapshot.encoded.json")
+        try assertBytes(sortedKeysEncoder.encode(body), equalTheSharedFile: "device-snapshot.encoded.json",
+                        withoutDust: true)
     }
 
     func testTheDormantSnapshotIsTheSharedBytes() async throws {

@@ -81,6 +81,10 @@ final class DataEraseFlowTests: XCTestCase {
         XCTAssertTrue(reloadedPreferences.pushCalloutResting, "callout resting marker", file: file, line: line)
         XCTAssertTrue(reloadedPreferences.hasSeenOpening, "opening seen marker", file: file, line: line)
         XCTAssertTrue(defaults.bool(forKey: ActivityStore.build10PurgeKey), "build-10 purge marker", file: file, line: line)
+        // Stamped by the store's first load; kept, or a later launch would
+        // run the retired-reading step again.
+        XCTAssertTrue(defaults.bool(forKey: ActivityStore.retiredMetricStripKey),
+                      "retired-reading step marker", file: file, line: line)
     }
 
     private func assertEveryUserKeyIsGone(file: StaticString = #filePath, line: UInt = #line) {

@@ -256,8 +256,8 @@ final class EditorWizardTests: XCTestCase {
         draft.selectWithPreset(descriptor("windSpeed"))
         draft.selectWithPreset(descriptor("moon"))
         draft.selectWithPreset(descriptor("temp"))
-        draft.selectWithPreset(descriptor("dustAlert"))
-        XCTAssertEqual(PriorityChoice.candidates(in: draft), ["windSpeed", "temp", "dustAlert"],
+        draft.selectWithPreset(CatalogWithAFlagMetric.flag)
+        XCTAssertEqual(PriorityChoice.candidates(in: draft), ["windSpeed", "temp", CatalogWithAFlagMetric.flagKey],
                        "Moon Phase can't be judged, so it never appears on Priority")
     }
 
@@ -278,11 +278,12 @@ final class EditorWizardTests: XCTestCase {
 
     func testPressingAFlagMetricMakesItsFlagRequired() {
         var draft = blankDraft()
-        draft.selectWithPreset(descriptor("dustAlert"))
-        XCTAssertEqual(draft.thresholds["dustAlert"]?.isFlag, true)
-        XCTAssertEqual(draft.thresholds["dustAlert"]?.required, false)
-        PriorityChoice.toggle("dustAlert", in: &draft)
-        XCTAssertEqual(draft.thresholds["dustAlert"]?.required, true)
+        let flagKey = CatalogWithAFlagMetric.flagKey
+        draft.selectWithPreset(CatalogWithAFlagMetric.flag)
+        XCTAssertEqual(draft.thresholds[flagKey]?.isFlag, true)
+        XCTAssertEqual(draft.thresholds[flagKey]?.required, false)
+        PriorityChoice.toggle(flagKey, in: &draft)
+        XCTAssertEqual(draft.thresholds[flagKey]?.required, true)
     }
 
     func testTogglingAMetricWithoutAThresholdIsANoOp() {

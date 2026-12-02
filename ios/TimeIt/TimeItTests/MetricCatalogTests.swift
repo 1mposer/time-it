@@ -10,11 +10,14 @@ import XCTest
 final class MetricCatalogTests: XCTestCase {
 
     /// LIVE_METRICS in src/weather/metricCatalog.js, copied by hand — keep
-    /// it in step with that file yourself; nothing here reads it.
+    /// it in step with that file yourself; nothing here reads it. The app
+    /// offers all of them but `dustAlert`: the forecast data has no dust
+    /// reading, so it is not offered.
     private let backendLiveSet: Set<String> = [
         "temp", "humidity", "windSpeed", "rainFall", "cloudCover",
         "visibility", "uV", "moon", "dustAlert",
     ]
+    private let notOfferedSet: Set<String> = ["dustAlert"]
 
     private let comingSoonSet: Set<String> = [
         "darkness", "douglasScale", "swellHeight", "swellLength", "tide", "seaWarning",
@@ -23,9 +26,9 @@ final class MetricCatalogTests: XCTestCase {
     private let catalog = StaticMetricCatalog()
 
     func testCatalogKeysAreExactlyTheBackendLiveSet() {
-        XCTAssertEqual(Set(catalog.metrics.map(\.key)), backendLiveSet,
-                       "the Swift catalog must match the hand copy of LIVE_METRICS above")
-        XCTAssertEqual(catalog.metrics.count, 9, "no duplicate keys")
+        XCTAssertEqual(Set(catalog.metrics.map(\.key)), backendLiveSet.subtracting(notOfferedSet),
+                       "the Swift catalog must match the hand copy of LIVE_METRICS above, minus dust")
+        XCTAssertEqual(catalog.metrics.count, 8, "no duplicate keys")
     }
 
     func testNoComingSoonKeyIsOffered() {
@@ -45,7 +48,6 @@ final class MetricCatalogTests: XCTestCase {
             "humidity": "humidity.fill",
             "visibility": "eye.fill",
             "moon": "moon.stars.fill",
-            "dustAlert": "sun.dust.fill",
         ]
         for descriptor in catalog.metrics {
             XCTAssertEqual(descriptor.iconSymbol, manifestIcons[descriptor.key],
@@ -58,7 +60,7 @@ final class MetricCatalogTests: XCTestCase {
         func kind(_ key: String) -> MetricKind? {
             catalog.metrics.first { $0.key == key }?.kind
         }
-        XCTAssertEqual(kind("dustAlert"), .flag, "dustAlert is the one LIVE flag metric")
+        XCTAssertNil(kind("dustAlert"), "dustAlert, the one on/off reading, is not offered")
         XCTAssertEqual(kind("moon"), .displayOnly, "moon is display-only in #5b — no threshold UI")
         for key in ["temp", "humidity", "windSpeed", "rainFall", "cloudCover", "visibility", "uV"] {
             XCTAssertEqual(kind(key), .numeric, "\(key) takes min/max bounds")
@@ -78,13 +80,13 @@ final class MetricCatalogTests: XCTestCase {
     }
 
     /// Written out, not re-derived from `kind`: the moon phase is the one
-    /// display-only metric (the server rejects a threshold on it), the flag
-    /// and every number can be judged.
+    /// display-only metric (the server rejects a threshold on it), and every
+    /// number can be judged.
     func testOnlyTheMoonPhaseCannotBeThresholded() {
         let thresholdableKeys = Set(catalog.metrics.filter(\.isThresholdable).map(\.key))
 
         XCTAssertEqual(thresholdableKeys, ["temp", "humidity", "windSpeed", "rainFall", "cloudCover",
-                                           "visibility", "uV", "dustAlert"])
+                                           "visibility", "uV"])
         XCTAssertFalse(catalog.metrics.first { $0.key == "moon" }?.isThresholdable ?? true)
     }
 }

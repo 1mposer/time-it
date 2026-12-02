@@ -831,7 +831,9 @@ struct ActivityDetailView: View {
     /// thresholded metric needs a surface somewhere (the v2 card dropped the
     /// chips), so a fourth metric gets a fourth card rather than vanishing.
     private var metricGrid: some View {
-        let metrics = current.displayMetrics
+        // Only readings the app offers: a saved forecast from an older build
+        // may still name a retired one.
+        let metrics = catalog.offeredMetrics(in: current.displayMetrics)
         // A chosen hour is judged only if it is a Range hour; the average
         // whenever the span overlaps the Range.
         let inRange = carousel?.overlapsRange ?? false

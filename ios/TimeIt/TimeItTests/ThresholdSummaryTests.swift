@@ -40,13 +40,14 @@ final class ThresholdSummaryTests: XCTestCase {
 
     func testFlagThresholdReadsAsAlertFree() {
         var activity = Fixtures.cycling
-        activity.displayMetrics = ["temp", "dustAlert"]
+        let flagKey = CatalogWithAFlagMetric.flagKey
+        activity.displayMetrics = ["temp", flagKey]
         activity.thresholds = [
             "temp": Threshold(min: 15, max: 32, required: true),
-            "dustAlert": Threshold(required: true, type: "flag", forbidTrue: true),
+            flagKey: Threshold(required: true, type: "flag", forbidTrue: true),
         ]
-        XCTAssertEqual(ThresholdSummary.line(for: activity),
-                       "Temp 15 – 32°C required · No dust alerts required")
+        XCTAssertEqual(ThresholdSummary.line(for: activity, catalog: CatalogWithAFlagMetric()),
+                       "Temp 15 – 32°C required · No flag alerts required")
     }
 
     func testNoThresholdsProducesNil() {

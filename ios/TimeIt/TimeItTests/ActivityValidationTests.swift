@@ -116,9 +116,11 @@ final class ActivityValidationTests: XCTestCase {
 
     func testNumericThresholdOnFlagMetricIsInvalid() {
         var activity = makeValid()
-        activity.displayMetrics = ["temp", "windSpeed", "dustAlert"]
-        activity.thresholds["dustAlert"] = Threshold(min: 0, max: 1, required: true)
-        XCTAssertFalse(activity.isValid, "dustAlert is a flag — min/max bounds are the wrong shape")
+        let flagKey = CatalogWithAFlagMetric.flagKey
+        activity.displayMetrics = ["temp", "windSpeed", flagKey]
+        activity.thresholds[flagKey] = Threshold(min: 0, max: 1, required: true)
+        XCTAssertFalse(activity.validationIssues(against: CatalogWithAFlagMetric()).isEmpty,
+                       "an on/off reading takes a flag — min/max bounds are the wrong shape")
     }
 
     // MARK: flag thresholds
@@ -136,12 +138,21 @@ final class ActivityValidationTests: XCTestCase {
 
     func testFlagThresholdWithoutForbidTrueIsInvalid() {
         var activity = makeValid()
-        activity.displayMetrics = ["temp", "windSpeed", "dustAlert"]
-        activity.thresholds["dustAlert"] = Threshold(required: true, type: "flag", forbidTrue: nil)
-        XCTAssertFalse(activity.isValid, "a flag threshold must set forbidTrue: true")
+        let flagKey = CatalogWithAFlagMetric.flagKey
+        activity.displayMetrics = ["temp", "windSpeed", flagKey]
+        activity.thresholds[flagKey] = Threshold(required: true, type: "flag", forbidTrue: nil)
+        XCTAssertFalse(activity.validationIssues(against: CatalogWithAFlagMetric()).isEmpty,
+                       "a flag threshold must set forbidTrue: true")
 
+        activity.thresholds[flagKey] = Threshold(required: true, type: "flag", forbidTrue: true)
+        XCTAssertEqual(activity.validationIssues(against: CatalogWithAFlagMetric()), [])
+    }
+
+    func testDustAlertIsNoLongerAcceptedInANewActivity() {
+        var activity = makeValid()
+        activity.displayMetrics = ["temp", "windSpeed", "dustAlert"]
         activity.thresholds["dustAlert"] = Threshold(required: true, type: "flag", forbidTrue: true)
-        XCTAssertTrue(activity.isValid)
+        XCTAssertFalse(activity.isValid, "the forecast data has no dust reading, so it is not offered")
     }
 
     // MARK: window
