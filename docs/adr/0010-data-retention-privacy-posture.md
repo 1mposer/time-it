@@ -16,12 +16,12 @@ Status: Accepted (2026-08-19, owner-ruled). Amends the project's data rule from 
 - **`devices`** — one row per opted-in install: random client-minted UUID (Keychain install ID), APNs token, home lat/lon (**the picked home city, or a one-time foreground GPS fix at setup when no home is set** (`DeviceRegistration` home-else-GPS) — never background location; stored at full precision today, see the granularity note under the five answers), server-resolved IANA timezone, activity profiles (labels + thresholds + time windows) as JSONB, last-digest date.
 - **`notification_state`** — `(device UUID, activity id, date)` dedup keys; pruned after ~2 days.
 - **`suggestions`** — free-text beta feedback + app version/build/iOS version, keyed to the same anonymous UUID; deliberately **no FK to `devices`** (feedback must not require push opt-in).
-- **Not stored, anywhere:** name, email, account, contacts, photos, advertising ID, or tracking of any kind. The UUID is not linked to identity and is not used to track across apps or sites.
+- **Not stored, anywhere:** name, email, account, contacts, photos, advertising ID, or tracking of any kind. The UUID carries no name, email or account and is not used to track across apps or sites. **Amended 2026-12-02 ([ship phase §1](../issues/current/ship-phase.md) ruling 43):** for Apple's privacy label the stored data counts as *linked*, because every stored item is keyed on this install UUID (answer 2 below).
 
 **The five Apple-facing answers** (map directly to the App Privacy questionnaire):
 
 1. **Data collected:** location (home — granularity note below), **identifiers** (Device ID — the Keychain UUID is transmitted and stored; declare it under *Identifiers → Device ID*), app interactions (activity profiles), user content (suggestions).
-2. **Linked to identity:** **no** — anonymous device ID only.
+2. **Linked to identity:** **yes, all declared data types** — amended 2026-12-02 (owner ruling 43): Apple counts data as linked unless identifiers are stripped before collection, and every stored item is keyed on the install UUID. There is still no name, email or account. (Was: "no — anonymous device ID only".)
 3. **Used for tracking:** **no.**
 4. **Shared with third parties:** **never** — the amended rule. **Amended 2026-11-24 (owner ruling, [ship phase §1](../issues/current/ship-phase.md) ruling 16):** the one exception is the forecast fetch — the server sends the weather provider a latitude/longitude rounded to 2 dp and nothing else (no device ID). The policy words it as "a service provider fetches the forecast for us"; the questionnaire answer stays "no data shared for the third party's own purposes".
 5. **Retention:** **indefinite**; user-initiated erasure: **none currently.** A user-facing "delete my data" affordance is **DEFERRED** — promote condition: real users beyond known testers, or an Apple/legal requirement surfacing at review time.

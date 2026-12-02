@@ -64,8 +64,8 @@
 31. Privacy and support pages (changes ruling 11): built and hosted on **GitHub Pages** for 1.0, in a repository separate from this one (ruling 18 keeps the owner's details out of this repo). Nothing is published before the owner supplies the name and email and approves the text. The app keeps Railway's address for 1.0 (ruling 19's condition not met).
 32. Store opening paragraph (closes ruling 23): "Every outdoor activity wants different weather. Tell Time it what yours needs and it rates the next 7 days, hour by hour, so you know when to go."
 33. The deferred-items sheet is also delivered as an Excel file with Status, Priority and Triaged columns (§5).
-34. Still owed by the owner: the Railway settings read-back (ruling 14) and the read-only check of the stored device records (§7, S-3).
-35. App Privacy (the app's privacy file and the store form agree; every type "App Functionality", not linked, no tracking): Activity profiles are declared as Other User Content; Product Interaction is removed; Other Diagnostic Data is added for the app/build/iOS version sent with a suggestion; the notification address is covered by Device ID; Coarse Location unchanged.
+34. Still owed by the owner: the Railway settings read-back (ruling 14) and the read-only check of the stored device records (§7, S-3). **Both done 2026-12-02** (the read-back through the Railway command line; the check by the owner, ruling 44).
+35. App Privacy (the app's privacy file and the store form agree; every type "App Functionality", not linked, no tracking — the "not linked" part is reversed by ruling 43): Activity profiles are declared as Other User Content; Product Interaction is removed; Other Diagnostic Data is added for the app/build/iOS version sent with a suggestion; the notification address is covered by Device ID; Coarse Location unchanged.
 36. Store forms: not a trader in the EU for 1.0; every country Apple offers except China mainland; manual release after approval; third-party content with rights held (the credit row); age rating 4+; accessibility labels skipped for 1.0. The field-by-field sheet is kept outside the repo by the App Store Connect session.
 37. The "Activity limit reached" wording (ruling 21) is built; the alert's second line is still the owner's to word.
 38. Store categories (2026-12-02, via the store-text page): the secondary category stays Health & Fitness, and Apple's "regulated medical device" question is answered **No**.
@@ -73,6 +73,13 @@
 40. Keywords: `outdoor,cycling,running,stargazing,hiking,forecast,hourly,wind,UV,rain,planner,fishing,golf,picnic`
 41. Store description: approved — ruling 32's opening paragraph plus the drafted body, with "an alert when a Perfect window opens" (matching the app's own Settings wording). The exact text is entered in App Store Connect.
 42. Availability: also "automatically available in future App Store countries or regions"; China mainland stays excluded.
+43. App Privacy label (2026-12-02, round four; reverses the "not linked" part of ruling 35): all four declared data types are **linked**, because every stored item is keyed on the install's ID; "used for tracking" stays No. The app's privacy file and the store form change together; [ADR-0010](../../adr/0010-data-retention-privacy-posture.md) amended.
+44. The owner ran the read-only check of the stored device records against production: every record is inside the new input rules (S-3 met).
+45. Railway: daily database backups are on, kept 7 days; "Wait for CI" is on.
+46. The privacy policy and support page texts are approved as written.
+47. The two pages are hosted from a separate public GitHub repository (never this one — ruling 18), published once the owner has supplied the name, country and contact email to show.
+48. "Delete my data": the built behaviour is approved, with one addition — after a successful delete the app shows a message that gives a sense of conclusion (wording to be proposed to the owner).
+49. The Activity-limit alert's second line (closes ruling 37): "Delete one to add another."
 
 ## 2. The Release Captain
 
@@ -116,7 +123,7 @@ Only the owner can do these; each is a box on the final checklist.
 
 - [ ] Meteosource: email the provider to confirm the Settings credit row meets their terms (ruling 28). The plan limit is recorded (ruling 12).
 - [ ] Railway: the service's Settings page (start command, restart policy, health check, watch paths, Wait for CI), whether Postgres backups are on, and whether `NODE_ENV` is set — still owed.
-- [ ] The read-only check of the stored device records against production (S-3) — still owed.
+- [x] The read-only check of the stored device records against production (S-3) — done by the owner 2026-12-02 (ruling 44).
 - [ ] Privacy and support pages: supply the name and email to print, approve the drafted text, and say yes to creating the public pages repository (ruling 31).
 - [ ] The phone checks: #19 fresh install (ruling 3), the push live checks the Captain keeps (ruling 6), and "Delete my data" end to end (ruling 29).
 - [ ] Screen recordings for App Review, from the shot list.
@@ -202,7 +209,7 @@ A ship verdict in P5 needs every box. The checkable detail of each is in the loc
 
 - [ ] **S-1** Every fix lane merged (now including the data-erase server lane and the follow-up app lane); server and iOS suites green on the release commits; each fix ruling mapped to a merged commit.
 - [ ] **S-2** Production redeployed from the final server commit; the owner's phone loads a forecast.
-- [ ] **S-3** The stored device records pass the new input rules before THROTTLE T2 merges (the owner's read-only check against production).
+- [x] **S-3** The stored device records pass the new input rules before THROTTLE T2 merges (the owner's read-only check against production).
 - [ ] **S-4** The switch-gated limits are turned on only after their live checks pass (otherwise they stay in observe mode and the Captain rules the residual).
 - [ ] **S-5** The provider budgets fit the owner's Meteosource plan, and its terms allow a public app.
 - [ ] **S-6** #19 on a real phone, on the build to be submitted (internal TestFlight), from a deleted app each time: allow; deny; allow → force-quit → relaunch with no Activity. **Fixed criterion (owner ruling 3).** Added 2026-12-02: "Delete my data" end to end on that build — the record is gone on the server, the app is back at its first screen, and opting in again creates a new record.
