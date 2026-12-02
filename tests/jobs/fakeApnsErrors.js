@@ -15,9 +15,17 @@ function apnsResponseError(statusCode, reason, { token, message }) {
   return err;
 }
 
-// A send that never got an answer from APNs: no status code, no reason.
+// A send that never got an answer from APNs: no status code, no reason —
+// shaped like undici's timeout error (own class name and a `code`).
+class HeadersTimeoutError extends Error {
+  constructor() {
+    super('Headers Timeout Error');
+    this.name = 'HeadersTimeoutError';
+    this.code = 'UND_ERR_HEADERS_TIMEOUT';
+  }
+}
 function requestTimeoutError() {
-  return Object.assign(new Error('Headers Timeout Error'), { code: 'UND_ERR_HEADERS_TIMEOUT' });
+  return new HeadersTimeoutError();
 }
 
 // Runs fn with console.error/warn/log captured. util.format prints an Error

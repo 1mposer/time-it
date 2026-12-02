@@ -63,7 +63,7 @@ function createPerfectWindowDetectorJob({
     const startedMs = now();
     const stats = {
       selected: 0, skippedDormant: 0, fetched: 0, cacheHits: 0, provenCells: 0, budgetHit: false, rowLimitHit: false,
-      pushed: 0, staleBlanked: 0, failed: 0, ms: 0,
+      pushed: 0, sends: 0, staleBlanked: 0, failed: 0, ms: 0,
     };
     let budgetSkipped = 0;
 
@@ -152,10 +152,13 @@ function createPerfectWindowDetectorJob({
                 break;
               }
               // The send error carries the token and the copy: log only the
-              // APNs reason and status, and the first 8 characters of the
+              // APNs reason and status (or, with no APNs answer, the error's
+              // class name and code), and the first 8 characters of the
               // device id. No more alerts to this device this pass.
               console.error(`perfect-window detector: device ${String(device.device_id).slice(0, 8)}… push not accepted — `
-                + `reason ${err?.reason ?? 'none'}, status ${err?.statusCode ?? 'none'}`);
+                + (typeof err?.statusCode === 'number'
+                  ? `reason ${err.reason ?? 'none'}, status ${err.statusCode}`
+                  : `no APNs answer, error ${err?.name ?? 'unknown'}, code ${err?.code ?? 'none'}`));
               stats.failed += 1;
               stopDevice = true;
               break;
@@ -190,6 +193,7 @@ function createPerfectWindowDetectorJob({
         + `${stats.fetched} cells fetched this pass (${stats.provenCells} for proven rows), ${budgetSkipped} rows skipped by the tick cell budget`
         + (budget.cellLimit === undefined ? '' : ` of ${budget.cellLimit}`));
     }
+    stats.sends = sends;
     stats.ms = now() - startedMs;
     return stats;
   }

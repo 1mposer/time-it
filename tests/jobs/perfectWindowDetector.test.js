@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { createPerfectWindowDetectorJob } = require('../../src/jobs/perfectWindowDetector');
 const { StaleTokenError } = require('../../src/notifications/apns');
 const { answerDevicesSelect, answerTokenOk } = require('./fakeDevicesSelect');
-const { apnsResponseError, withConsoleCaptured } = require('./fakeApnsErrors');
+const { apnsResponseError, requestTimeoutError, withConsoleCaptured } = require('./fakeApnsErrors');
 
 // ---------------------------------------------------------------------------
 // Fakes. The db fake keeps a STATEFUL notification_state set (keys
@@ -404,4 +404,21 @@ test('a non-stale APNs error is logged with reason, status and a device id prefi
   assert.ok(apnsLine, 'the APNs reason is logged');
   assert.match(apnsLine, /403/);
   assert.match(apnsLine, /9F3A0C1E/);
+});
+
+test('a send with no APNs answer is logged with the error class name and code — never the token or the copy', async () => {
+  const token = 'cd'.repeat(32);
+  const { lines } = await withConsoleCaptured(() => runPass({
+    rows: [makeDevice({ apns_token: token })],
+    results: PERFECT_BUCKET0,
+    nowIso: '2026-08-01T02:30:00Z',
+    sendPush: async () => { throw requestTimeoutError(); },
+  }));
+  const sendLine = lines.find((line) => line.includes('push not accepted'));
+  assert.ok(sendLine, 'the failed send is logged');
+  assert.match(sendLine, /HeadersTimeoutError/);
+  assert.match(sendLine, /UND_ERR_HEADERS_TIMEOUT/);
+  const logged = lines.join('\n');
+  assert.ok(!logged.includes(token), 'no device token in the logs');
+  assert.ok(!logged.includes('Today 7–10am (3h)'), 'no notification copy in the logs');
 });

@@ -454,3 +454,22 @@ test('a non-stale APNs error is logged with reason, status and a device id prefi
   assert.match(apnsLine, /400/);
   assert.match(apnsLine, /9F3A0C1E/);
 });
+
+test('a send with no APNs answer is logged with the error class name and code — never the token or the copy', async () => {
+  const token = 'ab'.repeat(32);
+  const job = createDailyDigestJob({
+    db: makeJobDb([makeDevice({ apns_token: token })]),
+    getWeather: fakeWeather(),
+    evaluateAll: cannedResults(PERFECT_DAY0),
+    sendPush: async () => { throw requestTimeoutError(); },
+    now: () => Date.parse('2026-08-01T02:30:00Z'),
+  });
+  const { lines } = await withConsoleCaptured(() => job.runDigestPass());
+  const sendLine = lines.find((line) => line.includes('push not accepted'));
+  assert.ok(sendLine, 'the failed send is logged');
+  assert.match(sendLine, /HeadersTimeoutError/);
+  assert.match(sendLine, /UND_ERR_HEADERS_TIMEOUT/);
+  const logged = lines.join('\n');
+  assert.ok(!logged.includes(token), 'no device token in the logs');
+  assert.ok(!logged.includes('Cycling: Perfect 7–10am'), 'no notification copy in the logs');
+});
