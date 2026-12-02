@@ -10,10 +10,31 @@
 
 const { Pool } = require('pg');
 
+// A connection attempt gives up after 5 s; an idle client is closed after 30 s.
+// Postgres cancels a statement running past 30 s (statement_timeout), and the
+// client stops waiting for any query after 35 s (query_timeout) — so a query
+// always settles.
+const CONNECTION_TIMEOUT_MS = 5000;
+const IDLE_TIMEOUT_MS = 30000;
+const STATEMENT_TIMEOUT_MS = 30000;
+const QUERY_TIMEOUT_MS = 35000;
+
 let pool;
 function getPool() {
   if (!pool) {
-    pool = new Pool({ connectionString: process.env.DATABASE_URL });
+    pool = new Pool({
+      connectionString: process.env.DATABASE_URL,
+      connectionTimeoutMillis: CONNECTION_TIMEOUT_MS,
+      idleTimeoutMillis: IDLE_TIMEOUT_MS,
+      statement_timeout: STATEMENT_TIMEOUT_MS,
+      query_timeout: QUERY_TIMEOUT_MS,
+    });
+    // An idle client's error is emitted on the pool; without a listener Node
+    // would throw it. Log it — the pool drops that client and opens a new one
+    // on the next query.
+    pool.on('error', (err) => {
+      console.error(`database pool error: ${err.code ?? 'no code'} ${err.message}`);
+    });
   }
   return pool;
 }

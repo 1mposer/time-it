@@ -4,6 +4,11 @@
 // only when something qualifies. All local-day/hour math goes through
 // src/weather/timeBoundary.js — never hand-rolled Intl calls.
 //
+// Claim before send: the day's marker is claimed with one conditional UPDATE
+// before the push, and only the pass that gets the row back sends. An APNs
+// error response puts the previous marker back (the band retries next hour);
+// any other send error keeps the claim.
+//
 // Limits (shared with the detector, see jobs/index.js): only live rows are
 // read (a token and at least one Activity), proven tokens first
 // (token_last_ok_at), at most JOB_PASS_ROW_LIMIT rows; weather reads draw on
@@ -30,6 +35,26 @@ const SELECT_SQL = `SELECT device_id, apns_token, home_lat, home_lon, timezone, 
   LIMIT $1`;
 const DORMANT_COUNT_SQL = `SELECT count(*) AS dormant FROM devices
   WHERE apns_token IS NOT NULL AND CASE WHEN jsonb_typeof(activities) = 'array' THEN jsonb_array_length(activities) ELSE 0 END = 0`;
+
+// Claims the device's marker for local today ($2, 'YYYY-MM-DD'); returns the
+// row only when the marker was unset or earlier, so of two passes racing for
+// the same device exactly one gets it back.
+const CLAIM_DIGEST_SQL = `UPDATE devices SET last_digest_date = $2::date
+  WHERE device_id = $1 AND (last_digest_date IS NULL OR last_digest_date < $2::date)
+  RETURNING device_id`;
+// Puts back the marker the claim replaced ($3, NULL or 'YYYY-MM-DD'), only
+// while the row still holds this pass's claim ($2).
+const RESTORE_DIGEST_SQL = `UPDATE devices SET last_digest_date = $3::date
+  WHERE device_id = $1 AND last_digest_date = $2::date`;
+const TOKEN_OK_SQL = 'UPDATE devices SET token_last_ok_at = now() WHERE device_id = $1 AND apns_token = $2';
+
+// True when APNs answered the send with an error response: a stale token, or
+// an error carrying APNs's HTTP status (apns2's ApnsError shape). A timeout or
+// network error has no status — whether the push arrived is unknown.
+function apnsRefused(err) {
+  if (err instanceof StaleTokenError) return true;
+  return Boolean(err) && typeof err.statusCode === 'number';
+}
 
 // Without a tick budget the pass fetches without a cap.
 const UNCAPPED = { claim: () => 'fetch' };
@@ -86,7 +111,7 @@ function createDailyDigestJob({
     const startedMs = now();
     const stats = {
       selected: 0, skippedDormant: 0, fetched: 0, cacheHits: 0, provenCells: 0, budgetHit: false, rowLimitHit: false,
-      pushed: 0, staleBlanked: 0, failed: 0, ms: 0,
+      pushed: 0, sends: 0, staleBlanked: 0, failed: 0, ms: 0,
     };
     let budgetSkipped = 0;
 
@@ -134,10 +159,22 @@ function createDailyDigestJob({
         const message = composeDigest(results, device.activities, forecastStart, timezone);
         if (!message) continue;
 
+        // Claim today's marker before sending; no row back means another pass
+        // has already claimed it, so this one sends nothing.
+        const claimed = await db.query(CLAIM_DIGEST_SQL, [device.device_id, today]);
+        if (claimed.rows.length === 0) continue;
+        const previousMarker = sent;
+
         sends += 1;
         try {
           await sendPush(device.apns_token, message);
         } catch (err) {
+          // APNs answered and did not accept the push: nothing was delivered,
+          // so the previous marker comes back and a later hour in the band
+          // retries. Without an answer (timeout, network) the claim stays.
+          if (apnsRefused(err)) {
+            await db.query(RESTORE_DIGEST_SQL, [device.device_id, today, previousMarker]);
+          }
           if (err instanceof StaleTokenError) {
             stale += 1;
             if (!breakerOpen && sends > STALE_BREAKER_MIN_SENDS && stale * 2 > sends) {
@@ -154,14 +191,21 @@ function createDailyDigestJob({
             console.warn(`daily digest: device ${device.device_id} token rejected by APNs (stale) — token blanked, row kept`);
             continue;
           }
-          throw err;
+          // The send error carries the token and the copy: log only the APNs
+          // reason and status (or, with no APNs answer, the error's class name
+          // and code), and the first 8 characters of the device id.
+          stats.failed += 1;
+          console.error(`daily digest: device ${String(device.device_id).slice(0, 8)}… push not accepted — `
+            + (typeof err?.statusCode === 'number'
+              ? `reason ${err.reason ?? 'none'}, status ${err.statusCode}`
+              : `no APNs answer, error ${err?.name ?? 'unknown'}, code ${err?.code ?? 'none'}`));
+          continue;
         }
         stats.pushed += 1;
 
-        await db.query(
-          'UPDATE devices SET last_digest_date = $2::date, token_last_ok_at = now() WHERE device_id = $1',
-          [device.device_id, today]
-        );
+        // Bookkeeping only: the marker is already claimed.
+        await db.query(TOKEN_OK_SQL, [device.device_id, device.apns_token])
+          .catch((err) => console.error(`daily digest: device ${device.device_id} token_last_ok_at not recorded`, err));
       } catch (err) {
         stats.failed += 1;
         console.error(`daily digest: device ${device.device_id} failed`, err);
@@ -174,6 +218,7 @@ function createDailyDigestJob({
         + `${stats.fetched} cells fetched this pass (${stats.provenCells} for proven rows), ${budgetSkipped} rows skipped by the tick cell budget`
         + (budget.cellLimit === undefined ? '' : ` of ${budget.cellLimit}`));
     }
+    stats.sends = sends;
     stats.ms = now() - startedMs;
     return stats;
   }

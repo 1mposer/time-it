@@ -10,7 +10,7 @@ const { createDailyDigestJob } = require('../../src/jobs/dailyDigest');
 const { createPerfectWindowDetectorJob } = require('../../src/jobs/perfectWindowDetector');
 const { startJobs, createTickBudget } = require('../../src/jobs');
 const { StaleTokenError } = require('../../src/notifications/apns');
-const { answerDevicesSelect, answerTokenOk } = require('./fakeDevicesSelect');
+const { answerDevicesSelect, answerTokenOk, answerDigestMarker } = require('./fakeDevicesSelect');
 
 // 02:30Z = 06:30 Asia/Dubai: inside the digest band.
 const NOW = Date.parse('2026-08-01T02:30:00Z');
@@ -26,7 +26,8 @@ function makeDb(rows) {
     blanked,
     query: async (text, params) => {
       statements.push({ text, params });
-      const answered = answerDevicesSelect(rows, text, params) ?? answerTokenOk(rows, text, params, () => NOW);
+      const answered = answerDevicesSelect(rows, text, params) ?? answerDigestMarker(rows, text, params)
+        ?? answerTokenOk(rows, text, params, () => NOW);
       if (answered) return answered;
       if (text.startsWith('UPDATE devices SET apns_token = NULL')) {
         blanked.push(params[0]);
@@ -367,11 +368,11 @@ for (const pass of ['digest', 'detector']) {
     const stats = pass === 'digest' ? await jobs.digest.runDigestPass() : await jobs.detector.runDetectorPass();
     assert.deepStrictEqual(Object.keys(stats).sort(), [
       'budgetHit', 'cacheHits', 'failed', 'fetched', 'ms', 'provenCells', 'pushed', 'rowLimitHit',
-      'selected', 'skippedDormant', 'staleBlanked',
+      'selected', 'sends', 'skippedDormant', 'staleBlanked',
     ]);
     assert.deepStrictEqual({ ...stats, ms: 0 }, {
       selected: 2, skippedDormant: 1, fetched: 1, cacheHits: 1, provenCells: 0, budgetHit: false, rowLimitHit: false,
-      pushed: 2, staleBlanked: 0, failed: 0, ms: 0,
+      pushed: 2, sends: 2, staleBlanked: 0, failed: 0, ms: 0,
     });
     assert.equal(typeof stats.ms, 'number');
   });
