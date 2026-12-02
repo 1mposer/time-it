@@ -48,3 +48,9 @@ test('the pool sets a 5 s connection timeout and a 30 s idle timeout', async () 
   assert.equal(pool.options.connectionTimeoutMillis, 5000);
   assert.equal(pool.options.idleTimeoutMillis, 30000);
 });
+
+test('the pool sets a 30 s server statement timeout and a 35 s client query timeout', async () => {
+  const pool = await capturePool();
+  assert.equal(pool.options.statement_timeout, 30000);
+  assert.equal(pool.options.query_timeout, 35000);
+});
