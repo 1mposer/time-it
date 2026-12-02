@@ -40,8 +40,8 @@ Then do the checks in §3.
    - `in-process jobs started (daily digest, hourly pass)`
    - then, as phones connect, up to 50 `proxy self-check …` lines.
 3. **Bad signs in the log:**
-   - `database init failed` — the server could not reach Postgres and exited. Railway restarts it. If it keeps repeating, check that the Postgres service is running and that `DATABASE_URL` is set on the web service.
-   - `uncaught exception, exiting` — a code error crashed the process. Railway restarts it. If it repeats after the deploy, undo the deploy (§2).
+   - `database init failed` — the server could not reach Postgres and exited. Railway restarts it according to the service's restart policy **(confirm against the hosting dashboard)**. If it keeps repeating, check that the Postgres service is running and that `DATABASE_URL` is set on the web service.
+   - `uncaught exception, exiting` — a code error crashed the process. Railway restarts it according to the same restart policy. If it repeats after the deploy, undo the deploy (§2).
    - `unhandled promise rejection` — a code error that did not crash the process. Note it and fix it in code. It does not need an undo unless the app misbehaves.
 4. **The app.** Open the app on your phone. A forecast should load.
 
@@ -64,7 +64,7 @@ What you see: no morning digest, or no Perfect-window alert when one should have
 2. **Did the hourly passes run?** Search the log for
    - `daily digest pass failed` or `perfect-window detector pass failed`: a whole pass failed. The error text follows on the same line.
    - `daily digest: device … failed` or `perfect-window detector: device … failed`: one phone's turn failed; the reason follows.
-   - `environment variable is not set`: an Apple push variable is missing. The service needs `APNS_KEY`, `APNS_KEY_ID` and `APNS_TEAM_ID` (and `APNS_TOPIC` only if the app's bundle ID is not the default). Look at the names only. Never paste a value anywhere.
+   - `environment variable is not set`: the line names the missing variable. Pushes need `API_KEY` (weather), `APNS_KEY`, `APNS_KEY_ID` and `APNS_TEAM_ID` (and `APNS_TOPIC` only if the app's bundle ID is not the default). Look at the names only. Never paste a value anywhere.
    - `token rejected by APNs (stale) — token blanked, row kept`: Apple said that phone's push address is dead. The phone gets a new one the next time the app is opened with notifications on.
 3. **Is `NODE_ENV` set to `production`?** Without it the server sends to Apple's test servers, which a store build does not listen to.
 4. **Is your own phone still registered?** In a `psql` session (§6):
@@ -132,13 +132,15 @@ DELETE FROM notification_state WHERE device_id = :'target_device_id';
 DELETE FROM devices            WHERE device_id = :'target_device_id';
 
 -- Check before committing: all three numbers must be 0.
+-- This check ignores upper/lower case, so a copy of the ID stored in a
+-- different case still shows up here instead of slipping through.
 SELECT
-  (SELECT count(*) FROM suggestions        WHERE device_id = :'target_device_id') AS suggestions_left,
-  (SELECT count(*) FROM notification_state WHERE device_id = :'target_device_id') AS alert_history_left,
-  (SELECT count(*) FROM devices            WHERE device_id = :'target_device_id') AS device_rows_left;
+  (SELECT count(*) FROM suggestions        WHERE lower(device_id) = lower(:'target_device_id')) AS suggestions_left,
+  (SELECT count(*) FROM notification_state WHERE lower(device_id) = lower(:'target_device_id')) AS alert_history_left,
+  (SELECT count(*) FROM devices            WHERE lower(device_id) = lower(:'target_device_id')) AS device_rows_left;
 ```
 
-**3. Commit or back out.** If all three numbers are `0`, type `COMMIT;`. If anything looks wrong, type `ROLLBACK;` and nothing is changed. A `DELETE 0` on `devices` is normal when the person never turned on notifications.
+**3. Commit or back out.** If all three numbers are `0`, type `COMMIT;`. If any number is not `0`, or anything looks wrong, type `ROLLBACK;` and nothing is changed; then look up the ID again in step 1. A `DELETE 0` on `devices` is normal when the person never turned on notifications.
 
 **4. Backups.** Database backups made before the deletion still hold a copy until they expire. The privacy policy has to say so.
 
