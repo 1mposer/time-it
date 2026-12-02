@@ -137,3 +137,45 @@ test('each limiter window logs its count of distinct client keys, without addres
   assert.match(summary, /2 distinct client keys/);
   for (const line of logs) assert.doesNotMatch(line, /\d+\.\d+\.\d+\.\d+/);
 });
+
+// The erase limiter. Non-UUID ids answer 400 before any database call.
+const badErase = (server, ip) => {
+  const req = supertest(server).delete('/api/v1/devices/not-a-uuid/data');
+  return ip ? req.set('X-Forwarded-For', ip) : req;
+};
+const badDeactivate = (server) => supertest(server).delete('/api/v1/devices/not-a-uuid');
+
+test('enforce: erase is limited to 10 per hour per client, by default', async () => {
+  const { server, clock } = makeApp({ env: { RATE_LIMIT_MODE: 'enforce' } });
+  for (let i = 0; i < 10; i++) {
+    clock.t += 60 * 1000;
+    assert.equal((await badErase(server, '203.0.113.1')).status, 400);
+  }
+  const res = await badErase(server, '203.0.113.1');
+  assert.equal(res.status, 429);
+  assert.deepStrictEqual(res.body, { errors: [{ message: 'Too many requests — try again shortly' }] });
+  assert.ok(Number(res.headers['retry-after']) > 0);
+  assert.equal((await badErase(server, '198.51.100.2')).status, 400, 'another client has its own count');
+  assert.equal((await badDeactivate(server)).status, 204, 'the deactivating DELETE is not held by the erase limit');
+  assert.equal((await badRating(server, '203.0.113.1')).status, 400, 'other routes are not held by the erase limit');
+});
+
+test('enforce: the erase limit is env-tunable', async () => {
+  const { server } = makeApp({ env: { RATE_LIMIT_MODE: 'enforce', RATE_LIMIT_ERASE_PER_HOUR: '2' } });
+  assert.equal((await badErase(server)).status, 400);
+  assert.equal((await badErase(server)).status, 400);
+  assert.equal((await badErase(server)).status, 429);
+});
+
+test('observe: an over-limit erase passes through and is logged', async () => {
+  const { server, logs } = makeApp({ env: { RATE_LIMIT_ERASE_PER_HOUR: '1' } });
+  assert.equal((await badErase(server)).status, 400);
+  assert.equal((await badErase(server)).status, 400);
+  assert.ok(logs.some((l) => /rate limit erase-hour: a client went over 1 requests/.test(l)), JSON.stringify(logs.slice(-3)));
+});
+
+test('the deactivating DELETE never counts against the erase limit', async () => {
+  const { server } = makeApp({ env: { RATE_LIMIT_MODE: 'enforce', RATE_LIMIT_ERASE_PER_HOUR: '1' } });
+  for (let i = 0; i < 3; i++) assert.equal((await badDeactivate(server)).status, 204);
+  assert.equal((await badErase(server)).status, 400, 'the first erase is still inside its limit');
+});

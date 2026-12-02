@@ -11,12 +11,36 @@ const { UpstreamError } = require('../../src/weather/UpstreamError');
 // last_digest_date as a JS Date or null).
 function makeFakeDb() {
   const rows = new Map(); // device_id -> row
+  // The other two tables the erase route reaches, as arrays of rows.
+  const suggestions = [];
+  const notificationState = [];
   const queries = [];
-  return {
+  const fakeDb = {
     rows,
+    suggestions,
+    notificationState,
     queries,
+    failErase: false,
     query: async (text, params) => {
       queries.push({ text, params });
+      if (text.trimStart().startsWith('WITH')) {
+        // The erase statement. Assert its exact text and parameter, then
+        // apply the condition it expresses — device_id = ANY($1::text[]) —
+        // to all three tables the way Postgres would: exact string
+        // membership, case-sensitive. A wrong statement cannot pass.
+        assert.equal(text.replace(/\s+/g, ' ').trim(), EXPECTED_ERASE_SQL);
+        assert.equal(params.length, 1);
+        const [deviceIdSpellings] = params;
+        assert.ok(Array.isArray(deviceIdSpellings), 'the parameter is a text array');
+        assert.equal(new Set(deviceIdSpellings).size, deviceIdSpellings.length, 'no duplicate spellings');
+        if (fakeDb.failErase) throw new Error('fake db: connection lost');
+        const matches = (row) => deviceIdSpellings.includes(row.device_id);
+        for (const [deviceId, row] of [...rows]) if (matches(row)) rows.delete(deviceId);
+        for (const table of [suggestions, notificationState]) {
+          for (let i = table.length - 1; i >= 0; i--) if (matches(table[i])) table.splice(i, 1);
+        }
+        return { rows: [] };
+      }
       if (text.includes('INSERT INTO devices')) {
         const [deviceId, apnsToken, lat, lon, timezone, activitiesJson] = params;
         const existing = rows.get(deviceId);
@@ -67,7 +91,15 @@ function makeFakeDb() {
       throw new Error(`fake db: unexpected query: ${text}`);
     },
   };
+  return fakeDb;
 }
+
+// The erase statement, whitespace-normalised. Written out here (not imported
+// from the route) so the test pins the text independently.
+const EXPECTED_ERASE_SQL =
+  'WITH erased_notification_state AS ( DELETE FROM notification_state WHERE device_id = ANY($1::text[]) ), '
+  + 'erased_suggestions AS ( DELETE FROM suggestions WHERE device_id = ANY($1::text[]) ) '
+  + 'DELETE FROM devices WHERE device_id = ANY($1::text[])';
 
 const DUBAI_WEATHER = { forecastStart: '2026-08-01T02:00:00Z', timezone: 'Asia/Dubai', hours: [] };
 const happyGetWeather = async () => DUBAI_WEATHER;
@@ -452,4 +484,162 @@ test('token_last_ok_at survives a re-upsert, including one with a changed token'
   assert.deepStrictEqual(db.rows.get(DEVICE_ID).token_last_ok_at, proven);
   const upsert = db.queries.filter((q) => q.text.includes('INSERT INTO devices')).at(-1);
   assert.doesNotMatch(upsert.text, /token_last_ok_at/, 'the upsert leaves the column alone');
+});
+
+// --- DELETE /devices/:deviceId/data = erase every row for the install ---
+const erase = (app, id = DEVICE_ID) => supertest(app).delete(`/api/v1/devices/${id}/data`);
+const OTHER_ID = uuid(99);
+
+// Seeds one device row plus a suggestion and a notification_state row for it.
+async function seedInstall(app, db, id) {
+  assert.equal((await put(app, validBody([]), id)).status, 204);
+  db.suggestions.push({ device_id: id, message: 'hello', kind: 'suggestion' });
+  db.notificationState.push({ device_id: id, activity_id: 'cycling', bucket_date: '2026-08-01' });
+}
+
+test('erase removes the id\'s rows from all three tables and leaves another id\'s rows untouched', async () => {
+  const { app, db } = makeApp();
+  await seedInstall(app, db, DEVICE_ID);
+  // The other install holds a different token, so the token release leaves it alone.
+  const otherBody = validBody([]);
+  otherBody.apnsToken = TOKEN_2;
+  assert.equal((await put(app, otherBody, OTHER_ID)).status, 204);
+  db.suggestions.push({ device_id: OTHER_ID, message: 'other', kind: 'liked' });
+  db.notificationState.push({ device_id: OTHER_ID, activity_id: 'star', bucket_date: '2026-08-02' });
+
+  const res = await erase(app);
+  assert.equal(res.status, 204);
+  assert.equal(res.text, '');
+  assert.deepStrictEqual([...db.rows.keys()], [OTHER_ID]);
+  assert.equal(db.rows.get(OTHER_ID).apns_token, TOKEN_2);
+  assert.deepStrictEqual(db.suggestions.map((r) => r.device_id), [OTHER_ID]);
+  assert.deepStrictEqual(db.notificationState.map((r) => r.device_id), [OTHER_ID]);
+});
+
+test('erase is one statement; its parameter is [as sent, lowercase, UPPERCASE], de-duplicated', async () => {
+  const mixed = 'e621E1F8-c36c-495A-93fc-0C247A3E6E5F';
+  const lower = mixed.toLowerCase();
+  const upper = mixed.toUpperCase();
+  const cases = [
+    [mixed, [mixed, lower, upper]],
+    [upper, [upper, lower]],
+    [lower, [lower, upper]],
+  ];
+  for (const [sent, expectedSpellings] of cases) {
+    const { app, db } = makeApp();
+    assert.equal((await erase(app, sent)).status, 204);
+    assert.equal(db.queries.length, 1, 'one statement — atomic by construction');
+    assert.equal(db.queries[0].text.replace(/\s+/g, ' ').trim(), EXPECTED_ERASE_SQL);
+    assert.deepStrictEqual(db.queries[0].params, [expectedSpellings], sent);
+  }
+});
+
+test('erase by the uppercase id removes rows stored lowercase, and a mixed-case id its own exact rows', async () => {
+  const { app, db } = makeApp();
+  await seedInstall(app, db, DEVICE_ID); // stored lowercase
+  assert.equal((await erase(app, DEVICE_ID.toUpperCase())).status, 204);
+  assert.equal(db.rows.size, 0);
+  assert.equal(db.suggestions.length, 0);
+  assert.equal(db.notificationState.length, 0);
+
+  const mixed = 'e621E1F8-c36c-495A-93fc-0C247A3E6E5F';
+  await seedInstall(app, db, mixed);
+  assert.equal((await erase(app, mixed)).status, 204);
+  assert.equal(db.rows.size, 0);
+  assert.equal(db.suggestions.length, 0);
+});
+
+test('erase leaves a row stored under a different UUID in any letter case', async () => {
+  const { app, db } = makeApp();
+  const otherUpper = 'AAAAAAAA-C36C-495A-93FC-0C247A3E6E5F';
+  await seedInstall(app, db, otherUpper);
+  assert.equal((await erase(app, 'E621E1F8-C36C-495A-93FC-0C247A3E6E5F')).status, 204);
+  assert.equal((await erase(app, 'e621e1f8-c36c-495a-93fc-0c247a3e6e5f')).status, 204);
+  assert.deepStrictEqual([...db.rows.keys()], [otherUpper]);
+  assert.equal(db.suggestions.length, 1);
+  assert.equal(db.notificationState.length, 1);
+});
+
+test('erase by an id differing only in letter case removes the rows the PUT and feedback wrote', async () => {
+  const { app, db } = makeApp();
+  const upper = 'E621E1F8-C36C-495A-93FC-0C247A3E6E5F'; // build 11 sends uppercase
+  await seedInstall(app, db, upper);
+  assert.ok(db.rows.has(upper), 'the PUT stored the uppercase id as sent');
+
+  assert.equal((await erase(app, upper.toLowerCase())).status, 204);
+  assert.equal(db.rows.size, 0);
+  assert.equal(db.suggestions.length, 0);
+  assert.equal(db.notificationState.length, 0);
+});
+
+test('erase of an unknown id is 204 and changes nothing', async () => {
+  const { app, db } = makeApp();
+  await seedInstall(app, db, OTHER_ID);
+  const res = await erase(app, DEVICE_ID);
+  assert.equal(res.status, 204);
+  assert.equal(db.rows.size, 1);
+  assert.equal(db.suggestions.length, 1);
+  assert.equal(db.notificationState.length, 1);
+});
+
+test('erase of a non-UUID id is 400 with the uniform envelope and reaches no database', async () => {
+  const { app, db } = makeApp();
+  for (const bad of ['not-a-uuid', `${DEVICE_ID}0`, DEVICE_ID.replace(/-/g, ''), 'x'.repeat(5000)]) {
+    const res = await erase(app, bad);
+    assert.equal(res.status, 400, bad.slice(0, 40));
+    assert.deepStrictEqual(res.body, { errors: [{ path: 'deviceId', message: 'deviceId must be a UUID' }] });
+  }
+  assert.equal(db.queries.length, 0);
+});
+
+test('a database failure on erase answers 500 and leaves every row', async () => {
+  const { app, db } = makeApp();
+  await seedInstall(app, db, DEVICE_ID);
+  db.failErase = true;
+  const res = await erase(app);
+  assert.equal(res.status, 500);
+  assert.deepStrictEqual(res.body, { errors: [{ message: 'Internal server error' }] });
+  assert.ok(db.rows.has(DEVICE_ID));
+  assert.equal(db.suggestions.length, 1);
+  assert.equal(db.notificationState.length, 1);
+});
+
+test('erase never calls the weather function (no 502 path)', async () => {
+  let weatherCalls = 0;
+  const failing = async () => { weatherCalls += 1; throw new UpstreamError('provider down'); };
+  const { app, db } = makeApp({ getWeather: failing });
+  db.rows.set(DEVICE_ID, { device_id: DEVICE_ID, apns_token: TOKEN });
+  const res = await erase(app);
+  assert.equal(res.status, 204);
+  assert.equal(weatherCalls, 0);
+});
+
+test('the deactivating DELETE is unchanged: same statement, only the token blanked, other tables kept', async () => {
+  const { app, db } = makeApp();
+  await seedInstall(app, db, DEVICE_ID);
+  const before = db.queries.length;
+  assert.equal((await supertest(app).delete(`/api/v1/devices/${DEVICE_ID}`)).status, 204);
+  assert.deepStrictEqual(db.queries.slice(before), [{
+    text: 'UPDATE devices SET apns_token = NULL, updated_at = now() WHERE device_id = $1',
+    params: [DEVICE_ID],
+  }]);
+  assert.ok(db.rows.has(DEVICE_ID));
+  assert.equal(db.rows.get(DEVICE_ID).apns_token, null);
+  assert.equal(db.suggestions.length, 1);
+  assert.equal(db.notificationState.length, 1);
+});
+
+test('a PUT after an erase creates a fresh row and counts against the new-row limit', async () => {
+  const { app, db } = makeApp({ newRowsPerHour: 1, rateLimitMode: 'enforce', now: () => 0, log: () => {} });
+  assert.equal((await putFrom(app, '203.0.113.7', DEVICE_ID)).status, 204);
+  db.rows.get(DEVICE_ID).last_digest_date = new Date(2026, 7, 1);
+  assert.equal((await erase(app)).status, 204);
+  assert.equal((await putFrom(app, '203.0.113.7', DEVICE_ID)).status, 429,
+    'the re-created row is a new row, over the limit of 1');
+  assert.equal(db.rows.has(DEVICE_ID), false);
+
+  assert.equal((await putFrom(app, '198.51.100.9', DEVICE_ID)).status, 204);
+  const row = db.rows.get(DEVICE_ID);
+  assert.equal(row.last_digest_date, null, 'a fresh row — no history carried over');
+  assert.equal(row.token_last_ok_at, null);
 });

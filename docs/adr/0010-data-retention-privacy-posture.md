@@ -1,15 +1,16 @@
-# Data retention & privacy posture — store anonymously, never share; device rows are never erased
+# Data retention & privacy posture — store anonymously, never share; an install's records go only when that install asks
 
 Status: Accepted (2026-08-19, owner-ruled). Amends the project's data rule from "never store anything from users" to **"store anonymously, never share."** This ADR doubles as the **source sheet** for the App Store Connect App Privacy questionnaire and for the privacy-policy URL required at TestFlight external-beta review ([ROADMAP](../issues/ROADMAP.md) item 9) — fill both from this page, not from memory.
 
 [ADR-0001](0001-no-accounts-guest-first.md) cut accounts: the server only ever identifies a *device* (anonymous Keychain install UUID), never a human. [ADR-0006](0006-device-keyed-push-evaluation.md) then put per-device state on the push path — and treated deletion as the lifecycle end (opt-out `DELETE`s the row; a stale APNs token deletes it too). That conflates two different things: the **push address** (an APNs token, which genuinely expires) and the **user's authored data** (activity profiles, home, history), which the user rebuilt from scratch on every opt-out round-trip. This ADR splits them.
 
-**Decision — the never-erase rule.** A `devices` row, once created, is never deleted by the server. Only the push address lifecycles:
+**Decision — the never-erase rule** (amended 2026-12-02). A `devices` or `suggestions` row is deleted only when the install it belongs to calls the erase route; `notification_state` dedup keys are also pruned by the detector (below). Short of an erase, a `devices` row is kept and only the push address lifecycles:
 
 - **Stale token** (APNs `Unregistered`/`BadDeviceToken`, surfaced as `StaleTokenError`): the server **blanks `apns_token` and keeps the row**. Today's code DELETEs the whole row — that behavior is removed; a log line is added so the event is never silent.
 - **Opt-out**: the client's existing `DELETE /api/v1/devices/:deviceId` call is reinterpreted server-side as **deactivate** — blank the token, keep the row. Zero client change, deliberately: the installed app cannot be updated over the air until TestFlight (ROADMAP item 9). Still `204`, still idempotent.
 - **Re-opt-in** upserts a fresh token into the **same** row; activities/home/history are never lost.
 - The hourly push jobs (**#6c digest, #6d detector**) skip any row whose token is blank.
+- **Erase** (the in-app "Delete my data"): `DELETE /api/v1/devices/:deviceId/data` deletes every row keyed on that device id — in `notification_state`, `suggestions` and `devices` — in one statement, and nothing keyed on anything else. The id is matched in three spellings: as sent, all lowercase and all uppercase. A later upsert creates a fresh row. Device identity is the only check, the same posture as the other device routes ([ADR-0001](0001-no-accounts-guest-first.md)).
 
 **What is stored, and how it is keyed (the Apple-facing fact sheet).**
 
@@ -20,18 +21,18 @@ Status: Accepted (2026-08-19, owner-ruled). Amends the project's data rule from 
 
 **The five Apple-facing answers** (map directly to the App Privacy questionnaire):
 
-1. **Data collected:** location (home — granularity note below), **identifiers** (Device ID — the Keychain UUID is transmitted and stored; declare it under *Identifiers → Device ID*), app interactions (activity profiles), user content (suggestions).
+1. **Data collected:** location (home — granularity note below), **identifiers** (Device ID — the Keychain UUID is transmitted and stored; declare it under *Identifiers → Device ID*), other user content (activity profiles and suggestion text), other diagnostic data (the app version, build and iOS version sent with a suggestion) — amended 2026-12-02 ([ship phase §1](../issues/current/ship-phase.md) ruling 35; was "app interactions (activity profiles), user content (suggestions)").
 2. **Linked to identity:** **yes, all declared data types** — amended 2026-12-02 (owner ruling 43): Apple counts data as linked unless identifiers are stripped before collection, and every stored item is keyed on the install UUID. There is still no name, email or account. (Was: "no — anonymous device ID only".)
 3. **Used for tracking:** **no.**
 4. **Shared with third parties:** **never** — the amended rule. **Amended 2026-11-24 (owner ruling, [ship phase §1](../issues/current/ship-phase.md) ruling 16):** the one exception is the forecast fetch — the server sends the weather provider a latitude/longitude rounded to 2 dp and nothing else (no device ID). The policy words it as "a service provider fetches the forecast for us"; the questionnaire answer stays "no data shared for the third party's own purposes".
-5. **Retention:** **indefinite**; user-initiated erasure: **none currently.** A user-facing "delete my data" affordance is **DEFERRED** — promote condition: real users beyond known testers, or an Apple/legal requirement surfacing at review time.
+5. **Retention:** **indefinite** until the user erases it; user-initiated erasure: **in-app** — the Settings row "Delete my data" calls the erase route above, and the install's rows are gone from the database when the call answers `204`. The host's daily backups keep a copy for up to 7 days ([ship phase §1](../issues/current/ship-phase.md) ruling 45).
 
 **Location-granularity ruling (owner-decided 2026-08-19): round.** The client sends full-precision coordinates (`DeviceRegistration.swift` home-else-GPS, no rounding), and Apple defines **Precise Location** as ≥3 decimal places — so the server **rounds `home_lat`/`home_lon` to 2 dp (~1.1 km) at write**, making the questionnaire answer **Coarse** honest. Functionally free: the shared weather cache already keys lookups at 2 dp, so ratings are identical. The rounding lands in the same implementation work order as the never-erase rule.
 
 **Consequences.**
 
 - Retained data **freezes at the moment of opt-out** — the client stops upserting, so the row is the last snapshot, aging silently.
-- **No erasure path exists** (deferred above with its promote condition). Until it lands, the privacy policy states retention honestly: indefinite, anonymous, never shared.
+- **The erase route is the only way a `devices` or `suggestions` row is deleted** (dedup keys are additionally pruned after ~2 days). The privacy policy states retention honestly: indefinite until the user erases it in the app, anonymous, never shared.
 - [ADR-0006](0006-device-keyed-push-evaluation.md)'s stale-token/opt-out-delete language becomes outdated and gets a **one-line amendment pointing here** — the amendment rides the implementation work order, not this ADR.
 - **CLAUDE.md sweep checklist** — every mirror saying the server deletes the device row, to be swept in the same implementation change (per [ADR-0009](0009-tiered-doc-truth.md), a contract fact changed = sweep its mirrors together):
   1. `### DELETE /api/v1/devices/:deviceId` section — "Opt-out. Deletes the row; `204` even when the row doesn't exist (idempotent)."

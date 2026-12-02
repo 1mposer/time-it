@@ -12,4 +12,4 @@ The registration contract is a **full-snapshot upsert** (`PUT /api/v1/devices/:d
 
 Recorded because this reintroduces server-side per-device state into a deliberately stateless backend, and the rejected alternatives (client-only, silent-push) will look attractive again to anyone who hasn't seen the delivery-reliability trade-off. Supersedes the pre-rebuild #6c design (user-keyed, JWT, `selected_activity_ids`) and the old grill's "Daily Digest stays day-0" note — the digest now carries week-ahead Perfect highlights *because* the detector's horizon is capped at 48h.
 
-> Amended 2026-08-19: deletion semantics superseded — device rows are never erased; only the APNs token lifecycles. See [ADR-0010](0010-data-retention-privacy-posture.md).
+> Amended 2026-08-19, and again 2026-12-02: deletion semantics superseded — a device row is deleted only by its install's erase request; otherwise only the APNs token lifecycles. See [ADR-0010](0010-data-retention-privacy-posture.md).

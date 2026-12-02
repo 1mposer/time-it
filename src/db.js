@@ -1,7 +1,8 @@
 // Postgres layer over DATABASE_URL (ADR-0006). `query` is a lazy pool
 // passthrough (no connection until the first query) and `initDb()` idempotently
 // creates the tables: devices (one row per opted-in install; NULL apns_token =
-// deactivated for push — rows are never deleted, ADR-0010 never-erase;
+// deactivated for push — a row is deleted only by its install's erase
+// request, ADR-0010;
 // token_last_ok_at = when APNs last accepted a push to the token, backfilled
 // at boot for rows with a digest marker dated before 2026-12-02),
 // notification_state (the detector's dedup ledger), and suggestions (beta
