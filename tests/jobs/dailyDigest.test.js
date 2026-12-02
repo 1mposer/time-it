@@ -347,10 +347,14 @@ test('two concurrent passes over the same rows send one digest', async () => {
   let weatherCallsWaiting = 0;
   let releaseBothPasses;
   const bothPassesHaveRead = new Promise((resolve) => { releaseBothPasses = resolve; });
+  // Bounded wait: if the second pass never reads, the first goes on after 2 s
+  // and the weatherCallsWaiting assertion below fails, instead of a hang.
+  let waitBoundTimer;
+  const waitBound = new Promise((resolve) => { waitBoundTimer = setTimeout(resolve, 2000); });
   const getWeather = async () => {
     weatherCallsWaiting += 1;
     if (weatherCallsWaiting === 2) releaseBothPasses();
-    await bothPassesHaveRead;
+    await Promise.race([bothPassesHaveRead, waitBound]);
     return { forecastStart: FORECAST_START, timezone: DUBAI, hours: [] };
   };
   const makeJob = () => createDailyDigestJob({
@@ -358,6 +362,7 @@ test('two concurrent passes over the same rows send one digest', async () => {
     now: () => Date.parse('2026-08-01T02:30:00Z'),
   });
   const [firstStats, secondStats] = await Promise.all([makeJob().runDigestPass(), makeJob().runDigestPass()]);
+  clearTimeout(waitBoundTimer);
   assert.equal(weatherCallsWaiting, 2, 'both passes evaluated the device');
   assert.equal(sent.length, 1, 'at most one digest per device per local day');
   assert.equal(firstStats.pushed + secondStats.pushed, 1);
