@@ -191,7 +191,12 @@ function createDailyDigestJob({
             console.warn(`daily digest: device ${device.device_id} token rejected by APNs (stale) — token blanked, row kept`);
             continue;
           }
-          throw err;
+          // The send error carries the token and the copy: log only the APNs
+          // reason and status, and the first 8 characters of the device id.
+          stats.failed += 1;
+          console.error(`daily digest: device ${String(device.device_id).slice(0, 8)}… push not accepted — `
+            + `reason ${err?.reason ?? 'none'}, status ${err?.statusCode ?? 'none'}`);
+          continue;
         }
         stats.pushed += 1;
 

@@ -151,7 +151,14 @@ function createPerfectWindowDetectorJob({
                 console.warn(`perfect-window detector: device ${device.device_id} token rejected by APNs (stale) — token blanked, row kept`);
                 break;
               }
-              throw err;
+              // The send error carries the token and the copy: log only the
+              // APNs reason and status, and the first 8 characters of the
+              // device id. No more alerts to this device this pass.
+              console.error(`perfect-window detector: device ${String(device.device_id).slice(0, 8)}… push not accepted — `
+                + `reason ${err?.reason ?? 'none'}, status ${err?.statusCode ?? 'none'}`);
+              stats.failed += 1;
+              stopDevice = true;
+              break;
             }
             stats.pushed += 1;
             accepted = true;

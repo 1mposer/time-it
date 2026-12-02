@@ -5,6 +5,7 @@ const { createDailyDigestJob } = require('../../src/jobs/dailyDigest');
 const { StaleTokenError } = require('../../src/notifications/apns');
 const { bucketDate, dateOnlyString } = require('../../src/weather/timeBoundary');
 const { answerDevicesSelect, answerTokenOk, answerDigestMarker } = require('./fakeDevicesSelect');
+const { apnsResponseError, requestTimeoutError, withConsoleCaptured } = require('./fakeApnsErrors');
 
 // ---------------------------------------------------------------------------
 // Fakes. The db fake returns rows in the REAL pg driver shape — in particular
@@ -330,34 +331,6 @@ test('a deactivated (token-less) row is never selected: no weather call, no push
 // with no APNs response keeps the claim.
 // ---------------------------------------------------------------------------
 
-// Shaped like apns2's ApnsError: APNs answered with a status code and a
-// reason, and the error also carries the notification it refused.
-function apnsResponseError(statusCode, reason, { token, message }) {
-  const err = new Error(`APNS Error: ${statusCode} - ${reason}`);
-  err.statusCode = statusCode;
-  err.response = { reason, timestamp: 0 };
-  Object.defineProperty(err, 'reason', { get() { return this.response.reason; } });
-  err.notification = { deviceToken: token, options: { alert: { title: message.title, body: message.body } } };
-  return err;
-}
-
-// A send that never got an answer from APNs: no status code, no reason.
-function requestTimeoutError() {
-  return Object.assign(new Error('Headers Timeout Error'), { code: 'UND_ERR_HEADERS_TIMEOUT' });
-}
-
-async function withConsoleCaptured(fn) {
-  const util = require('node:util');
-  const lines = [];
-  const original = { error: console.error, warn: console.warn, log: console.log };
-  for (const level of ['error', 'warn', 'log']) console[level] = (...args) => lines.push(util.format(...args));
-  try {
-    return { result: await fn(), lines };
-  } finally {
-    Object.assign(console, original);
-  }
-}
-
 test('two concurrent passes over the same rows send one digest', async () => {
   const rows = [makeDevice()];
   const db = makeJobDb(rows);
@@ -457,4 +430,27 @@ test('a send with no APNs response (timeout) keeps the claim: the next hour send
   sendTimesOut = false;
   await job.runDigestPass();
   assert.equal(sent.length, 0, 'a possible miss, never a second digest');
+});
+
+// --- log redaction: a non-stale APNs error logs its reason and status only ---
+test('a non-stale APNs error is logged with reason, status and a device id prefix — never the token or the copy', async () => {
+  const deviceId = '9F3A0C1E-4B2D-4E8A-9C61-0D2B7A5E3F10';
+  const token = 'ab'.repeat(32);
+  const job = createDailyDigestJob({
+    db: makeJobDb([makeDevice({ device_id: deviceId, apns_token: token })]),
+    getWeather: fakeWeather(),
+    evaluateAll: cannedResults(PERFECT_DAY0),
+    sendPush: async (pushToken, message) => { throw apnsResponseError(400, 'BadTopic', { token: pushToken, message }); },
+    now: () => Date.parse('2026-08-01T02:30:00Z'),
+  });
+  const { result: stats, lines } = await withConsoleCaptured(() => job.runDigestPass());
+  assert.equal(stats.failed, 1, 'the device still counts as failed');
+  const logged = lines.join('\n');
+  assert.ok(!logged.includes(token), 'no device token in the logs');
+  assert.ok(!logged.includes('Cycling: Perfect 7–10am'), 'no notification copy in the logs');
+  assert.ok(!logged.includes(deviceId), 'only a prefix of the device id');
+  const apnsLine = lines.find((line) => line.includes('BadTopic'));
+  assert.ok(apnsLine, 'the APNs reason is logged');
+  assert.match(apnsLine, /400/);
+  assert.match(apnsLine, /9F3A0C1E/);
 });
