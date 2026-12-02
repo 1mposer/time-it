@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const {
-  createWeatherCache, NEGATIVE_TTL_MS, STALE_MAX_MS, TTL_MS,
+  createWeatherCache, STALE_MAX_MS, TTL_MS,
 } = require('../../src/services/weatherCache');
 const { UpstreamError } = require('../../src/weather/UpstreamError');
 
@@ -67,7 +67,7 @@ test('a failure within 60 s makes no second provider call', async () => {
   provider.mode = 'fail';
   const { cached, clock } = makeCache(provider);
   await assert.rejects(() => cached(25.16, 55.21), UpstreamError);
-  clock.t += NEGATIVE_TTL_MS - 1;
+  clock.t += 60 * 1000 - 1; // a literal 60 s, so a changed window fails here
   await assert.rejects(() => cached(25.16, 55.21), UpstreamError);
   await assert.rejects(() => cached(25.16, 55.21, { origin: 'job' }), UpstreamError);
   assert.equal(provider.calls.length, 1, 'no provider call inside the negative-cache window');
@@ -76,15 +76,12 @@ test('a failure within 60 s makes no second provider call', async () => {
   assert.equal(provider.calls.length, 2, 'the window has passed — one retry');
 });
 
-test('the negative cache lasts 60 s', () => {
-  assert.equal(NEGATIVE_TTL_MS, 60 * 1000);
-});
-
 test('a non-provider failure keeps its own type inside the negative-cache window', async () => {
   const failing = async () => { throw new Error('API_KEY environment variable is not set'); };
   const { cached } = makeCache({ fn: failing });
-  await assert.rejects(() => cached(25.16, 55.21), (err) => !(err instanceof UpstreamError));
-  await assert.rejects(() => cached(25.16, 55.21), (err) => !(err instanceof UpstreamError));
+  const isTheSameApiKeyError = (err) => !(err instanceof UpstreamError) && /API_KEY/.test(err.message);
+  await assert.rejects(() => cached(25.16, 55.21), isTheSameApiKeyError);
+  await assert.rejects(() => cached(25.16, 55.21), isTheSameApiKeyError, 'inside the window: the same error, not another one');
 });
 
 // --- global outside budget ---
@@ -134,7 +131,11 @@ test('the 9th concurrent outside miss is refused', async () => {
   const inFlight = [];
   for (let i = 0; i < 8; i++) inFlight.push(cached(...cell(i)));
   assert.equal(provider.calls.length, 8);
+  // The provider answers the 9th at once, so a missing cap shows up as a
+  // resolved call (an assertion failure), never as a test that hangs.
+  provider.mode = 'ok';
   await assert.rejects(() => cached(...cell(8)), UpstreamError);
+  provider.mode = 'hang';
   assert.equal(provider.calls.length, 8);
 
   // A job is not capped; joining an in-flight cell is not a new miss.
@@ -219,10 +220,6 @@ test('stale is served at 5 h 59 m, not at 6 h 01 m', async () => {
 
   clock.t = MORNING + 6 * HOUR + 1 * MINUTE; // 12:01 in Dubai — same local day
   await assert.rejects(() => cached(25.16, 55.21, { allowStale: true }), UpstreamError);
-});
-
-test('the stale ceiling is 6 hours', () => {
-  assert.equal(STALE_MAX_MS, 6 * HOUR);
 });
 
 test('stale is not served once the location\'s local day has rolled over', async () => {
@@ -321,7 +318,58 @@ test('the sweep keeps a failed cell\'s negative cache even when its last good fo
   assert.equal(provider.calls.length, 3, 'no provider call for the failed cell inside its 60 s');
 });
 
-test('the cache cap defaults to 1,000 entries', async () => {
-  const { DEFAULT_MAX_ENTRIES } = require('../../src/services/weatherCache');
-  assert.equal(DEFAULT_MAX_ENTRIES, 1000);
+// --- the production defaults (no limit overrides, env vars cleared) ---
+const LIMIT_ENV_VARS = [
+  'PROVIDER_OUTSIDE_BUDGET_PER_HOUR', 'PROVIDER_OUTSIDE_CONCURRENCY',
+  'PROVIDER_MISSES_PER_CLIENT_PER_HOUR', 'WEATHER_CACHE_MAX_ENTRIES',
+];
+function withLimitEnvCleared(t) {
+  const saved = Object.fromEntries(LIMIT_ENV_VARS.map((name) => [name, process.env[name]]));
+  for (const name of LIMIT_ENV_VARS) delete process.env[name];
+  t.after(() => {
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  });
+}
+
+test('by default the outside budget is 60 misses an hour: the 61st is refused', async (t) => {
+  withLimitEnvCleared(t);
+  const provider = makeProvider();
+  const { cached } = makeCache(provider);
+  for (let i = 0; i < 60; i++) await cached(...cell(i));
+  await assert.rejects(() => cached(...cell(60)), UpstreamError);
+  assert.equal(provider.calls.length, 60);
+});
+
+test('by default 8 outside misses may be in flight: the 9th is refused', async (t) => {
+  withLimitEnvCleared(t);
+  const provider = makeProvider();
+  provider.mode = 'hang';
+  const { cached } = makeCache(provider);
+  const inFlight = [];
+  for (let i = 0; i < 8; i++) inFlight.push(cached(...cell(i)));
+  provider.mode = 'ok'; // a missing or larger cap resolves the 9th instead of hanging
+  await assert.rejects(() => cached(...cell(8)), UpstreamError);
+  assert.equal(provider.calls.length, 8);
+  provider.pending.forEach((pending) => pending.resolve(morningForecast));
+  await Promise.all(inFlight);
+});
+
+test('by default one client may make 20 misses an hour (enforce): the 21st is refused', async (t) => {
+  withLimitEnvCleared(t);
+  const provider = makeProvider();
+  const { cached } = makeCache(provider, { clientLimitMode: 'enforce' });
+  for (let i = 0; i < 20; i++) await cached(...cell(i), { clientKey: '203.0.113.7' });
+  await assert.rejects(() => cached(...cell(20), { clientKey: '203.0.113.7' }), UpstreamError);
+  assert.equal(provider.calls.length, 20);
+});
+
+test('by default the cache holds at most 1,000 entries', async (t) => {
+  withLimitEnvCleared(t);
+  const provider = makeProvider();
+  const { cached } = makeCache(provider);
+  for (let i = 0; i < 1001; i++) await cached(...cell(i), { origin: 'job' });
+  assert.equal(cached.size(), 1000);
 });

@@ -65,26 +65,22 @@ test('fetchWeather wraps timeout errors in UpstreamError (B3)', async (t) => {
 test('a stalled provider rejects with UpstreamError after the timeout (fake timer)', async (t) => {
   t.after(restoreFetch);
   t.mock.timers.enable({ apis: ['setTimeout'] });
-  const { PROVIDER_TIMEOUT_MS } = require('../../src/weather/fetch');
   global.fetch = (_url, { signal } = {}) => new Promise((_resolve, reject) => {
     signal?.addEventListener('abort', () => reject(signal.reason ?? new Error('aborted')));
   });
   let settled = null;
-  const pending = fetchWeather({ lat: 0, lon: 0 }).then(
+  // Never awaited unbounded: a missing timer must fail the assertion below,
+  // not hang the test run. The times are literal 8 s, not the constant.
+  fetchWeather({ lat: 0, lon: 0 }).then(
     () => { settled = 'resolved'; },
     (err) => { settled = err; },
   );
-  t.mock.timers.tick(PROVIDER_TIMEOUT_MS - 1);
+  t.mock.timers.tick(7999);
   await new Promise(setImmediate);
-  assert.equal(settled, null, 'still waiting one millisecond before the timeout');
+  assert.equal(settled, null, 'still waiting one millisecond before the 8 s timeout');
   t.mock.timers.tick(1);
-  await pending;
-  assert.ok(settled instanceof UpstreamError, `expected UpstreamError, got ${settled}`);
-});
-
-test('the provider timeout is 8 seconds', () => {
-  const { PROVIDER_TIMEOUT_MS } = require('../../src/weather/fetch');
-  assert.equal(PROVIDER_TIMEOUT_MS, 8000);
+  await new Promise(setImmediate);
+  assert.ok(settled instanceof UpstreamError, `expected UpstreamError at 8 s, got ${settled}`);
 });
 
 test('an unparseable provider body is an UpstreamError, not a generic error', async (t) => {

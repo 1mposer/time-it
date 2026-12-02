@@ -1,7 +1,11 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { createWeatherCache, TTL_MS, NEGATIVE_TTL_MS } = require('../../src/services/weatherCache');
+const { createWeatherCache } = require('../../src/services/weatherCache');
+
+// Literal times, not the module's constants, so a changed TTL fails here.
+const MINUTE_MS = 60 * 1000;
+const SECOND_MS = 1000;
 
 const FIXTURE = { forecastStart: '2026-08-01T02:00:00Z', timezone: 'Asia/Dubai', hours: [] };
 
@@ -41,10 +45,10 @@ test('an entry older than the TTL is refetched; a fresh one is not', async () =>
   let clock = 0;
   const cached = createWeatherCache({ getWeather: fn, now: () => clock });
   await cached(25.16, 55.21);
-  clock = TTL_MS - 1;
+  clock = 59 * MINUTE_MS;
   await cached(25.16, 55.21);
-  assert.equal(calls.length, 1, 'still inside the TTL — served from cache');
-  clock = TTL_MS;
+  assert.equal(calls.length, 1, 'still inside the 60-minute TTL at 59 minutes — served from cache');
+  clock = 60 * MINUTE_MS;
   await cached(25.16, 55.21);
   assert.equal(calls.length, 2, 'TTL elapsed — refetched');
 });
@@ -74,7 +78,10 @@ test('a rejected fetch is not cached — the next call retries the provider', as
   const cached = createWeatherCache({ getWeather, now: () => clock });
   await assert.rejects(() => cached(25.16, 55.21), /provider down/);
   fail = false;
-  clock = NEGATIVE_TTL_MS;
+  clock = 59 * SECOND_MS;
+  await assert.rejects(() => cached(25.16, 55.21), /provider down/, 'still inside the 60 s negative cache');
+  assert.equal(calls.length, 1, 'no retry at 59 s');
+  clock = 60 * SECOND_MS;
   const result = await cached(25.16, 55.21);
   assert.equal(result, FIXTURE);
   assert.equal(calls.length, 2, 'the failure was not cached as a value, so the next call (after the negative-cache window) refetched');
