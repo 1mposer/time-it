@@ -11,7 +11,7 @@ found_in: 1.0 (11)
 fixed_in: null
 issue: null
 source:
-  - owner ruling 2026-12-02 (needs a provider decision and possibly cost; owner decides after launch)
+  - Release Captain ruling 2026-12-02 (needs a provider decision and possibly cost; owner decides after launch)
 summary: |
   "Dust Alert" is gone from 1.0 because the forecast data has no dust value. People in dusty regions would like it back as a working reading.
 proposal: |
