@@ -443,6 +443,74 @@ final class TimeItUITests: XCTestCase {
                       "the scratch-built card renders with its confirmed hours")
     }
 
+    /// Builds one Activity through the whole wizard with the fewest taps:
+    /// name + icon, two metrics on their presets, one priority, the Range's
+    /// warn-then-proceed, Save. Used to fill the store up to the soft cap.
+    private func addActivityThroughWizard(named activityName: String, in app: XCUIApplication) {
+        let addCard = app.buttons["addActivityCard"]
+        scrollTo(addCard, in: app)
+        addCard.tap()
+
+        let nameField = app.textFields["editor.name"]
+        XCTAssertTrue(nameField.waitForExistence(timeout: 5), "the wizard opens for \(activityName)")
+        nameField.tap()
+        nameField.typeText(activityName)
+        let icon = app.buttons["icon.figure.tennis"]
+        scrollTo(icon, in: app)
+        icon.tap()
+        let next = app.buttons["editor.nextStep"]
+        next.tap()
+
+        let temperatureMetric = app.buttons["metric.temp"]
+        XCTAssertTrue(temperatureMetric.waitForExistence(timeout: 5))
+        temperatureMetric.tap()
+        let moonMetric = app.buttons["metric.moon"]
+        scrollTo(moonMetric, in: app)
+        moonMetric.tap()
+        next.tap()
+
+        let temperaturePriority = app.buttons["editor.priority.temp"]
+        XCTAssertTrue(temperaturePriority.waitForExistence(timeout: 5))
+        temperaturePriority.tap()
+        next.tap()
+
+        // Range: the first press shows the skip warning, the second proceeds.
+        XCTAssertTrue(app.pickers["editor.startHour"].waitForExistence(timeout: 5))
+        next.tap()
+        XCTAssertTrue(app.staticTexts["editor.rangeWarning"].waitForExistence(timeout: 5))
+        next.tap()
+
+        let save = app.buttons["editor.save"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5), "on the Review step for \(activityName)")
+        save.tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: 5), "the wizard closes after saving \(activityName)")
+    }
+
+    /// Owner ruling 21: at the soft cap the add slot reads "You can have up
+    /// to 10 Activities." and stays disabled. (The matching alert title is
+    /// only shown when an add is refused with the sheet already open — not
+    /// reachable from one iPhone scene, so it is not driven here.)
+    func testAtTheSoftCapTheAddButtonReadsTheLimitSentenceAndIsDisabled() {
+        let app = launchApp()
+        XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
+
+        // The seed holds two Activities; eight more reach the cap of 10.
+        let seededActivityCount = 2
+        let softCap = 10
+        for activityNumber in (seededActivityCount + 1)...softCap {
+            addActivityThroughWizard(named: "Cap \(activityNumber)", in: app)
+        }
+
+        let atCapButton = app.buttons["addActivityCard"]
+        scrollTo(atCapButton, in: app, maxSwipes: 16)
+        XCTAssertTrue(atCapButton.waitForExistence(timeout: 5), "the add slot is still there at the cap")
+        attachScreenshot(app, named: "add-slot-at-cap")
+        print("at-cap button label: \(atCapButton.label)")
+        XCTAssertFalse(atCapButton.isEnabled, "the add slot is disabled at the cap")
+        XCTAssertTrue(atCapButton.staticTexts["You can have up to 10 Activities."].exists,
+                      "the at-cap slot reads the ruled sentence; it reads: \(atCapButton.label)")
+    }
+
     func testBackWalksTheStepsAndKeepsTheDraft() {
         let app = launchApp()
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))

@@ -183,6 +183,12 @@ final class ActivityStoreTests: XCTestCase {
 
     // MARK: soft quantity cap
 
+    /// Owner ruling 21: the at-cap copy reads "You can have up to 10
+    /// Activities." through this constant, so the number is pinned here.
+    func testSoftCapIsTen() {
+        XCTAssertEqual(ActivityStore.softCap, 10)
+    }
+
     func testAddIsRefusedAtTheSoftCap() {
         let store = makeStore()
         while store.activities.count < ActivityStore.softCap {
