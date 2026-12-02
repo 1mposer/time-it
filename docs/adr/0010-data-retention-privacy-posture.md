@@ -11,6 +11,7 @@ Status: Accepted (2026-08-19, owner-ruled). Amends the project's data rule from 
 - **Re-opt-in** upserts a fresh token into the **same** row; activities/home/history are never lost.
 - The hourly push jobs (**#6c digest, #6d detector**) skip any row whose token is blank.
 - **Erase** (the in-app "Delete my data"): `DELETE /api/v1/devices/:deviceId/data` deletes every row keyed on that device id — in `notification_state`, `suggestions` and `devices` — in one statement, and nothing keyed on anything else. The id is matched in three spellings: as sent, all lowercase and all uppercase. A later upsert creates a fresh row. Device identity is the only check, the same posture as the other device routes ([ADR-0001](0001-no-accounts-guest-first.md)).
+- **Removal on request** (added 2026-12-02, [ship phase §1](../issues/current/ship-phase.md) ruling 15): the fallback when a removal request arrives by email instead of through the app's erase row. The server does not act on it; the owner deletes that install's rows by hand — [runbook, Removal on request](../RUNBOOK.md#8-removal-on-request).
 
 **What is stored, and how it is keyed (the Apple-facing fact sheet).**
 
