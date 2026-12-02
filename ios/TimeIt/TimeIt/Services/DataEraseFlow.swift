@@ -7,8 +7,9 @@ import Foundation
 /// 2. Delete stops push sync locally — nothing is sent at this step.
 /// 3. The erase route is called with the current install ID.
 /// 4. Only on the server's 204: a new install ID is minted and stored
-///    FIRST, then every store holding the user's data is cleared, and the
-///    view returns to the first-launch dashboard (no success alert).
+///    FIRST, then every store holding the user's data is cleared, and only
+///    then the success alert is raised. Settings stays open under it; its
+///    OK closes Settings onto the first-launch dashboard.
 ///
 /// Any failure (offline, a timeout, 429, 5xx, anything but a 204) deletes
 /// nothing on the phone, restores push exactly, and shows the failure
@@ -27,9 +28,12 @@ final class DataEraseFlow: ObservableObject {
     @Published private(set) var failureMessage = SettingsCopy.deleteFailureUnconfirmedMessage
     /// True while the erase call is in flight — the row is disabled.
     @Published private(set) var isErasing = false
-    /// True once the server confirmed and the phone is wiped — the view
-    /// closes Settings onto the empty dashboard.
+    /// True once the server confirmed and the phone is wiped.
     @Published private(set) var hasErased = false
+    /// The "Your data has been deleted" alert is up. Raised only after the
+    /// server's 204 AND the finished wipe; its OK closes Settings onto the
+    /// empty first-launch dashboard.
+    @Published var isSuccessPresented = false
 
     private let registration: DeviceRegistration
     private let api: DeviceDataErasing
@@ -105,6 +109,8 @@ final class DataEraseFlow: ObservableObject {
         clearEveryUserStore()
         registration.endSyncSuspensionForErase()
         hasErased = true
+        // Last: everything the alert says is already true when it shows.
+        isSuccessPresented = true
     }
 
     /// "Nothing was deleted" only when the client proved it. Any error the

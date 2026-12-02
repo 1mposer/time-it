@@ -25,8 +25,7 @@ enum SettingsCopy {
     static let weatherCredit = "Weather data by Meteosource"
 
     /// "Delete my data" (owner ruling 29). The confirmation alert carries no
-    /// message line and a success shows no alert — the owner's defaults
-    /// while those two lines are unanswered.
+    /// message line — the owner's default while that line is unanswered.
     static let deleteMyDataRow = "Delete my data"
     static let deleteConfirmationTitle = "Are you sure you want to delete all your data?"
     static let deleteConfirmationButton = "Delete"
@@ -43,6 +42,11 @@ enum SettingsCopy {
     static let deleteFailureUnconfirmedMessage =
         "Time it couldn't confirm the deletion. Check your connection and try again."
     static let deleteFailureButton = "OK"
+    /// Shown once the server confirmed the erase and the phone is wiped
+    /// (owner ruling 48). Its OK closes Settings onto the first-launch screen.
+    static let deleteSuccessTitle = "Your data has been deleted"
+    static let deleteSuccessMessage = "It's been removed from this phone and from Time it's server."
+    static let deleteSuccessButton = "OK"
 }
 
 /// Why the city picker opened. Nil (the dashboard CTA, "Set home location")

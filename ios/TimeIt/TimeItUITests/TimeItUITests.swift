@@ -2322,6 +2322,7 @@ final class TimeItUITests: XCTestCase {
     }
 
     private static let deleteConfirmationTitle = "Are you sure you want to delete all your data?"
+    private static let deleteSuccessTitle = "Your data has been deleted"
 
     func testDeleteMyDataAsksFirstAndCancelKeepsEverything() {
         let app = launchApp()
@@ -2395,11 +2396,22 @@ final class TimeItUITests: XCTestCase {
         XCTAssertTrue(confirmation.waitForExistence(timeout: 5))
         confirmation.buttons["Delete"].tap()
 
+        // The success alert rises over Settings, which stays open under it.
+        let success = app.alerts[Self.deleteSuccessTitle]
+        XCTAssertTrue(success.waitForExistence(timeout: 5), "a confirmed deletion says so")
+        XCTAssertTrue(success.staticTexts["It's been removed from this phone and from Time it's server."].exists)
+        XCTAssertEqual(success.buttons.count, 1, "one button")
+        XCTAssertTrue(success.buttons["OK"].exists)
+        XCTAssertTrue(app.navigationBars["Settings"].exists, "Settings is still open under the alert")
+        attachScreenshot(app, named: "delete-my-data-success-alert")
+        success.buttons["OK"].tap()
+
+        XCTAssertTrue(success.waitForNonExistence(timeout: 3))
+        XCTAssertTrue(app.navigationBars["Settings"].waitForNonExistence(timeout: 5), "OK closes Settings")
         XCTAssertTrue(app.buttons["addActivitiesButton"].waitForExistence(timeout: 5),
                       "the app returns to its first-launch dashboard")
         XCTAssertTrue(app.staticTexts["firstLaunchMessage"].exists)
         XCTAssertEqual(cardCount(in: app), 0)
-        XCTAssertFalse(app.alerts.firstMatch.exists, "no success alert")
         XCTAssertTrue(waitForSwitchValue(probe("uitest.eraseCalls", in: app), "1"),
                       "the wipe followed exactly one erase call")
 
@@ -2431,10 +2443,13 @@ final class TimeItUITests: XCTestCase {
         let failure = app.alerts["Couldn't delete your data"]
         XCTAssertTrue(failure.waitForExistence(timeout: 5), "a failed erase says so")
         XCTAssertTrue(failure.staticTexts["Check your connection and try again. Nothing was deleted."].exists)
+        XCTAssertFalse(app.alerts[Self.deleteSuccessTitle].exists, "a failure never shows the success alert")
         XCTAssertEqual(failure.buttons.count, 1)
         failure.buttons["OK"].tap()
 
         XCTAssertTrue(failure.waitForNonExistence(timeout: 3))
+        XCTAssertFalse(app.alerts[Self.deleteSuccessTitle].waitForExistence(timeout: 1),
+                       "and none follows it")
         XCTAssertTrue(app.buttons["settings.deleteMyData"].isEnabled, "the row is usable again — no automatic retry")
         app.buttons["Done"].tap()
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5), "nothing was deleted")
@@ -2464,10 +2479,13 @@ final class TimeItUITests: XCTestCase {
         XCTAssertTrue(failure.waitForExistence(timeout: 5), "a timed-out erase says so")
         XCTAssertTrue(failure.staticTexts["Time it couldn't confirm the deletion. Check your connection and try again."].exists)
         XCTAssertFalse(failure.staticTexts["Check your connection and try again. Nothing was deleted."].exists)
+        XCTAssertFalse(app.alerts[Self.deleteSuccessTitle].exists, "a failure never shows the success alert")
         XCTAssertEqual(failure.buttons.count, 1)
         failure.buttons["OK"].tap()
 
         XCTAssertTrue(failure.waitForNonExistence(timeout: 3))
+        XCTAssertFalse(app.alerts[Self.deleteSuccessTitle].waitForExistence(timeout: 1),
+                       "and none follows it")
         XCTAssertTrue(app.buttons["settings.deleteMyData"].isEnabled, "the row is usable again — no automatic retry")
         app.buttons["Done"].tap()
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5), "nothing was deleted")
