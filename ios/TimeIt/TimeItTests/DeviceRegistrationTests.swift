@@ -18,19 +18,32 @@ final class FakeKeychain: KeychainStoring {
     }
 }
 
-final class FakeDevicesAPI: DeviceSnapshotSending {
+final class FakeDevicesAPI: DeviceSnapshotSending, DeviceDataErasing {
     private(set) var puts: [(deviceId: String, body: DeviceSnapshotBody)] = []
     private(set) var deletes: [String] = []
-    /// Arrival order across both routes — pins request serialization.
+    /// The install ids the erase route was called with, in call order.
+    private(set) var erases: [String] = []
+    /// Arrival order across every route — pins request serialization.
     private(set) var log: [String] = []
     var putError: Error?
     var deleteError: Error?
+    var eraseError: Error?
     /// Simulates a slow in-flight PUT (the disable-race window).
     var putDelayNanoseconds: UInt64 = 0
+    /// PUTs that have started (counted on entry, before the delay) — a test
+    /// waits on it to know a PUT is really on the wire.
+    private(set) var putAttempts = 0
+    /// When true, an erase call is recorded and then held until
+    /// `releaseHeldErase()` — the "request in flight" window, without a sleep.
+    var holdsErase = false
+    private var heldEraseContinuation: CheckedContinuation<Void, Never>?
 
     func putSnapshot(deviceId: String, body: DeviceSnapshotBody) async throws {
+        putAttempts += 1
         if putDelayNanoseconds > 0 {
-            try? await Task.sleep(nanoseconds: putDelayNanoseconds)
+            // Throws when the task is cancelled, like URLSession does — a
+            // cancelled PUT never reaches the record.
+            try await Task.sleep(nanoseconds: putDelayNanoseconds)
         }
         if let putError { throw putError }
         puts.append((deviceId, body))
@@ -41,6 +54,24 @@ final class FakeDevicesAPI: DeviceSnapshotSending {
         if let deleteError { throw deleteError }
         deletes.append(deviceId)
         log.append("delete")
+    }
+
+    func eraseDeviceData(deviceId: String) async throws {
+        erases.append(deviceId)
+        log.append("erase")
+        if holdsErase {
+            await withCheckedContinuation { continuation in
+                heldEraseContinuation = continuation
+            }
+        }
+        if let eraseError { throw eraseError }
+    }
+
+    var isHoldingErase: Bool { heldEraseContinuation != nil }
+
+    func releaseHeldErase() {
+        heldEraseContinuation?.resume()
+        heldEraseContinuation = nil
     }
 }
 

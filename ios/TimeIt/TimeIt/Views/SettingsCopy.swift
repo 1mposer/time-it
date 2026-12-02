@@ -19,6 +19,23 @@ enum SettingsCopy {
 
     /// The privacy row's glyph, beside the feedback rows' glyphs.
     static let privacyPolicySymbol = "hand.raised"
+
+    /// The About section's provider credit (owner ruling 28): one plain,
+    /// non-tappable row — no link out.
+    static let weatherCredit = "Weather data by Meteosource"
+
+    /// "Delete my data" (owner ruling 29). The confirmation alert carries no
+    /// message line and a success shows no alert — the owner's defaults
+    /// while those two lines are unanswered.
+    static let deleteMyDataRow = "Delete my data"
+    static let deleteConfirmationTitle = "Are you sure you want to delete all your data?"
+    static let deleteConfirmationButton = "Delete"
+    static let deleteCancelButton = "Cancel"
+    /// Shown when the server did not confirm the erase — nothing on the
+    /// phone was deleted either.
+    static let deleteFailureTitle = "Couldn't delete your data"
+    static let deleteFailureMessage = "Check your connection and try again. Nothing was deleted."
+    static let deleteFailureButton = "OK"
 }
 
 /// Why the city picker opened. Nil (the dashboard CTA, "Set home location")

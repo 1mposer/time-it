@@ -230,6 +230,23 @@ final class PreferencesStore: ObservableObject {
         if explore != exploreModeIds { exploreModeIds = explore }
     }
 
+    /// "Delete my data" (owner ruling 29): the home location, the last
+    /// resolved location, the home the clock warning remembers (a copy of a
+    /// home), and the per-Activity card state. Units, Appearance and the
+    /// one-time UI markers are display settings and are kept. Each key is
+    /// removed from storage, not left holding an empty value.
+    func eraseUserData() {
+        homeLocation = nil
+        lastResolvedLocation = nil
+        timezoneWarnedHome = nil
+        collapsedCardIds = []
+        exploreModeIds = []
+        // The two sets' didSet persists an encoded empty set — remove the
+        // keys so nothing of them is left behind.
+        defaults.removeObject(forKey: Self.collapsedCardsKey)
+        defaults.removeObject(forKey: Self.exploreModeKey)
+    }
+
     private static func load<Value: Decodable>(_ key: String, from defaults: UserDefaults) -> Value? {
         guard let data = defaults.data(forKey: key) else { return nil }
         return try? JSONDecoder().decode(Value.self, from: data)

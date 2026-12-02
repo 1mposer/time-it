@@ -19,6 +19,12 @@ protocol DeviceSnapshotSending {
     func deleteDevice(deviceId: String) async throws
 }
 
+/// Erase-route seam (`DELETE /api/v1/devices/:deviceId/data`, owner ruling
+/// 29): returns only when the server answered 204.
+protocol DeviceDataErasing {
+    func eraseDeviceData(deviceId: String) async throws
+}
+
 /// UNUserNotificationCenter seam — the permission prompt.
 protocol NotificationAuthorizing {
     func requestAuthorization() async -> Bool
@@ -83,7 +89,10 @@ final class DeviceRegistration: ObservableObject {
     /// only when the permission flow completes; flipping off is immediate.
     @Published private(set) var isEnabled: Bool
 
-    let installId: String
+    /// The Keychain install UUID. Rotated only by a confirmed "Delete my
+    /// data" (`adoptFreshInstallAfterErase`) — the erased record's id is
+    /// never sent again.
+    private(set) var installId: String
 
     private let api: DeviceSnapshotSending
     private let keychain: KeychainStoring
@@ -92,6 +101,7 @@ final class DeviceRegistration: ObservableObject {
     private let locationProvider: LocationProviding
     private let authorizer: NotificationAuthorizing
     private let registerForRemoteNotifications: () -> Void
+    private let unregisterForRemoteNotifications: () -> Void
     private let defaults: UserDefaults
     private let now: () -> Date
     private var cancellables: Set<AnyCancellable> = []
@@ -105,6 +115,15 @@ final class DeviceRegistration: ObservableObject {
     /// In-flight sync work, keyed so completed handles clean themselves up;
     /// disable() drains it to serialize the DELETE behind any live PUT.
     private var pendingTasks: [UUID: Task<Void, Never>] = [:]
+    /// True while a "Delete my data" call is in flight: nothing may reach
+    /// the server (a PUT landing after the erase would recreate the record).
+    /// In memory only, and deliberately separate from `isEnabled` — the
+    /// switch must not flip while the call runs, and a failed erase must put
+    /// everything back exactly.
+    private var isSyncSuspendedForErase = false
+    /// Whether the suspension unregistered from APNs, so a failed erase
+    /// re-registers (and only then).
+    private var unregisteredForErase = false
 
     init(api: DeviceSnapshotSending? = nil,
          keychain: KeychainStoring? = nil,
@@ -113,6 +132,7 @@ final class DeviceRegistration: ObservableObject {
          locationProvider: LocationProviding? = nil,
          authorizer: NotificationAuthorizing? = nil,
          registerForRemoteNotifications: (() -> Void)? = nil,
+         unregisterForRemoteNotifications: (() -> Void)? = nil,
          defaults: UserDefaults = .standard,
          now: @escaping () -> Date = Date.init) {
         // Resolved here, not as default arguments — the shared singletons are
@@ -126,6 +146,8 @@ final class DeviceRegistration: ObservableObject {
         self.authorizer = authorizer ?? SystemNotificationAuthorizer()
         self.registerForRemoteNotifications = registerForRemoteNotifications
             ?? { UIApplication.shared.registerForRemoteNotifications() }
+        self.unregisterForRemoteNotifications = unregisterForRemoteNotifications
+            ?? { UIApplication.shared.unregisterForRemoteNotifications() }
         self.defaults = defaults
         self.now = now
         isEnabled = defaults.bool(forKey: Self.enabledKey)
@@ -242,6 +264,12 @@ final class DeviceRegistration: ObservableObject {
     /// never a fallback constant (ADR-0006: no fallback-location push); with
     /// neither, skip and let the next trigger retry.
     private func upsert() async {
+        // Held while an erase is in flight; remembered so a failed erase
+        // still sends the change (the token receipt flushes the queue).
+        if isSyncSuspendedForErase {
+            upsertQueuedForToken = true
+            return
+        }
         // A stored list that failed to decode is not the user's list — an
         // empty snapshot from it would wipe the server copy.
         guard isEnabled, !store.loadFailed,
@@ -280,11 +308,19 @@ final class DeviceRegistration: ObservableObject {
     // MARK: opt-out
 
     /// Toggle OFF: the DELETE route deactivates the device — the server
-    /// blanks its push token and keeps the row (never erased, ADR-0010) —
+    /// blanks its push token and keeps the row (only "Delete my data"
+    /// erases it, ADR-0010) —
     /// and the Keychain ID stays, so re-enabling reuses the same row. A
     /// failed DELETE is remembered and retried at next launch — an
     /// opted-out user must not keep receiving pushes.
     func disable() async {
+        // Mid-erase the switch is inert: a failed erase restores push as it
+        // was, a confirmed one turns it off anyway.
+        guard !isSyncSuspendedForErase else {
+            // Re-publish so the switch snaps back to the unchanged state.
+            objectWillChange.send()
+            return
+        }
         isEnabled = false
         cancelPendingEnable()
         defaults.set(false, forKey: Self.enabledKey)
@@ -318,6 +354,8 @@ final class DeviceRegistration: ObservableObject {
     /// permission prompt without somewhere to rate), then the notification
     /// permission, then APNs registration.
     func requestEnable() async -> EnableOutcome {
+        // Mid-erase the switch stays as it is (see `disable()`).
+        guard !isSyncSuspendedForErase else { return .authorizationDenied }
         guard snapshotHome() != nil else {
             isEnablePending = true
             return .needsLocation
@@ -379,6 +417,60 @@ final class DeviceRegistration: ObservableObject {
     private func continuePendingEnable() {
         isEnablePending = false
         track { _ = await self.requestEnable() }
+    }
+
+    // MARK: "Delete my data" (owner ruling 29)
+
+    /// Step 2 of the erase: stop push sync locally before the erase call —
+    /// nothing is sent to the server here. Work not yet sent is stopped by
+    /// the suspend flag; a PUT already on the wire is drained, NOT cancelled
+    /// — cancelling only abandons the client side, and a server still
+    /// handling it could commit after the erase and recreate the record.
+    /// Like `disable()`, the drain can wait out that PUT's own timeout. The
+    /// app unregisters from APNs.
+    func suspendSyncForErase() async {
+        isSyncSuspendedForErase = true
+        isEnablePending = false
+        if isEnabled {
+            unregisterForRemoteNotifications()
+            unregisteredForErase = true
+        }
+        await awaitPendingOperations()
+    }
+
+    /// Only after the server's 204, and BEFORE any store is cleared: mint
+    /// and store a new install ID, then forget every push key. If the local
+    /// wipe were interrupted after this, nothing could reach the erased
+    /// record — the old id is gone. Sync stays suspended until
+    /// `endSyncSuspensionForErase()`.
+    func adoptFreshInstallAfterErase() {
+        let freshInstallId = UUID().uuidString
+        keychain.write(key: Self.installIdKey, value: freshInstallId)
+        installId = freshInstallId
+        isEnabled = false
+        isEnablePending = false
+        apnsToken = nil
+        upsertQueuedForToken = false
+        unregisteredForErase = false
+        defaults.removeObject(forKey: Self.enabledKey)
+        defaults.removeObject(forKey: Self.lastSentTokenKey)
+        defaults.removeObject(forKey: Self.lastUpsertAtKey)
+        defaults.removeObject(forKey: Self.pendingDeleteKey)
+    }
+
+    /// Ends the erase suspension. After a failed erase it restores push
+    /// exactly: re-registers if the suspension unregistered, and sends any
+    /// change held during the call. After a confirmed one push is off, so
+    /// nothing is sent — a later opt-in creates a new record.
+    func endSyncSuspensionForErase() {
+        isSyncSuspendedForErase = false
+        if unregisteredForErase {
+            unregisteredForErase = false
+            if isEnabled { registerForRemoteNotifications() }
+        }
+        if isEnabled, upsertQueuedForToken, apnsToken != nil {
+            scheduleUpsert()
+        }
     }
 
     // MARK: app launch

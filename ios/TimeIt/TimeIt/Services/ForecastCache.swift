@@ -97,6 +97,7 @@ final class ForecastCache {
     /// The stored entry when it belongs to `key`, at any age.
     func entry(for key: String) -> ForecastCacheEntry? {
         loadIfNeeded()
+        dropMemoryCopyIfTheFileIsGone()
         guard let current, current.key == key else { return nil }
         return current
     }
@@ -114,6 +115,16 @@ final class ForecastCache {
         loaded = true
         current = nil
         if let fileURL { try? FileManager.default.removeItem(at: fileURL) }
+    }
+
+    /// "Delete my data" clears the file through its own handle while the
+    /// dashboard holds another with the entry in memory: once the file is
+    /// gone, so is that copy — it is never served or written back. (A write
+    /// that failed reads the same way: a miss, so a refetch.)
+    private func dropMemoryCopyIfTheFileIsGone() {
+        guard let fileURL, current != nil,
+              !FileManager.default.fileExists(atPath: fileURL.path) else { return }
+        current = nil
     }
 
     private func loadIfNeeded() {

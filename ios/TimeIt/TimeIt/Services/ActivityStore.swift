@@ -127,6 +127,19 @@ final class ActivityStore: ObservableObject {
         persist()
     }
 
+    /// "Delete my data" (owner ruling 29): every Activity, dormant ones
+    /// included, and the kept copy of an undecodable list — removed from
+    /// storage, not just emptied. Called only after the server confirmed
+    /// its erase. The build-10 marker stays (it is an app marker, not user
+    /// data), so the next launch loads an empty list.
+    func eraseAll() {
+        activities = []
+        defaults.removeObject(forKey: Self.storageKey)
+        defaults.removeObject(forKey: Self.recoveryKey)
+        loadFailed = false
+        purgedOnLoad = false
+    }
+
     // MARK: persistence
 
     /// First launch (no stored data) lands on the seam's `seeds` — empty in

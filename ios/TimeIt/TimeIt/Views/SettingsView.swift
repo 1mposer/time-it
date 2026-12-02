@@ -2,8 +2,9 @@ import SwiftUI
 
 /// Settings sheet: home location (as-you-type city picker), the push opt-in
 /// Notifications toggle, the wind-speed unit, About (version, the two
-/// feedback sheets, the privacy policy), and a location note. Ships only
-/// live controls — no subscription/Pro row, no account (cut, ADR-0001).
+/// feedback sheets, the privacy policy, the weather credit), a location
+/// note, and "Delete my data" at the bottom. Ships only live controls — no
+/// subscription/Pro row, no account (cut, ADR-0001).
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var preferences: PreferencesStore
@@ -17,13 +18,19 @@ struct SettingsView: View {
     /// The open feedback sheet's kind (the About row tapped); nil = closed.
     @State private var feedbackKind: FeedbackKind?
     @Environment(\.colorScheme) private var colorScheme
+    /// "Delete my data" — confirm, erase on the server, then wipe the phone.
+    @StateObject private var dataEraseFlow: DataEraseFlow
 
     @MainActor
     init(preferences: PreferencesStore? = nil,
          geocoder: GeocodingProviding? = nil,
          registration: DeviceRegistration? = nil) {
-        _preferences = ObservedObject(wrappedValue: preferences ?? PreferencesStore.shared)
-        _registration = ObservedObject(wrappedValue: registration ?? DeviceRegistration.shared)
+        let resolvedPreferences = preferences ?? PreferencesStore.shared
+        let resolvedRegistration = registration ?? DeviceRegistration.shared
+        _preferences = ObservedObject(wrappedValue: resolvedPreferences)
+        _registration = ObservedObject(wrappedValue: resolvedRegistration)
+        _dataEraseFlow = StateObject(wrappedValue: DataEraseFlow(registration: resolvedRegistration,
+                                                                 preferences: resolvedPreferences))
         self.geocoder = geocoder
     }
 
@@ -55,6 +62,9 @@ struct SettingsView: View {
                         Label("Privacy Policy", systemImage: SettingsCopy.privacyPolicySymbol)
                     }
                     .accessibilityIdentifier("settings.privacyPolicy")
+                    // Owner ruling 28: static text — no link, not a button.
+                    Text(SettingsCopy.weatherCredit)
+                        .accessibilityIdentifier("settings.weatherCredit")
                 }
                 Section("Location") {
                     Label {
@@ -65,6 +75,7 @@ struct SettingsView: View {
                         Image(systemName: "location.fill")
                     }
                 }
+                deleteMyDataSection
                 }
                 .appCardRows()
             }
@@ -74,7 +85,20 @@ struct SettingsView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { dismiss() }
+                        // Mid-erase, closing would orphan the failure alert.
+                        .disabled(dataEraseFlow.isErasing)
                 }
+            }
+            .interactiveDismissDisabled(dataEraseFlow.isErasing)
+            .alert(SettingsCopy.deleteFailureTitle, isPresented: $dataEraseFlow.isFailurePresented) {
+                Button(SettingsCopy.deleteFailureButton, role: .cancel) {}
+            } message: {
+                Text(SettingsCopy.deleteFailureMessage)
+            }
+            .onChange(of: dataEraseFlow.hasErased) { _, hasErased in
+                // No success alert: Settings closes onto the empty
+                // first-launch dashboard.
+                if hasErased { dismiss() }
             }
             .sheet(isPresented: $showCityPicker, onDismiss: {
                 // Backing out without a home abandons the pending opt-in —
@@ -104,7 +128,7 @@ struct SettingsView: View {
     /// client. ON runs location-first, then the permission prompt, then APNs
     /// registration; the switch lands ON only when that flow completes. OFF
     /// deactivates the device: the server blanks its push token and keeps
-    /// the row (ADR-0010).
+    /// the row (ADR-0010; only "Delete my data" erases it).
     private var notificationsSection: some View {
         Section {
             Toggle(isOn: notificationsBinding) {
@@ -149,6 +173,37 @@ struct SettingsView: View {
                 registration.warmLocationFixIfAuthorized()
                 cityPickerReason = .notifications
                 showCityPicker = true
+            }
+        }
+    }
+
+    // MARK: delete my data (owner ruling 29)
+
+    /// The last section, on its own: one destructive row. The system alert
+    /// asks first (title only, Delete / Cancel); while the call runs the
+    /// row is disabled and a spinner takes its trailing side.
+    private var deleteMyDataSection: some View {
+        Section {
+            Button(role: .destructive) {
+                dataEraseFlow.askToErase()
+            } label: {
+                HStack {
+                    Text(SettingsCopy.deleteMyDataRow)
+                    if dataEraseFlow.isErasing {
+                        Spacer()
+                        ProgressView()
+                    }
+                }
+            }
+            .disabled(dataEraseFlow.isErasing)
+            .accessibilityIdentifier("settings.deleteMyData")
+            .alert(SettingsCopy.deleteConfirmationTitle, isPresented: $dataEraseFlow.isConfirmationPresented) {
+                Button(SettingsCopy.deleteConfirmationButton, role: .destructive) {
+                    Task { await dataEraseFlow.confirmErase() }
+                }
+                Button(SettingsCopy.deleteCancelButton, role: .cancel) {
+                    dataEraseFlow.cancelErase()
+                }
             }
         }
     }
