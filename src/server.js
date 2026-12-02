@@ -29,6 +29,9 @@ function createApp({ env = process.env, now = Date.now, log = console.log } = {}
   app.use('/api/v1', limiter('api-minute', readLimit('RATE_LIMIT_PER_MINUTE', 120, env), MINUTE_MS));
   app.use('/api/v1', limiter('api-hour', readLimit('RATE_LIMIT_PER_HOUR', 1000, env), HOUR_MS));
   app.use('/api/v1/feedback', limiter('feedback-hour', readLimit('RATE_LIMIT_FEEDBACK_PER_HOUR', 30, env), HOUR_MS));
+  // The erase route only (DELETE method, exact path) — the deactivating
+  // DELETE /api/v1/devices/:deviceId is not counted here.
+  app.delete('/api/v1/devices/:deviceId/data', limiter('erase-hour', readLimit('RATE_LIMIT_ERASE_PER_HOUR', 10, env), HOUR_MS));
 
   app.use(express.json());
 
