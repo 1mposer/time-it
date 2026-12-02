@@ -31,10 +31,17 @@ enum SettingsCopy {
     static let deleteConfirmationTitle = "Are you sure you want to delete all your data?"
     static let deleteConfirmationButton = "Delete"
     static let deleteCancelButton = "Cancel"
-    /// Shown when the server did not confirm the erase — nothing on the
-    /// phone was deleted either.
+    /// Shown when the server did not confirm the erase. Nothing on the phone
+    /// is deleted in either case; the message says what is known about the
+    /// server's copy.
     static let deleteFailureTitle = "Couldn't delete your data"
-    static let deleteFailureMessage = "Check your connection and try again. Nothing was deleted."
+    /// Only when the request provably never reached the server, or the
+    /// server refused it (any answer but its 204).
+    static let deleteFailureNothingDeletedMessage = "Check your connection and try again. Nothing was deleted."
+    /// Every other failure (a timeout, a dropped connection): the server may
+    /// already have erased, so the screen must not claim it did not.
+    static let deleteFailureUnconfirmedMessage =
+        "Time it couldn't confirm the deletion. Check your connection and try again."
     static let deleteFailureButton = "OK"
 }
 

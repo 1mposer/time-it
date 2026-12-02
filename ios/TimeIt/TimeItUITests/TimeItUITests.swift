@@ -22,8 +22,10 @@ import XCTest
 ///   granting — the push opt-in toggle must revert.
 /// - `UITEST_FEEDBACK_FAIL`: the mock feedback route throws a 500 — the
 ///   non-204 path must keep the typed text and offer retry.
-/// - `UITEST_ERASE_FAIL`: the mock erase route throws a 500 — "Delete my
-///   data" must delete nothing and show its failure alert.
+/// - `UITEST_ERASE_FAIL`: the mock erase route answers a 500 — "Delete my
+///   data" must delete nothing and say nothing was deleted.
+/// - `UITEST_ERASE_TIMEOUT`: the mock erase route times out — "Delete my
+///   data" must delete nothing and say it couldn't confirm the deletion.
 /// - `UITEST_NOW=<ISO8601>`: pins the passed-hour clock. `launchApp` adds
 ///   `UITEST_NOW=2026-06-19T00:30:00Z` (4:30am Dubai, before every seeded
 ///   Range) unless the caller passes its own, so the pills and strips show
@@ -2228,6 +2230,31 @@ final class TimeItUITests: XCTestCase {
         let failure = app.alerts["Couldn't delete your data"]
         XCTAssertTrue(failure.waitForExistence(timeout: 5), "a failed erase says so")
         XCTAssertTrue(failure.staticTexts["Check your connection and try again. Nothing was deleted."].exists)
+        XCTAssertEqual(failure.buttons.count, 1)
+        failure.buttons["OK"].tap()
+
+        XCTAssertTrue(failure.waitForNonExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["settings.deleteMyData"].isEnabled, "the row is usable again — no automatic retry")
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5), "nothing was deleted")
+    }
+
+    /// A timeout may have reached the server, so the alert must not claim
+    /// that nothing was deleted — and the phone still deletes nothing.
+    func testDeleteMyDataTimeoutSaysItCouldNotConfirmAndKeepsEverything() {
+        let app = launchApp(arguments: ["UITEST_MOCK_SUCCESS", "UITEST_RESET", "UITEST_SEED_LIVE",
+                                        "UITEST_LOCATION", "UITEST_ERASE_TIMEOUT"])
+        XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
+
+        openDeleteMyDataRow(app).tap()
+        let confirmation = app.alerts[Self.deleteConfirmationTitle]
+        XCTAssertTrue(confirmation.waitForExistence(timeout: 5))
+        confirmation.buttons["Delete"].tap()
+
+        let failure = app.alerts["Couldn't delete your data"]
+        XCTAssertTrue(failure.waitForExistence(timeout: 5), "a timed-out erase says so")
+        XCTAssertTrue(failure.staticTexts["Time it couldn't confirm the deletion. Check your connection and try again."].exists)
+        XCTAssertFalse(failure.staticTexts["Check your connection and try again. Nothing was deleted."].exists)
         XCTAssertEqual(failure.buttons.count, 1)
         failure.buttons["OK"].tap()
 

@@ -57,6 +57,9 @@ final class DataEraseFlowTests: XCTestCase {
         PreferencesStore.appearanceKey,
         PreferencesStore.pushCalloutDismissedKey,
         PreferencesStore.openingSeenKey,
+        // Whether the push callout is folded to its bell: a UI marker for
+        // the dashboard, not data about the person, so the wipe keeps it.
+        PreferencesStore.pushCalloutRestingKey,
         ActivityStore.build10PurgeKey,
     ]
 
@@ -79,6 +82,12 @@ final class DataEraseFlowTests: XCTestCase {
     }
 
     override func tearDown() {
+        StubURLProtocol.statusCode = 200
+        StubURLProtocol.headers = [:]
+        StubURLProtocol.body = Data()
+        StubURLProtocol.lastRequestBody = nil
+        StubURLProtocol.lastRequest = nil
+        FailingURLProtocol.failureCode = .notConnectedToInternet
         defaults.removePersistentDomain(forName: suiteName)
         try? FileManager.default.removeItem(at: cacheDirectory)
         super.tearDown()
@@ -120,9 +129,11 @@ final class DataEraseFlowTests: XCTestCase {
                            now: { [nowDate] in nowDate })
     }
 
-    private func makeFlow(_ registration: DeviceRegistration) -> DataEraseFlow {
+    /// `eraseAPI` replaces the fake's erase route — the real client over a
+    /// stubbed network, for the failure-message table.
+    private func makeFlow(_ registration: DeviceRegistration, eraseAPI: DeviceDataErasing? = nil) -> DataEraseFlow {
         DataEraseFlow(registration: registration,
-                      api: api,
+                      api: eraseAPI ?? api,
                       store: store,
                       preferences: preferences,
                       passedDays: passedDays,
@@ -144,6 +155,7 @@ final class DataEraseFlowTests: XCTestCase {
         preferences.windSpeedUnit = .knots
         preferences.appearance = .dark
         preferences.pushCalloutDismissed = true
+        preferences.pushCalloutResting = true
         preferences.hasSeenOpening = true
         passedDays.dismissOverlay(activityId: "cycling", date: "2026-06-19")
         let response = try JSONDecoder().decode(ForecastResponse.self,
@@ -329,7 +341,11 @@ final class DataEraseFlowTests: XCTestCase {
 
     // MARK: failure — nothing deleted, push state restored, no retry
 
-    private func assertFailureKeepsEverything(_ error: Error, file: StaticString = #filePath, line: UInt = #line) async throws {
+    private static let nothingDeletedMessage = "Check your connection and try again. Nothing was deleted."
+    private static let unconfirmedMessage = "Time it couldn't confirm the deletion. Check your connection and try again."
+
+    private func assertFailureKeepsEverything(_ error: Error, showing expectedMessage: String,
+                                              file: StaticString = #filePath, line: UInt = #line) async throws {
         let registration = try await seedEverything()
         let flow = makeFlow(registration)
         api.eraseError = error
@@ -344,6 +360,7 @@ final class DataEraseFlowTests: XCTestCase {
 
         XCTAssertFalse(flow.hasErased, file: file, line: line)
         XCTAssertTrue(flow.isFailurePresented, "the failure alert shows", file: file, line: line)
+        XCTAssertEqual(flow.failureMessage, expectedMessage, file: file, line: line)
         XCTAssertEqual(NSDictionary(dictionary: storedDefaults), defaultsBefore,
                        "storage is byte-identical", file: file, line: line)
         XCTAssertEqual(keychain.storage, keychainBefore, file: file, line: line)
@@ -369,27 +386,82 @@ final class DataEraseFlowTests: XCTestCase {
         XCTAssertEqual(api.erases.count, 1, file: file, line: line)
     }
 
-    func testOfflineFailureDeletesNothing() async throws {
-        try await assertFailureKeepsEverything(URLError(.notConnectedToInternet))
+    func testAProvenFailureDeletesNothingAndSaysNothingWasDeleted() async throws {
+        // Offline, or any answer but a 204 (429, 5xx, a captive portal's 200).
+        try await assertFailureKeepsEverything(DataEraseError.provenNotErased,
+                                               showing: Self.nothingDeletedMessage)
     }
 
-    func testRateLimitedFailureDeletesNothing() async throws {
-        try await assertFailureKeepsEverything(APIError.rateLimited(retryAfter: 30))
+    func testAnUnconfirmedFailureDeletesNothingAndSaysItCouldNotConfirm() async throws {
+        // A timeout or a dropped connection: the server may have erased.
+        try await assertFailureKeepsEverything(DataEraseError.unconfirmed,
+                                               showing: Self.unconfirmedMessage)
     }
 
-    func testServerErrorFailureDeletesNothing() async throws {
-        try await assertFailureKeepsEverything(APIError.serverError(statusCode: 500))
+    func testAnUnclassifiedOfflineErrorNeverClaimsNothingWasDeleted() async throws {
+        // Only the client can prove the request never landed; a bare error
+        // that merely looks like "offline" gets the safe wording.
+        try await assertFailureKeepsEverything(URLError(.notConnectedToInternet),
+                                               showing: Self.unconfirmedMessage)
     }
 
-    func testAnythingButA204DeletesNothing() async throws {
-        // The client maps a non-204 success (a captive portal's 200) to this.
-        try await assertFailureKeepsEverything(APIError.invalidResponse)
+    func testAnUnrelatedErrorNeverClaimsNothingWasDeleted() async throws {
+        try await assertFailureKeepsEverything(CocoaError(.fileReadUnknown),
+                                               showing: Self.unconfirmedMessage)
+    }
+
+    /// Through the real client over a stubbed network: each way the call
+    /// can fail, and the message the alert shows for it.
+    func testEachRealFailureShowsTheRightMessage() async throws {
+        let transportCases: [(code: URLError.Code, message: String)] = [
+            (.notConnectedToInternet, Self.nothingDeletedMessage),
+            (.cannotFindHost, Self.nothingDeletedMessage),
+            (.cannotConnectToHost, Self.nothingDeletedMessage),
+            (.timedOut, Self.unconfirmedMessage),
+            (.networkConnectionLost, Self.unconfirmedMessage),
+        ]
+        for transportCase in transportCases {
+            FailingURLProtocol.failureCode = transportCase.code
+            let message = try await failureMessage(eraseAPI: DevicesClient(session: FailingURLProtocol.session()))
+            XCTAssertEqual(message, transportCase.message, "URLError \(transportCase.code.rawValue)")
+        }
+
+        let answerCases: [(status: Int, body: String)] = [
+            (429, #"{"errors":[{"message":"Too many requests — try again shortly"}]}"#),
+            (500, #"{"errors":[{"message":"Internal server error"}]}"#),
+        ]
+        for answerCase in answerCases {
+            StubURLProtocol.statusCode = answerCase.status
+            StubURLProtocol.body = Data(answerCase.body.utf8)
+            let message = try await failureMessage(eraseAPI: DevicesClient(session: StubURLProtocol.session()))
+            XCTAssertEqual(message, Self.nothingDeletedMessage, "HTTP \(answerCase.status)")
+        }
+    }
+
+    /// One failing erase on a freshly seeded install (storage and fakes
+    /// reset first, so the table's rows never see each other's state);
+    /// returns the alert's message.
+    private func failureMessage(eraseAPI: DeviceDataErasing) async throws -> String {
+        defaults.removePersistentDomain(forName: suiteName)
+        preferences = PreferencesStore(defaults: defaults)
+        passedDays = PassedDayStore(defaults: defaults)
+        keychain = FakeKeychain()
+        api = FakeDevicesAPI()
+        let registration = try await seedEverything()
+        let flow = makeFlow(registration, eraseAPI: eraseAPI)
+
+        await flow.confirmErase()
+        await registration.awaitPendingOperations()
+
+        XCTAssertTrue(flow.isFailurePresented)
+        XCTAssertEqual(store.activities.map(\.id), ["cycling", "running"], "nothing was deleted")
+        return flow.failureMessage
     }
 
     func testAChangeMadeWhileAFailedEraseRanIsSyncedAfterwards() async throws {
         let registration = try await seedEverything()
         let flow = makeFlow(registration)
-        api.eraseError = APIError.serverError(statusCode: 500)
+        api.eraseError = DataEraseError.provenNotErased
         api.holdsErase = true
 
         let erase = Task { await flow.confirmErase() }

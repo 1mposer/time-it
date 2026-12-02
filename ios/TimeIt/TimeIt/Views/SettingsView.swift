@@ -93,7 +93,7 @@ struct SettingsView: View {
             .alert(SettingsCopy.deleteFailureTitle, isPresented: $dataEraseFlow.isFailurePresented) {
                 Button(SettingsCopy.deleteFailureButton, role: .cancel) {}
             } message: {
-                Text(SettingsCopy.deleteFailureMessage)
+                Text(dataEraseFlow.failureMessage)
             }
             .onChange(of: dataEraseFlow.hasErased) { _, hasErased in
                 // No success alert: Settings closes onto the empty
