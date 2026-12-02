@@ -1,9 +1,11 @@
-// Shared by the job test fakes: answers the two SELECTs a pass issues, after
+// Shared by the job test fakes: answers the two SELECTs a pass issues (and the
+// accepted-send and digest-marker UPDATEs, further down), after
 // checking each statement clause by clause, by evaluating what the real SQL
 // expresses against in-memory rows — so a statement missing a clause throws
 // instead of quietly getting pre-filtered rows.
 
 const assert = require('node:assert/strict');
+const { dateOnlyString } = require('../../src/weather/timeBoundary');
 
 const squash = (text) => text.replace(/\s+/g, ' ').trim();
 
@@ -58,11 +60,6 @@ function answerDevicesSelect(rows, text, params = []) {
 // The accepted-send bookkeeping each job issues; returns a result or null.
 function answerTokenOk(rows, text, params, now) {
   const sql = squash(text);
-  if (/^UPDATE devices SET last_digest_date = \$2::date, token_last_ok_at = now\(\) WHERE device_id = \$1$/.test(sql)) {
-    const row = rows.find((r) => r.device_id === params[0]);
-    if (row) { row.last_digest_date = params[1]; row.token_last_ok_at = new Date(now()); }
-    return { rows: [], rowCount: row ? 1 : 0 };
-  }
   if (sql.startsWith('UPDATE devices SET token_last_ok_at')) {
     assert.match(sql, /^UPDATE devices SET token_last_ok_at = now\(\) WHERE device_id = \$1 AND apns_token = \$2$/);
     const row = rows.find((r) => r.device_id === params[0] && r.apns_token === params[1]);
@@ -72,4 +69,48 @@ function answerTokenOk(rows, text, params, now) {
   return null;
 }
 
-module.exports = { answerDevicesSelect, answerTokenOk };
+// The digest's marker statements: the claim made before a send and the
+// restore after APNs refused one. Each is matched exactly, its parameters are
+// type-checked, and its WHERE clause is evaluated against the row — so the
+// claim only succeeds where the real statement would update a row. A marker
+// is stored as the pg driver returns a DATE: a JS Date at local midnight.
+const DIGEST_CLAIM = /^UPDATE devices SET last_digest_date = \$2::date WHERE device_id = \$1 AND \(last_digest_date IS NULL OR last_digest_date < \$2::date\) RETURNING device_id$/;
+const DIGEST_RESTORE = /^UPDATE devices SET last_digest_date = \$3::date WHERE device_id = \$1 AND last_digest_date = \$2::date$/;
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+function pgDate(dateString) {
+  const [year, month, day] = dateString.split('-').map(Number);
+  return new Date(year, month - 1, day);
+}
+
+// Returns a result for a digest marker statement, or null when `text` is not one.
+function answerDigestMarker(rows, text, params) {
+  const sql = squash(text);
+  if (!sql.startsWith('UPDATE devices SET last_digest_date')) return null;
+  if (DIGEST_CLAIM.test(sql)) {
+    assert.equal(params.length, 2);
+    const [deviceId, today] = params;
+    assert.equal(typeof deviceId, 'string');
+    assert.match(today, DATE_ONLY);
+    const row = rows.find((r) => r.device_id === deviceId);
+    const marker = row ? dateOnlyString(row.last_digest_date) : null;
+    const claimable = row && (marker === null || marker < today);
+    if (!claimable) return { rows: [], rowCount: 0 };
+    row.last_digest_date = pgDate(today);
+    return { rows: [{ device_id: deviceId }], rowCount: 1 };
+  }
+  assert.match(sql, DIGEST_RESTORE);
+  assert.equal(params.length, 3);
+  const [deviceId, claimedDate, previousDate] = params;
+  assert.equal(typeof deviceId, 'string');
+  assert.match(claimedDate, DATE_ONLY);
+  assert.ok(previousDate === null || DATE_ONLY.test(previousDate),
+    `the previous marker must be null or a date string, got ${previousDate}`);
+  const row = rows.find((r) => r.device_id === deviceId);
+  // Only the pass's own claim is undone.
+  if (!row || dateOnlyString(row.last_digest_date) !== claimedDate) return { rows: [], rowCount: 0 };
+  row.last_digest_date = previousDate === null ? null : pgDate(previousDate);
+  return { rows: [], rowCount: 1 };
+}
+
+module.exports = { answerDevicesSelect, answerTokenOk, answerDigestMarker };

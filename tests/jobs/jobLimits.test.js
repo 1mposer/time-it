@@ -10,7 +10,7 @@ const { createDailyDigestJob } = require('../../src/jobs/dailyDigest');
 const { createPerfectWindowDetectorJob } = require('../../src/jobs/perfectWindowDetector');
 const { startJobs, createTickBudget } = require('../../src/jobs');
 const { StaleTokenError } = require('../../src/notifications/apns');
-const { answerDevicesSelect, answerTokenOk } = require('./fakeDevicesSelect');
+const { answerDevicesSelect, answerTokenOk, answerDigestMarker } = require('./fakeDevicesSelect');
 
 // 02:30Z = 06:30 Asia/Dubai: inside the digest band.
 const NOW = Date.parse('2026-08-01T02:30:00Z');
@@ -26,7 +26,8 @@ function makeDb(rows) {
     blanked,
     query: async (text, params) => {
       statements.push({ text, params });
-      const answered = answerDevicesSelect(rows, text, params) ?? answerTokenOk(rows, text, params, () => NOW);
+      const answered = answerDevicesSelect(rows, text, params) ?? answerDigestMarker(rows, text, params)
+        ?? answerTokenOk(rows, text, params, () => NOW);
       if (answered) return answered;
       if (text.startsWith('UPDATE devices SET apns_token = NULL')) {
         blanked.push(params[0]);

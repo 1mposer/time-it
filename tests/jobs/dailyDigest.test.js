@@ -3,8 +3,8 @@ const assert = require('node:assert/strict');
 
 const { createDailyDigestJob } = require('../../src/jobs/dailyDigest');
 const { StaleTokenError } = require('../../src/notifications/apns');
-const { bucketDate } = require('../../src/weather/timeBoundary');
-const { answerDevicesSelect, answerTokenOk } = require('./fakeDevicesSelect');
+const { bucketDate, dateOnlyString } = require('../../src/weather/timeBoundary');
+const { answerDevicesSelect, answerTokenOk, answerDigestMarker } = require('./fakeDevicesSelect');
 
 // ---------------------------------------------------------------------------
 // Fakes. The db fake returns rows in the REAL pg driver shape — in particular
@@ -29,10 +29,19 @@ function makeJobDb(rows) {
         if (row) row.apns_token = null; // token blanked, row kept (ADR-0010)
         return { rows: [] };
       }
-      if (text.startsWith('UPDATE devices SET last_digest_date')) {
-        markers.push({ deviceId: params[0], date: params[1] });
-        return answerTokenOk(rows, text, params, Date.now);
+      // `markers` lists the digest dates still claimed: a claim that updated a
+      // row adds one, a restore that updated a row removes it.
+      const marked = answerDigestMarker(rows, text, params);
+      if (marked) {
+        if (marked.rowCount === 1 && params.length === 2) markers.push({ deviceId: params[0], date: params[1] });
+        if (marked.rowCount === 1 && params.length === 3) {
+          const claimed = markers.findIndex((m) => m.deviceId === params[0] && m.date === params[1]);
+          if (claimed !== -1) markers.splice(claimed, 1);
+        }
+        return marked;
       }
+      const tokenOk = answerTokenOk(rows, text, params, Date.now);
+      if (tokenOk) return tokenOk;
       throw new Error(`fake db: unexpected query: ${text}`);
     },
   };
@@ -289,6 +298,7 @@ test('StaleTokenError blanks the token, KEEPS the row, logs a warning, and does 
     'the deactivation is never silent (2026-08-19 debugging-session rule)'
   );
   assert.deepStrictEqual(db.markers.map((m) => m.deviceId), ['alive'], 'no marker for the deactivated row');
+  assert.equal(staleRow.last_digest_date, null, 'the deactivated row ends with its marker unset');
   assert.equal(sent.length, 1);
 });
 
@@ -310,4 +320,141 @@ test('a deactivated (token-less) row is never selected: no weather call, no push
   assert.equal(weatherCalls, 1, 'the dormant row is filtered in SQL — its weather call is saved too');
   assert.equal(sent.length, 1);
   assert.equal(sent[0].token, 'live');
+});
+
+// ---------------------------------------------------------------------------
+// Claim before send: the marker for local today is claimed with one
+// conditional UPDATE … RETURNING before the push, and the push goes out only
+// when the claim returned the row. APNs refusing the push (an error response)
+// restores the previous marker so a later hour in the band retries; an error
+// with no APNs response keeps the claim.
+// ---------------------------------------------------------------------------
+
+// Shaped like apns2's ApnsError: APNs answered with a status code and a
+// reason, and the error also carries the notification it refused.
+function apnsResponseError(statusCode, reason, { token, message }) {
+  const err = new Error(`APNS Error: ${statusCode} - ${reason}`);
+  err.statusCode = statusCode;
+  err.response = { reason, timestamp: 0 };
+  Object.defineProperty(err, 'reason', { get() { return this.response.reason; } });
+  err.notification = { deviceToken: token, options: { alert: { title: message.title, body: message.body } } };
+  return err;
+}
+
+// A send that never got an answer from APNs: no status code, no reason.
+function requestTimeoutError() {
+  return Object.assign(new Error('Headers Timeout Error'), { code: 'UND_ERR_HEADERS_TIMEOUT' });
+}
+
+async function withConsoleCaptured(fn) {
+  const util = require('node:util');
+  const lines = [];
+  const original = { error: console.error, warn: console.warn, log: console.log };
+  for (const level of ['error', 'warn', 'log']) console[level] = (...args) => lines.push(util.format(...args));
+  try {
+    return { result: await fn(), lines };
+  } finally {
+    Object.assign(console, original);
+  }
+}
+
+test('two concurrent passes over the same rows send one digest', async () => {
+  const rows = [makeDevice()];
+  const db = makeJobDb(rows);
+  const { sent, sendPush } = makeSentLog();
+  // Both passes read the unmarked row before either one claims it.
+  let weatherCallsWaiting = 0;
+  let releaseBothPasses;
+  const bothPassesHaveRead = new Promise((resolve) => { releaseBothPasses = resolve; });
+  const getWeather = async () => {
+    weatherCallsWaiting += 1;
+    if (weatherCallsWaiting === 2) releaseBothPasses();
+    await bothPassesHaveRead;
+    return { forecastStart: FORECAST_START, timezone: DUBAI, hours: [] };
+  };
+  const makeJob = () => createDailyDigestJob({
+    db, getWeather, evaluateAll: cannedResults(PERFECT_DAY0), sendPush,
+    now: () => Date.parse('2026-08-01T02:30:00Z'),
+  });
+  const [firstStats, secondStats] = await Promise.all([makeJob().runDigestPass(), makeJob().runDigestPass()]);
+  assert.equal(weatherCallsWaiting, 2, 'both passes evaluated the device');
+  assert.equal(sent.length, 1, 'at most one digest per device per local day');
+  assert.equal(firstStats.pushed + secondStats.pushed, 1);
+  assert.equal(firstStats.failed + secondStats.failed, 0, 'losing the claim is not a failure');
+  assert.deepStrictEqual(db.markers, [{ deviceId: 'device-1', date: '2026-08-01' }]);
+});
+
+test('a marker-write failure sends nothing', async () => {
+  const rows = [makeDevice()];
+  const workingDb = makeJobDb(rows);
+  const db = {
+    query: async (text, params) => {
+      if (text.startsWith('UPDATE devices SET last_digest_date')) throw new Error('connection terminated');
+      return workingDb.query(text, params);
+    },
+  };
+  const { sent, sendPush } = makeSentLog();
+  const job = createDailyDigestJob({
+    db, getWeather: fakeWeather(), evaluateAll: cannedResults(PERFECT_DAY0), sendPush,
+    now: () => Date.parse('2026-08-01T02:30:00Z'),
+  });
+  const { result: stats } = await withConsoleCaptured(() => job.runDigestPass());
+  assert.equal(sent.length, 0, 'no push without a claimed marker');
+  assert.equal(stats.failed, 1);
+  assert.equal(stats.pushed, 0);
+});
+
+test('an APNs error response restores the previous marker and is retried next hour within the band', async () => {
+  const rows = [makeDevice({ last_digest_date: new Date(2026, 6, 31) })];
+  const db = makeJobDb(rows);
+  let nowIso = '2026-08-01T02:30:00Z'; // 06:30 Dubai
+  let apnsAnswersWithError = true;
+  const sent = [];
+  const job = createDailyDigestJob({
+    db, getWeather: fakeWeather(), evaluateAll: cannedResults(PERFECT_DAY0),
+    sendPush: async (token, message) => {
+      if (apnsAnswersWithError) throw apnsResponseError(500, 'InternalServerError', { token, message });
+      sent.push({ token, message });
+    },
+    now: () => Date.parse(nowIso),
+  });
+
+  const { result: refusedStats } = await withConsoleCaptured(() => job.runDigestPass());
+  assert.equal(refusedStats.failed, 1);
+  assert.equal(dateOnlyString(rows[0].last_digest_date), '2026-07-31', 'the previous marker is back');
+  assert.deepStrictEqual(db.markers, []);
+  assert.equal(rows[0].token_last_ok_at ?? null, null, 'a refused push does not prove the token');
+
+  nowIso = '2026-08-01T03:30:00Z'; // 07:30 Dubai, still inside the band
+  apnsAnswersWithError = false;
+  const retryStats = await job.runDigestPass();
+  assert.equal(retryStats.pushed, 1);
+  assert.equal(sent.length, 1, 'the next hour in the band delivers');
+  assert.equal(dateOnlyString(rows[0].last_digest_date), '2026-08-01');
+  assert.ok(rows[0].token_last_ok_at instanceof Date, 'an accepted push records token_last_ok_at');
+});
+
+test('a send with no APNs response (timeout) keeps the claim: the next hour sends nothing', async () => {
+  const rows = [makeDevice()];
+  const db = makeJobDb(rows);
+  let nowIso = '2026-08-01T02:30:00Z';
+  let sendTimesOut = true;
+  const sent = [];
+  const job = createDailyDigestJob({
+    db, getWeather: fakeWeather(), evaluateAll: cannedResults(PERFECT_DAY0),
+    sendPush: async (token, message) => {
+      if (sendTimesOut) throw requestTimeoutError();
+      sent.push({ token, message });
+    },
+    now: () => Date.parse(nowIso),
+  });
+
+  const { result: timedOutStats } = await withConsoleCaptured(() => job.runDigestPass());
+  assert.equal(timedOutStats.failed, 1);
+  assert.equal(dateOnlyString(rows[0].last_digest_date), '2026-08-01', 'delivery is unknown — the claim stays');
+
+  nowIso = '2026-08-01T03:30:00Z';
+  sendTimesOut = false;
+  await job.runDigestPass();
+  assert.equal(sent.length, 0, 'a possible miss, never a second digest');
 });
