@@ -505,10 +505,9 @@ final class TimeItUITests: XCTestCase {
         scrollTo(atCapButton, in: app, maxSwipes: 16)
         XCTAssertTrue(atCapButton.waitForExistence(timeout: 5), "the add slot is still there at the cap")
         attachScreenshot(app, named: "add-slot-at-cap")
-        print("at-cap button label: \(atCapButton.label)")
         XCTAssertFalse(atCapButton.isEnabled, "the add slot is disabled at the cap")
-        XCTAssertTrue(atCapButton.staticTexts["You can have up to 10 Activities."].exists,
-                      "the at-cap slot reads the ruled sentence; it reads: \(atCapButton.label)")
+        XCTAssertEqual(atCapButton.label, "You can have up to 10 Activities.",
+                       "the at-cap slot reads the ruled sentence")
     }
 
     func testBackWalksTheStepsAndKeepsTheDraft() {
