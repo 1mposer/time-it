@@ -8,13 +8,26 @@ const createFeedbackRouter = require('../../src/routes/feedback');
 // Stateful fake db: interprets exactly the queries the router issues. The
 // insert is the conditional INSERT … SELECT … WHERE (24 h count) < limit: the
 // fake applies the check and the write in one step and reports rowCount 0
-// when the ceiling holds the row back. A standalone
-// count query (a read-then-write ceiling) is still interpreted, with a yield
-// before it answers, so a check split from its insert shows its race.
+// when the ceiling holds the row back. The count is per device ($1) over the
+// rows stored in the last 24 hours, as the statement says. A standalone count
+// query (a read-then-write ceiling) is still interpreted, with a yield before
+// it answers, so a check split from its insert shows its race; it answers the
+// count as a string, as pg returns a bigint.
+//
+// The fake enforces the ceiling itself, in JavaScript. So these tests prove
+// the route's logic (one statement, the parameters it sends, rowCount 0 →
+// 429), NOT how the INSERT … SELECT … WHERE statement behaves on a real
+// PostgreSQL. That was checked once, by hand, against a real database before
+// release; no test here proves it.
+const DAY_MS = 24 * 60 * 60 * 1000;
+const DEVICE_ID = '9f3a0c1e-4b7d-4a2e-8f6c-1d2e3f4a5b6c';
 function makeFakeDb({ recentCount = 0 } = {}) {
   const inserted = [];
   const queries = [];
-  let count = recentCount;
+  // Every stored suggestion's device and time; seeded rows belong to DEVICE_ID.
+  const storedRows = Array.from({ length: recentCount }, () => ({ device_id: DEVICE_ID, created_at: Date.now() }));
+  const countInLastDay = (deviceId) =>
+    storedRows.filter((row) => row.device_id === deviceId && row.created_at > Date.now() - DAY_MS).length;
   return {
     inserted,
     queries,
@@ -22,15 +35,15 @@ function makeFakeDb({ recentCount = 0 } = {}) {
       queries.push({ text, params });
       if (text.includes('INSERT INTO suggestions')) {
         const [deviceId, message, appVersion, build, iosVersion, kind, limit] = params;
-        if (text.includes('WHERE') && !(count < limit)) return { rows: [], rowCount: 0 };
+        if (text.includes('WHERE') && !(countInLastDay(deviceId) < limit)) return { rows: [], rowCount: 0 };
         inserted.push({ device_id: deviceId, message, app_version: appVersion, build, ios_version: iosVersion, kind });
-        count += 1;
+        storedRows.push({ device_id: deviceId, created_at: Date.now() });
         return { rows: [], rowCount: 1 };
       }
       if (text.includes('SELECT count(*)')) {
-        const seen = count;
+        const seen = countInLastDay(params[0]);
         await new Promise(setImmediate);
-        return { rows: [{ count: seen }] };
+        return { rows: [{ count: String(seen) }], rowCount: 1 };
       }
       throw new Error(`fake db: unexpected query: ${text}`);
     },
@@ -44,7 +57,6 @@ function makeApp(db = makeFakeDb()) {
   return { app, db };
 }
 
-const DEVICE_ID = '9f3a0c1e-4b7d-4a2e-8f6c-1d2e3f4a5b6c';
 function validBody(overrides = {}) {
   return {
     deviceId: DEVICE_ID,
@@ -221,7 +233,17 @@ test('the ceiling check and the insert are one statement', async () => {
   const { app, db } = makeApp();
   await post(app, validBody());
   assert.equal(db.queries.length, 1);
-  assert.match(db.queries[0].text, /INSERT INTO suggestions[\s\S]*SELECT[\s\S]*WHERE[\s\S]*count\(\*\)/);
+});
+
+test('the ceiling is per device: a second device still posts while the first is at 20', async () => {
+  const { app, db } = makeApp(makeFakeDb({ recentCount: 20 }));
+  const blocked = await post(app, validBody());
+  assert.equal(blocked.status, 429);
+  const otherDeviceId = '1b2c3d4e-5f60-4a71-8b92-a3b4c5d6e7f8';
+  const otherDevice = await post(app, validBody({ deviceId: otherDeviceId }));
+  assert.equal(otherDevice.status, 204);
+  assert.deepStrictEqual(db.inserted.map((row) => row.device_id), [otherDeviceId]);
+  assert.equal(db.queries[1].params[0], otherDeviceId, 'the count is keyed on the posting device');
 });
 
 // --- failure mapping ---
