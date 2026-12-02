@@ -6,8 +6,6 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 
 const { startJobs, jobWeather } = require('../../src/jobs');
 const { createWeatherCache, TTL_MS } = require('../../src/services/weatherCache');
@@ -69,8 +67,41 @@ test('through a real cache, a job read rejects when the provider is down — no 
   await assert.rejects(() => received.digest.getWeather(25.16, 55.21), UpstreamError);
 });
 
-test('the production wiring defaults to the shared cache singleton', () => {
-  const src = fs.readFileSync(path.join(__dirname, '../../src/jobs/index.js'), 'utf8');
-  assert.match(src, /weatherCache\s*=\s*getCachedWeather/);
-  assert.match(src, /getWeather:\s*jobWeather\(weatherCache\)/);
+test('the production wiring defaults to the shared cache singleton: two job reads of one cell make one provider call', async (t) => {
+  // Only global fetch is faked; startJobs runs with its default weatherCache.
+  const originalFetch = global.fetch;
+  const originalApiKey = process.env.API_KEY;
+  t.after(() => {
+    global.fetch = originalFetch;
+    if (originalApiKey === undefined) delete process.env.API_KEY;
+    else process.env.API_KEY = originalApiKey;
+  });
+  process.env.API_KEY = 'test-key';
+  let providerCalls = 0;
+  global.fetch = async () => {
+    providerCalls += 1;
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        timezone: 'Asia/Dubai',
+        hourly: { data: [{ date: '2026-08-01T06:00:00', temperature: 25, humidity: 40, wind: { speed: 10 },
+          precipitation: { total: 0 }, cloud_cover: { total: 10 }, visibility: 10, uv_index: 3 }] },
+        daily: { data: [] },
+      }),
+    };
+  };
+  const received = {};
+  startJobs({
+    schedule: () => {},
+    jobFactories: {
+      createDailyDigestJob: (deps) => { received.digest = deps; return {}; },
+      createPerfectWindowDetectorJob: (deps) => { received.detector = deps; return {}; },
+    },
+  });
+  const digestRead = await received.digest.getWeather(25.16, 55.21);
+  const detectorRead = await received.detector.getWeather(25.16, 55.21);
+  assert.equal(digestRead.timezone, 'Asia/Dubai', 'a real provider-shaped read came back');
+  assert.equal(detectorRead, digestRead, 'the second read is the cached forecast');
+  assert.equal(providerCalls, 1);
 });
