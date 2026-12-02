@@ -2,11 +2,15 @@ import XCTest
 @testable import TimeIt
 
 /// Client-side static metric catalog: a hand-maintained mirror of the backend
-/// LIVE set behind the MetricCatalogProviding swap seam — the drift tripwire
-/// until GET /api/v1/metrics lands (its ADR is unwritten; 0006 is the push ADR).
+/// LIVE set behind the MetricCatalogProviding swap seam, until
+/// GET /api/v1/metrics lands (its ADR is unwritten; 0006 is the push ADR).
+/// The set below is a hand copy too: it fails only when the Swift catalog is
+/// edited, and stays green if the server's live set changes. It is not a
+/// cross-check of the server.
 final class MetricCatalogTests: XCTestCase {
 
-    /// LIVE_METRICS in src/weather/metricCatalog.js — mirror exactly.
+    /// LIVE_METRICS in src/weather/metricCatalog.js, copied by hand — keep
+    /// it in step with that file yourself; nothing here reads it.
     private let backendLiveSet: Set<String> = [
         "temp", "humidity", "windSpeed", "rainFall", "cloudCover",
         "visibility", "uV", "moon", "dustAlert",
@@ -20,7 +24,7 @@ final class MetricCatalogTests: XCTestCase {
 
     func testCatalogKeysAreExactlyTheBackendLiveSet() {
         XCTAssertEqual(Set(catalog.metrics.map(\.key)), backendLiveSet,
-                       "drift tripwire — must mirror LIVE_METRICS in src/weather/metricCatalog.js")
+                       "the Swift catalog must match the hand copy of LIVE_METRICS above")
         XCTAssertEqual(catalog.metrics.count, 9, "no duplicate keys")
     }
 
@@ -73,9 +77,14 @@ final class MetricCatalogTests: XCTestCase {
         }
     }
 
-    func testThresholdabilityFollowsKind() {
-        for descriptor in catalog.metrics {
-            XCTAssertEqual(descriptor.isThresholdable, descriptor.kind != .displayOnly)
-        }
+    /// Written out, not re-derived from `kind`: the moon phase is the one
+    /// display-only metric (the server rejects a threshold on it), the flag
+    /// and every number can be judged.
+    func testOnlyTheMoonPhaseCannotBeThresholded() {
+        let thresholdableKeys = Set(catalog.metrics.filter(\.isThresholdable).map(\.key))
+
+        XCTAssertEqual(thresholdableKeys, ["temp", "humidity", "windSpeed", "rainFall", "cloudCover",
+                                           "visibility", "uV", "dustAlert"])
+        XCTAssertFalse(catalog.metrics.first { $0.key == "moon" }?.isThresholdable ?? true)
     }
 }

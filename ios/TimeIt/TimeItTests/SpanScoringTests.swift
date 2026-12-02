@@ -173,8 +173,6 @@ final class SpanScoringTests: XCTestCase {
 
     func testRowTwoIsOneConstantHeightRowUnderTheLine() {
         typealias L = Theme.Detail
-        XCTAssertEqual(L.spanRowHeight, 28, "the capsule's height; every row-2 state shares it")
-        XCTAssertEqual(L.spanCapsulePadding, 12)
         XCTAssertEqual(L.rowColumnHeight(hasLine: true, hasSpanRow: true),
                        L.rowColumnHeight(hasLine: true) + L.rowToLine + L.spanRowHeight)
         XCTAssertEqual(L.rowColumnHeight(hasLine: false, hasSpanRow: true), L.pillHeight,
@@ -191,18 +189,17 @@ final class SpanScoringTests: XCTestCase {
         XCTAssertEqual(L.heroHeight(hasLine: true, hasSpanRow: true),
                        L.heroInset + L.rowColumnTop(hasLine: true)
                            + L.rowColumnHeight(hasLine: true, hasSpanRow: true) + L.heroBottom)
-        XCTAssertEqual(L.rowColumnTop(hasLine: true), 17)
     }
 
     func testHeroHeightsOnTheRangeAwayAndScored() {
         typealias L = Theme.Detail
-        XCTAssertEqual(L.heroHeight(hasLine: true), 122, "on the Range: the ring column (90) is taller")
-        XCTAssertEqual(L.heroHeight(hasLine: true, hasSpanRow: false), 122,
+        XCTAssertEqual(L.heroHeight(hasLine: true), L.heroInset + L.ringColumnHeight + L.heroBottom,
+                       "on the Range: the ring column is the taller")
+        XCTAssertEqual(L.heroHeight(hasLine: true, hasSpanRow: false), L.heroHeight(hasLine: true),
                        "away on an all-gone span: no row 2, nothing to score")
-        // Away with the capsule — and scored / failure, which reuse row 2:
-        // 16 + 17 + 24 + 8 + 24 + 8 + 28 + 16.
-        XCTAssertEqual(L.heroHeight(hasLine: true, hasSpanRow: true), 141)
-        XCTAssertEqual(L.ringColumnHeight, 90, "no caption under the word any more")
+        // Away with the capsule — and scored / failure, which reuse row 2.
+        XCTAssertGreaterThan(L.heroHeight(hasLine: true, hasSpanRow: true), L.heroHeight(hasLine: true),
+                             "row 2 makes the hero taller")
     }
 
     // MARK: The view model's call
@@ -225,7 +222,8 @@ final class SpanScoringTests: XCTestCase {
         let vm = DashboardViewModel(api: service,
                                     locationProvider: FakeLocationProvider(location: CLLocation(latitude: 25.2, longitude: 55.27)),
                                     store: ActivityStore(defaults: defaults, seeds: Fixtures.liveSeeds),
-                                    preferences: PreferencesStore(defaults: defaults))
+                                    preferences: PreferencesStore(defaults: defaults),
+                                    passedDays: PassedDayStore(defaults: defaults))
         await vm.loadForecast()
         return vm
     }
@@ -281,7 +279,8 @@ final class SpanScoringTests: XCTestCase {
         let vm = DashboardViewModel(api: service,
                                     locationProvider: FakeLocationProvider(),
                                     store: ActivityStore(defaults: defaults, seeds: Fixtures.liveSeeds),
-                                    preferences: PreferencesStore(defaults: defaults))
+                                    preferences: PreferencesStore(defaults: defaults),
+                                    passedDays: PassedDayStore(defaults: defaults))
         let result = await vm.scoreSpan(for: Fixtures.liveSeeds[0], span: 3..<7)
         XCTAssertNil(result)
         XCTAssertEqual(service.fetchCount, 0)

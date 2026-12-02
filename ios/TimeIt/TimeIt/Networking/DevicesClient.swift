@@ -1,9 +1,5 @@
 import Foundation
 
-/// The devices-route client (`PUT`/`DELETE /api/v1/devices/:deviceId`, and
-/// the erase route `DELETE /api/v1/devices/:deviceId/data`).
-/// Success is `204` (no body) — nothing to decode; non-OK statuses map like
-/// APIClient's (502 = provider failure, anything else a server error).
 /// Why a "Delete my data" call failed, as far as the phone can know. The
 /// two cases exist because they deserve different words on screen: only
 /// the first may say "Nothing was deleted".
@@ -35,6 +31,11 @@ enum DataEraseError: Error, Equatable {
     }
 }
 
+/// The devices-route client (`PUT`/`DELETE /api/v1/devices/:deviceId`, and
+/// the erase route `DELETE /api/v1/devices/:deviceId/data`).
+/// Success is `204` (no body) — nothing to decode; for the PUT and DELETE,
+/// non-OK statuses map like APIClient's (502 = provider failure, anything
+/// else a server error). The erase call has its own rules (below).
 actor DevicesClient: DeviceSnapshotSending, DeviceDataErasing {
     static let shared = DevicesClient()
 

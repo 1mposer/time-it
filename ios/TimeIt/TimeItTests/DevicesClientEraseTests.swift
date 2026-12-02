@@ -93,9 +93,11 @@ final class DevicesClientEraseTests: XCTestCase {
     func testEveryAnswerButA204IsProvenNotErased() async {
         let answers: [(status: Int, headers: [String: String], body: String)] = [
             (200, [:], "<html>Sign in to the Wi-Fi</html>"),
-            (400, [:], Self.serverErrorBody("deviceId must be a UUID")),
+            // The route's validation 400 names the field, like every `400`.
+            (400, [:], #"{"errors":[{"path":"deviceId","message":"deviceId must be a UUID"}]}"#),
             (429, ["Retry-After": "60"], Self.serverErrorBody("Too many requests — try again shortly")),
             (500, [:], Self.serverErrorBody("Internal server error")),
+            (502, [:], Self.serverErrorBody("Weather data unavailable")),
         ]
         for answer in answers {
             let error = await erase(status: answer.status, headers: answer.headers, body: answer.body)

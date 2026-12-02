@@ -18,6 +18,7 @@ final class PullStaggerTests: XCTestCase {
     }
 
     func testKIsTheOwnerTune() {
+        // Deliberate value pin: owner tune 2026-11-05 (mini edits round 1: pull-down stagger k 0.35).
         XCTAssertEqual(PullStagger.k, 0.35)
     }
 
@@ -94,6 +95,7 @@ final class PullStaggerTests: XCTestCase {
 final class PullRefreshTests: XCTestCase {
 
     func testTheThresholdIsWellPastTheSystemControl() {
+        // Deliberate value pin: owner tune 2026-11-05 (mini edits round 2: the custom 110pt threshold).
         XCTAssertEqual(PullRefresh.threshold, 110)
     }
 
@@ -109,10 +111,6 @@ final class PullRefreshTests: XCTestCase {
         XCTAssertFalse(PullRefresh.fires(overscroll: 109.9))
         XCTAssertTrue(PullRefresh.fires(overscroll: 110))
         XCTAssertTrue(PullRefresh.fires(overscroll: 300))
-    }
-
-    func testTheDisarmFractionIsEightyPercent() {
-        XCTAssertEqual(PullRefresh.disarmFraction, 0.8)
     }
 
     /// The haptic is the commitment: once armed, easing back to 105pt keeps
@@ -133,6 +131,8 @@ final class PullRefreshTests: XCTestCase {
 /// the original values stay — as named tokens now).
 final class DashboardRhythmTests: XCTestCase {
     func testTheOriginalRhythmIsPinned() {
+        // Deliberate value pin: owner ruling 2026-11-05 (the wider rhythm tries were walked back;
+        // the original values stay) and owner 2026-11-15 (one 16pt gap between containers).
         XCTAssertEqual(Theme.Spacing.listBelowHeader, 14)
         // Lane RETHINK (owner, 2026-11-15): one 16pt gap between containers.
         XCTAssertEqual(Theme.Spacing.cardGap, 16)

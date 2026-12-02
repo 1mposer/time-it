@@ -60,8 +60,8 @@ actor APIClient: RatingFetching {
     }
 
     /// `Retry-After` as whole seconds, the form the server sends. An
-    /// HTTP-date or anything else reads as absent. Shared with the devices
-    /// client's erase call.
+    /// HTTP-date or anything else reads as absent. Only the rating call
+    /// reads it; the erase call treats a 429 like any other refusal.
     static func retryAfterSeconds(_ response: HTTPURLResponse) -> TimeInterval? {
         guard let value = response.value(forHTTPHeaderField: "Retry-After"),
               let seconds = Int(value.trimmingCharacters(in: .whitespaces)),

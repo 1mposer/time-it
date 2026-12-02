@@ -50,18 +50,44 @@ final class DataEraseFlowTests: XCTestCase {
     private var cancellables: Set<AnyCancellable> = []
     private let nowDate = Date(timeIntervalSince1970: 1_755_400_000)
 
+    /// Every stored key that holds data about the user: the wipe must leave
+    /// none of them behind. (The install id lives in the Keychain, checked
+    /// separately.)
+    private static let wipedDefaultsKeys: [String] = [
+        ActivityStore.storageKey,
+        ActivityStore.recoveryKey,
+        PreferencesStore.homeLocationKey,
+        PreferencesStore.lastResolvedLocationKey,
+        PreferencesStore.timezoneWarnedHomeKey,
+        PreferencesStore.collapsedCardsKey,
+        PreferencesStore.exploreModeKey,
+        PassedDayStore.storageKey,
+        DeviceRegistration.enabledKey,
+        DeviceRegistration.lastSentTokenKey,
+        DeviceRegistration.lastUpsertAtKey,
+        DeviceRegistration.pendingDeleteKey,
+    ]
+
     /// What a wipe keeps: display settings and app-state markers that say
-    /// nothing about the user.
-    private static let keptDefaultsKeys: Set<String> = [
-        PreferencesStore.windSpeedUnitKey,
-        PreferencesStore.appearanceKey,
-        PreferencesStore.pushCalloutDismissedKey,
-        PreferencesStore.openingSeenKey,
+    /// nothing about the user. Each is seeded by `seedEverything()` with a
+    /// non-default value, so "kept" means the seeded value is still stored.
+    private func assertKeptSettingsSurvive(file: StaticString = #filePath, line: UInt = #line) {
+        let reloadedPreferences = PreferencesStore(defaults: defaults)
+        XCTAssertEqual(reloadedPreferences.windSpeedUnit, .knots, "Units", file: file, line: line)
+        XCTAssertEqual(reloadedPreferences.appearance, .dark, "Appearance", file: file, line: line)
+        XCTAssertTrue(reloadedPreferences.pushCalloutDismissed, "callout dismissed marker", file: file, line: line)
         // Whether the push callout is folded to its bell: a UI marker for
         // the dashboard, not data about the person, so the wipe keeps it.
-        PreferencesStore.pushCalloutRestingKey,
-        ActivityStore.build10PurgeKey,
-    ]
+        XCTAssertTrue(reloadedPreferences.pushCalloutResting, "callout resting marker", file: file, line: line)
+        XCTAssertTrue(reloadedPreferences.hasSeenOpening, "opening seen marker", file: file, line: line)
+        XCTAssertTrue(defaults.bool(forKey: ActivityStore.build10PurgeKey), "build-10 purge marker", file: file, line: line)
+    }
+
+    private func assertEveryUserKeyIsGone(file: StaticString = #filePath, line: UInt = #line) {
+        for wipedKey in Self.wipedDefaultsKeys {
+            XCTAssertNil(defaults.object(forKey: wipedKey), "\(wipedKey) is left in storage", file: file, line: line)
+        }
+    }
 
     override func setUp() {
         super.setUp()
@@ -171,6 +197,10 @@ final class DataEraseFlowTests: XCTestCase {
         XCTAssertEqual(api.puts.count, 1, "fixture: the install has synced once")
         XCTAssertNotNil(defaults.object(forKey: DeviceRegistration.lastSentTokenKey))
         XCTAssertNotNil(defaults.object(forKey: DeviceRegistration.lastUpsertAtKey))
+        // So "gone after the wipe" can never pass for a key that was never there.
+        for wipedKey in Self.wipedDefaultsKeys {
+            XCTAssertNotNil(defaults.object(forKey: wipedKey), "fixture: \(wipedKey) is seeded")
+        }
         return registration
     }
 
@@ -207,8 +237,8 @@ final class DataEraseFlowTests: XCTestCase {
         await flow.confirmErase()
 
         XCTAssertTrue(flow.hasErased)
-        XCTAssertEqual(Set(storedDefaults.keys), Self.keptDefaultsKeys,
-                       "only display settings and app markers survive in storage")
+        assertEveryUserKeyIsGone()
+        assertKeptSettingsSurvive()
         XCTAssertTrue(store.activities.isEmpty, "Activities, the dormant one included")
         XCTAssertNil(preferences.homeLocation)
         XCTAssertNil(preferences.lastResolvedLocation)
@@ -244,7 +274,8 @@ final class DataEraseFlowTests: XCTestCase {
         await refresh.value
         for _ in 0..<20 { await Task.yield() }
 
-        XCTAssertEqual(Set(storedDefaults.keys), Self.keptDefaultsKeys)
+        assertEveryUserKeyIsGone()
+        assertKeptSettingsSurvive()
         XCTAssertNil(forecastCache.entry(for: "25.08,55.14"))
         XCTAssertNil(preferences.lastResolvedLocation)
         XCTAssertNil(viewModel.forecast, "the dashboard is back to its first-launch state")
@@ -284,6 +315,27 @@ final class DataEraseFlowTests: XCTestCase {
         XCTAssertEqual(registration.installId, newInstallId)
         XCTAssertEqual(installIdWhenTheActivitiesCleared, newInstallId,
                        "the new id is stored first, then the stores clear")
+    }
+
+    /// The old install's APNs token is forgotten with the rest of the push
+    /// state: turning push back on after the erase waits for the token APNs
+    /// delivers to the new install instead of sending the old one at once.
+    func testReEnablingPushAfterTheEraseWaitsForAFreshToken() async throws {
+        let registration = try await seedEverything()
+        await makeFlow(registration).confirmErase()
+        XCTAssertEqual(api.puts.count, 1, "fixture: only the seed's own sync so far")
+        preferences.homeLocation = SavedLocation(name: "Abu Dhabi", lat: 24.45, lon: 54.38)
+
+        let outcome = await registration.requestEnable()
+        await registration.awaitPendingOperations()
+
+        XCTAssertEqual(outcome, .enabled)
+        XCTAssertEqual(api.puts.count, 1, "nothing is sent before a token arrives for the new install")
+        registration.updateAPNsToken("ddeeff11")
+        await registration.awaitPendingOperations()
+        XCTAssertEqual(api.puts.count, 2)
+        XCTAssertEqual(api.puts.last?.deviceId, registration.installId)
+        XCTAssertEqual(api.puts.last?.body.apnsToken, "ddeeff11")
     }
 
     func testNoDevicePutIsSentDuringOrAfterTheWipe() async throws {
@@ -469,8 +521,8 @@ final class DataEraseFlowTests: XCTestCase {
         store.add(padel())
         api.releaseHeldErase()
         await erase.value
-        await registration.awaitPendingOperations()
-        registration.updateAPNsToken("aabbcc00")  // the re-registration's token, deduped
+        // No token receipt here: the failed erase itself must send the
+        // change it held, without waiting for anything else to flush it.
         await registration.awaitPendingOperations()
 
         XCTAssertEqual(api.log, ["put", "erase", "put"], "held during the call, sent once it failed")
@@ -488,6 +540,10 @@ final class DataEraseFlowTests: XCTestCase {
         XCTAssertTrue(flow.isConfirmationPresented, "the row asks first")
         flow.cancelErase()
         await registration.awaitPendingOperations()
+        // An erase wrongly started from Cancel in its own Task would not be
+        // tracked by the registration: give such a task time to run (and
+        // reach the fake) before asserting nothing was sent.
+        try await Task.sleep(nanoseconds: 100_000_000)
 
         XCTAssertFalse(flow.isConfirmationPresented)
         XCTAssertTrue(api.erases.isEmpty, "nothing is sent")

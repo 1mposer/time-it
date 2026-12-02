@@ -1,0 +1,59 @@
+{
+  "lat": 25.1627,
+  "lon": 55.2077,
+  "activities": [
+    {
+      "id": "cycling",
+      "label": "Cycling",
+      "displayMetrics": [
+        "temp",
+        "windSpeed",
+        "rainFall",
+        "uV"
+      ],
+      "thresholds": {
+        "temp": {
+          "min": 15,
+          "max": 32,
+          "required": true
+        },
+        "windSpeed": {
+          "max": 25,
+          "required": false
+        },
+        "rainFall": {
+          "max": 0.2,
+          "required": true
+        },
+        "uV": {
+          "max": 8,
+          "required": false
+        }
+      }
+    },
+    {
+      "id": "fishing-lite",
+      "label": "Fishing Lite",
+      "displayMetrics": [
+        "temp",
+        "windSpeed",
+        "cloudCover"
+      ],
+      "thresholds": {
+        "temp": {
+          "min": 12,
+          "max": 36,
+          "required": true
+        },
+        "windSpeed": {
+          "max": 25,
+          "required": true
+        },
+        "cloudCover": {
+          "max": 80,
+          "required": false
+        }
+      }
+    }
+  ]
+}

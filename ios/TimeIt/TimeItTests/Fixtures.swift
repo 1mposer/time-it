@@ -3,6 +3,7 @@ import Foundation
 
 // Shared test fixtures. JSON shapes mirror the backend contract in CLAUDE.md
 // ("API response contract") — field names and optionality must not drift from it.
+// Every day carries `score` as its last key, as the server always sends it.
 enum Fixtures {
 
     static func hourJSON(index: Int,
@@ -35,21 +36,22 @@ enum Fixtures {
     }
 
     static let windowedDayJSON = """
-    { "dayIndex": 0, "rating": "perfect", "startIndex": 3, "endIndex": 9, "duration": 6 }
+    { "dayIndex": 0, "rating": "perfect", "startIndex": 3, "endIndex": 9, "duration": 6, "score": 88 }
     """
 
     static let nullDayJSON = """
-    { "dayIndex": 1, "rating": null }
+    { "dayIndex": 1, "rating": null, "score": 14 }
     """
 
-    /// An activity whose days[] has `count` entries: day 0 windowed ("perfect"),
-    /// day 2 windowed ("good", global indices > 24), the rest null.
+    /// An activity whose days[] has `count` entries: day 0 windowed ("perfect",
+    /// score 88), day 2 windowed ("good", global indices > 24, score 61), the
+    /// rest null (score 1, the floor).
     static func activityJSON(id: String = "cycling", label: String = "Cycling", dayCount: Int) -> String {
         let days = (0..<dayCount).map { i -> String in
             switch i {
-            case 0: return #"{ "dayIndex": 0, "rating": "perfect", "startIndex": 3, "endIndex": 9, "duration": 6 }"#
-            case 2: return #"{ "dayIndex": 2, "rating": "good", "startIndex": 52, "endIndex": 55, "duration": 3 }"#
-            default: return #"{ "dayIndex": \#(i), "rating": null }"#
+            case 0: return #"{ "dayIndex": 0, "rating": "perfect", "startIndex": 3, "endIndex": 9, "duration": 6, "score": 88 }"#
+            case 2: return #"{ "dayIndex": 2, "rating": "good", "startIndex": 52, "endIndex": 55, "duration": 3, "score": 61 }"#
+            default: return #"{ "dayIndex": \#(i), "rating": null, "score": 1 }"#
             }
         }.joined(separator: ",\n")
         return """

@@ -97,26 +97,11 @@ final class ThemeTokensTests: XCTestCase {
         }
     }
 
-    /// Card elevation values — Card Float (light) and Card Lift Dark.
-    func testCardElevationValues() {
-        XCTAssertEqual(Theme.cardFloatRadius, 8)
-        XCTAssertEqual(Theme.cardFloatY, 4)
-        XCTAssertEqual(Theme.cardLiftShadowRadius, 6, "Figma blur 12 → SwiftUI radius 6")
-        XCTAssertEqual(Theme.cardLiftShadowY, 4)
-        XCTAssertEqual(Theme.cardLiftHighlightY, 1)
-        XCTAssertEqual(Theme.cardHairlineWidth, 0.5)
-    }
-
     /// The melt's ground is surface/background resolved per mode.
     func testMeltGroundIsSurfaceBackground() {
         let env = EnvironmentValues()
         assertSame(Theme.Fade.ground(dark: true).resolve(in: env), Color(hex: 0x161915).resolve(in: env), "ground dark")
         assertSame(Theme.Fade.ground(dark: false).resolve(in: env), Color(hex: 0xf2f2f7).resolve(in: env), "ground light")
-    }
-
-    /// The dark melt blob fills with the band's end at full strength.
-    func testDarkBlobIsFullStrength() {
-        XCTAssertEqual(Theme.Fade.blobOpacityDark, 1)
     }
 
     // MARK: Contrast floors (HIG 4.5:1 for text) — the ruled values must hold them

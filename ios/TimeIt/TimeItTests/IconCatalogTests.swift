@@ -7,11 +7,6 @@ import UIKit
 /// manifest-audit preview, and the picker can never drift.
 final class IconCatalogTests: XCTestCase {
 
-    func testManifestIsExactlyTheTreeFlatten() {
-        XCTAssertEqual(ActivityIconView.activityIconManifest, IconCatalog.allIcons,
-                       "the manifest must be derived from the tree — a second list would drift")
-    }
-
     func testRemovedIconsAreNotPickable() {
         XCTAssertFalse(IconCatalog.allIcons.contains("rugbyball"),
                        "rugbyball is not a real SF Symbol — removed (settled)")

@@ -99,10 +99,15 @@ final class ActivityStoreTests: XCTestCase {
 
     func testNoOpDeleteDoesNotPersist() {
         let store = makeStore(seeds: [makeActivity(label: "Padel")])
+        // A marker in storage that any write by the store would overwrite.
+        let untouchedStorageSentinel = Data("sentinel".utf8)
+        defaults.set(untouchedStorageSentinel, forKey: ActivityStore.storageKey)
 
         store.delete(id: "ghost")
 
         XCTAssertEqual(store.activities.count, 1, "nothing was removed")
+        XCTAssertEqual(defaults.data(forKey: ActivityStore.storageKey), untouchedStorageSentinel,
+                       "a delete that removes nothing writes nothing")
     }
 
     // MARK: launch purge — template-removal cleanup of existing installs
@@ -277,9 +282,15 @@ final class ActivityStoreTests: XCTestCase {
         XCTAssertFalse(store.canMove(id: "zzz", by: 1))
         XCTAssertTrue(store.canMove(id: "a", by: 1))
 
+        // A marker in storage that any write by the store would overwrite.
+        let untouchedStorageSentinel = Data("sentinel".utf8)
+        defaults.set(untouchedStorageSentinel, forKey: ActivityStore.storageKey)
+
         store.move(id: "a", by: -1)
         store.move(id: "b", by: 1)
         store.move(id: "zzz", by: 1)
         XCTAssertEqual(store.activities.map(\.id), ["a", "b"])
+        XCTAssertEqual(defaults.data(forKey: ActivityStore.storageKey), untouchedStorageSentinel,
+                       "a move that changes nothing writes nothing")
     }
 }

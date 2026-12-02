@@ -131,10 +131,15 @@ final class DayScoreDecodingTests: XCTestCase {
         XCTAssertEqual(forecast.activities[0].days[0].score, 86)
     }
 
-    /// The whole existing fixture carries no `score` at all — the decode must
-    /// stay green, proving the field is genuinely additive.
+    /// A whole response with no `score` anywhere (a server from before
+    /// ADR-0011) — the decode must stay green, proving the field is
+    /// genuinely additive. The shared fixture now carries scores, as the
+    /// server does, so they are stripped here.
     func testTheScorelessFixtureStillDecodes() throws {
-        let forecast = try Fixtures.decodeForecast()
+        let scoreless = Fixtures.forecastResponseJSON()
+            .replacingOccurrences(of: #", "score": [0-9]+"#, with: "", options: .regularExpression)
+        XCTAssertFalse(scoreless.contains("score"), "fixture: every score is stripped")
+        let forecast = try JSONDecoder().decode(ForecastResponse.self, from: Data(scoreless.utf8))
         XCTAssertEqual(forecast.activities.count, 2)
         XCTAssertTrue(forecast.activities[0].days.allSatisfy { $0.score == nil })
     }

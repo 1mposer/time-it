@@ -52,9 +52,8 @@ final class DynamicTypeHeroLayoutTests: XCTestCase {
 
     func testTheStandardSetIsTodaysConstants() {
         let standard = L.HeroMetrics.standard
-        XCTAssertEqual(standard.wordHeight, L.wordHeight)
-        XCTAssertEqual(standard.lineHeight, L.lineHeight)
-        XCTAssertEqual(standard.spanRowHeight, L.spanRowHeight)
+        // The hero's heights at today's text sizes, pinned here only (the
+        // other hero tests assert their own rule, not these numbers).
         XCTAssertEqual(L.scaledRingColumnHeight(standard), L.ringColumnHeight)
         XCTAssertEqual(L.heroHeight(hasLine: true, metrics: standard), 122)
         XCTAssertEqual(L.heroHeight(hasLine: true, hasSpanRow: true, metrics: standard), 141)
