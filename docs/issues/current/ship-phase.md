@@ -68,6 +68,11 @@
 35. App Privacy (the app's privacy file and the store form agree; every type "App Functionality", not linked, no tracking): Activity profiles are declared as Other User Content; Product Interaction is removed; Other Diagnostic Data is added for the app/build/iOS version sent with a suggestion; the notification address is covered by Device ID; Coarse Location unchanged.
 36. Store forms: not a trader in the EU for 1.0; every country Apple offers except China mainland; manual release after approval; third-party content with rights held (the credit row); age rating 4+; accessibility labels skipped for 1.0. The field-by-field sheet is kept outside the repo by the App Store Connect session.
 37. The "Activity limit reached" wording (ruling 21) is built; the alert's second line is still the owner's to word.
+38. Store categories (2026-12-02, via the store-text page): the secondary category stays Health & Fitness, and Apple's "regulated medical device" question is answered **No**.
+39. Promotional text: "Set the weather you need for cycling, running, stargazing or anything else. Time it reads the 7-day forecast and shows your best hours."
+40. Keywords: `outdoor,cycling,running,stargazing,hiking,forecast,hourly,wind,UV,rain,planner,fishing,golf,picnic`
+41. Store description: approved — ruling 32's opening paragraph plus the drafted body, with "an alert when a Perfect window opens" (matching the app's own Settings wording). The exact text is entered in App Store Connect.
+42. Availability: also "automatically available in future App Store countries or regions"; China mainland stays excluded.
 
 ## 2. The Release Captain
 
