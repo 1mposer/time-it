@@ -10,10 +10,24 @@
 
 const { Pool } = require('pg');
 
+// A connection attempt gives up after 5 s; an idle client is closed after 30 s.
+const CONNECTION_TIMEOUT_MS = 5000;
+const IDLE_TIMEOUT_MS = 30000;
+
 let pool;
 function getPool() {
   if (!pool) {
-    pool = new Pool({ connectionString: process.env.DATABASE_URL });
+    pool = new Pool({
+      connectionString: process.env.DATABASE_URL,
+      connectionTimeoutMillis: CONNECTION_TIMEOUT_MS,
+      idleTimeoutMillis: IDLE_TIMEOUT_MS,
+    });
+    // An idle client's error is emitted on the pool; without a listener Node
+    // would throw it. Log it — the pool drops that client and opens a new one
+    // on the next query.
+    pool.on('error', (err) => {
+      console.error(`database pool error: ${err.code ?? 'no code'} ${err.message}`);
+    });
   }
   return pool;
 }
