@@ -514,14 +514,16 @@ final class TimeItUITests: XCTestCase {
     }
 
     /// Owner ruling 21: at the soft cap the add slot reads "You can have up
-    /// to 10 Activities." and stays disabled. (The matching alert title is
-    /// only shown when an add is refused with the sheet already open — not
-    /// reachable from one iPhone scene, so it is not driven here.)
-    func testAtTheSoftCapTheAddButtonReadsTheLimitSentenceAndIsDisabled() {
+    /// to 10 Activities.", drawn dimmed. Owner ruling 49: tapping it raises
+    /// the limit alert, whose message is "Delete one to add another." OK
+    /// opens no wizard and the list stays full. Below the cap the same tap
+    /// opens the wizard (every add on the way to the cap goes through it).
+    func testAtTheSoftCapTheAddSlotRaisesTheLimitAlert() {
         let app = launchApp()
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
 
         // The seed holds two Activities; eight more reach the cap of 10.
+        // Each add taps the slot below the cap and asserts the wizard opens.
         let seededActivityCount = 2
         let softCap = 10
         for activityNumber in (seededActivityCount + 1)...softCap {
@@ -531,10 +533,24 @@ final class TimeItUITests: XCTestCase {
         let atCapButton = app.buttons["addActivityCard"]
         scrollTo(atCapButton, in: app, maxSwipes: 16)
         XCTAssertTrue(atCapButton.waitForExistence(timeout: 5), "the add slot is still there at the cap")
-        attachScreenshot(app, named: "add-slot-at-cap")
-        XCTAssertFalse(atCapButton.isEnabled, "the add slot is disabled at the cap")
         XCTAssertEqual(atCapButton.label, "You can have up to 10 Activities.",
                        "the at-cap slot reads the ruled sentence")
+        let slotBeforeTheTap = atCapButton.screenshot()
+        attachElementScreenshot(slotBeforeTheTap, named: "add-slot-at-cap-before-tap")
+
+        atCapButton.tap()
+
+        let limitAlert = app.alerts["You can have up to 10 Activities."]
+        XCTAssertTrue(limitAlert.waitForExistence(timeout: 5), "a tap at the cap raises the limit alert")
+        XCTAssertTrue(limitAlert.staticTexts["Delete one to add another."].exists, "with the ruled second line")
+        XCTAssertEqual(limitAlert.buttons.count, 1)
+        limitAlert.buttons["OK"].tap()
+
+        XCTAssertTrue(limitAlert.waitForNonExistence(timeout: 3))
+        XCTAssertFalse(app.textFields["editor.name"].waitForExistence(timeout: 2), "OK opens no wizard")
+        XCTAssertEqual(atCapButton.label, "You can have up to 10 Activities.",
+                       "still 10 Activities: the slot still reads the limit")
+        attachElementScreenshot(atCapButton.screenshot(), named: "add-slot-at-cap-after-alert")
     }
 
     func testBackWalksTheStepsAndKeepsTheDraft() {
@@ -1754,6 +1770,15 @@ final class TimeItUITests: XCTestCase {
                                          file: file, line: line)
             }
         }
+    }
+
+    /// Keeps one element's screenshot in the test result, for a by-eye
+    /// before/after comparison.
+    private func attachElementScreenshot(_ screenshot: XCUIScreenshot, named name: String) {
+        let attachment = XCTAttachment(screenshot: screenshot)
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 
     private func attachScreenshot(_ app: XCUIApplication, named name: String) {

@@ -1,9 +1,9 @@
 import Foundation
 
 /// The words shown when the Activity list is full: the add slot's label at
-/// the cap, and the alert shown if an add is refused because the list filled
-/// up while the editor was open. Kept here, without a view, so a unit test
-/// can pin them.
+/// the cap, and the alert a tap on that slot raises (also shown if a save is
+/// refused because the list filled up while the editor was open). Kept here,
+/// without a view, so a unit test can pin them.
 enum ActivityCapCopy {
     /// The alert's title, and the add slot's label once the list is full.
     static let limitSentence = "You can have up to \(ActivityStore.softCap) Activities."
