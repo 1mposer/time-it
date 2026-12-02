@@ -55,6 +55,18 @@ struct UITestDevicesAPI: DeviceSnapshotSending {
     func deleteDevice(deviceId: String) async throws {}
 }
 
+/// Deterministic erase route for XCUI: a 204, or a 500 under
+/// UITEST_ERASE_FAIL — "Delete my data" needs no server.
+struct UITestEraseAPI: DeviceDataErasing {
+    let fails: Bool
+
+    func eraseDeviceData(deviceId: String) async throws {
+        if fails {
+            throw APIError.serverError(statusCode: 500)
+        }
+    }
+}
+
 /// Deterministic feedback route for XCUI: succeeds, or throws a 500 under
 /// UITEST_FEEDBACK_FAIL.
 struct UITestFeedbackAPI: SuggestionSending {

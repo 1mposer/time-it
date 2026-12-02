@@ -8,11 +8,14 @@ final class StubURLProtocol: URLProtocol {
     static var headers: [String: String] = [:]
     static var body = Data()
     static var lastRequestBody: Data?
+    /// The last request as the stub saw it — URL, method, timeout.
+    static var lastRequest: URLRequest?
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
+        Self.lastRequest = request
         Self.lastRequestBody = request.httpBody ?? request.httpBodyStream.map(Self.read)
         let response = HTTPURLResponse(url: request.url!, statusCode: Self.statusCode,
                                        httpVersion: "HTTP/1.1", headerFields: Self.headers)!

@@ -122,4 +122,18 @@ final class ForecastCacheTests: XCTestCase {
         XCTAssertNil(cache.entry(for: "k"))
         XCTAssertNil(ForecastCache(fileURL: fileURL).entry(for: "k"))
     }
+
+    /// "Delete my data" clears the saved forecast through its own handle on
+    /// the file, while the dashboard holds another one with the entry in
+    /// memory — that copy must not survive (or be written back from).
+    func testClearThroughOneHandleEmptiesAnotherHandleOnTheSameFile() throws {
+        let dashboardHandle = ForecastCache(fileURL: fileURL)
+        dashboardHandle.store(ForecastCacheEntry(key: "k", fetchedAt: fetchedAt,
+                                                 response: try wireResponse(), fingerprints: [:]))
+        XCTAssertNotNil(dashboardHandle.entry(for: "k"))
+
+        ForecastCache(fileURL: fileURL).clear()
+
+        XCTAssertNil(dashboardHandle.entry(for: "k"), "the in-memory copy goes with the file")
+    }
 }
