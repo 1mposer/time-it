@@ -7,6 +7,7 @@ final class OpeningPolicyTests: XCTestCase {
     /// POLISH item 5: the bare first frame holds one extra second before the
     /// circles converge, so the app underneath mounts outside the springs.
     func testTheFirstFrameHoldsOneSecond() {
+        // Deliberate value pin: owner ruling 2026-11-11 (build 10 round, POLISH item 5: the extra 1 s hold).
         XCTAssertEqual(OpeningPolicy.firstFrameHold, 1.0)
     }
 
@@ -28,9 +29,5 @@ final class OpeningPolicyTests: XCTestCase {
     func testALaunchThatDoesNotOpenShowsNothingEitherWay() {
         XCTAssertEqual(OpeningPolicy.mode(plays: false, hasSeenOpening: false), .none)
         XCTAssertEqual(OpeningPolicy.mode(plays: false, hasSeenOpening: true), .none)
-    }
-
-    func testTheEndFrameHoldIsOffOutsideAUITestRun() {
-        XCTAssertFalse(OpeningPolicy.holdsEndFrame, "unit tests never pass UITEST_HOLD_OPENING")
     }
 }

@@ -56,7 +56,8 @@ final class ForecastCacheTests: XCTestCase {
         XCTAssertEqual(days[0].duration, 6)
         XCTAssertNil(days[1].rating)
         XCTAssertNil(days[1].startIndex, "a null day keeps its window keys absent")
-        XCTAssertNil(days[1].score)
+        XCTAssertEqual(days[1].score, 1, "and keeps its score")
+        XCTAssertEqual(days[0].score, 88)
         XCTAssertEqual(days[2].rating, .unknown("superb"), "an unknown verdict round-trips as itself")
         let hours = reloaded.response.hours
         XCTAssertEqual(hours.count, 3)

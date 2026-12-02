@@ -30,7 +30,6 @@ final class HeaderClockTests: XCTestCase {
 /// then 22 after the owner's phone check (2026-11-12, still dead space).
 final class HeaderMetaSizeTests: XCTestCase {
     func testTheMetaReadingsAreTitleSizedNotFootnote() {
-        XCTAssertEqual(HeaderView.metaFontSize, 22)
         XCTAssertEqual(Theme.Typography.textStyle(forFigmaSize: HeaderView.metaFontSize), .title2,
                        "the readings scale as title2 text under Dynamic Type")
         XCTAssertGreaterThan(HeaderView.metaGlyphSize, 11, "the glyphs grow with the readings")

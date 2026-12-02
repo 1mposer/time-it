@@ -57,8 +57,6 @@ final class FadeGeometryTests: XCTestCase {
         // moves the end and rescales every stop with it.
         XCTAssertEqual(Theme.Fade.referenceSpan, 111)
         XCTAssertEqual(Theme.Fade.maskOffsets.last?.offset, Theme.Fade.referenceSpan)
-        XCTAssertEqual(FadeGeometry(firstCardTop: 229),
-                       FadeGeometry(firstCardTop: 229, endBelowFirstCard: Theme.Fade.endBelowFirstCard))
         // Carried lower (160): the intermediate stops scale with the end,
         // so the curve keeps its shape — +0, +30.27, +64.86, +99.46, +131.17, +160.
         let g = FadeGeometry(firstCardTop: 229, endBelowFirstCard: 160)

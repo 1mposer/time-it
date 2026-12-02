@@ -16,6 +16,7 @@ final class UnitsTests: XCTestCase {
     }
 
     func testMphCopyAndPersistence() {
+        // Deliberate value pin: owner 2026-11-12 (fresh-eyes row 14a added mph as a display unit).
         XCTAssertEqual(WindSpeedUnit.mph.label, "mph")
         XCTAssertEqual(WindSpeedUnit.mph.displayName, "mph")
         XCTAssertEqual(WindSpeedUnit.mph.rawValue, "mph")

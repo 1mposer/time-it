@@ -6,7 +6,7 @@ import XCTest
 /// today, a weekday initial in the forecast's zone, a tier per day.
 ///
 /// Every expected letter below is read off a printed calendar, not the code:
-/// the committed real fixture starts 2026-07-12T14:00:00Z = 18:00 Asia/Dubai
+/// the shared server-route fixture starts 2026-07-12T14:00:00Z = 18:00 Asia/Dubai
 /// (UTC+4) on SUNDAY 12 July 2026 (July 2026: the 12th falls in the Su
 /// column), so days 0…6 are Sun 12, Mon 13, Tue 14, Wed 15, Thu 16, Fri 17,
 /// Sat 18 → S M T W T F S. Day 0 is a Sunday, not a Monday.
@@ -16,7 +16,7 @@ final class WeekDotsTests: XCTestCase {
 
     override func setUpWithError() throws {
         let response = try JSONDecoder().decode(ForecastResponse.self,
-                                                from: Data(RealBackendResponse.json.utf8))
+                                                from: Data(ServerRouteResponse.json.utf8))
         XCTAssertEqual(response.forecastStart, "2026-07-12T14:00:00Z")
         realDeriver = try XCTUnwrap(TimeDeriver(forecastStart: response.forecastStart,
                                                 timezone: response.timezone))
@@ -97,17 +97,19 @@ final class WeekDotsTests: XCTestCase {
         XCTAssertFalse(dots.contains { $0.tier == .perfect }, "the 8th (Perfect) day never reaches the row")
     }
 
-    /// Reads the real 8-bucket cycling activity end to end: days 0/3/6 are
-    /// rating-null — this pre-ADR-0011 capture carries no `score`, so they
-    /// are no-data; days 1/2/4/5 are Perfect (the verdict wins); day 7 drops.
+    /// Reads the server's 8-bucket cycling activity end to end: days 0/3/6
+    /// are rating-null but carry a score, as every server day does, so they
+    /// read Bad (not no-data); days 1/2/4/5 are Perfect (the verdict wins);
+    /// day 7 drops.
     func testRealFixtureCyclingRow() throws {
         let response = try JSONDecoder().decode(ForecastResponse.self,
-                                                from: Data(RealBackendResponse.json.utf8))
+                                                from: Data(ServerRouteResponse.json.utf8))
         let cycling = try XCTUnwrap(response.activities.first { $0.activityId == "cycling" })
+        XCTAssertTrue(cycling.days.allSatisfy { $0.score != nil }, "the server scores every day")
 
         let tiers = WeekDots.dots(for: cycling, deriver: realDeriver).map(\.tier)
 
-        XCTAssertEqual(tiers, [.noData, .perfect, .perfect, .noData, .perfect, .perfect, .noData])
+        XCTAssertEqual(tiers, [.bad, .perfect, .perfect, .bad, .perfect, .perfect, .bad])
     }
 
     // MARK: accessibility names

@@ -26,6 +26,15 @@ import XCTest
 ///   data" must delete nothing and say nothing was deleted.
 /// - `UITEST_ERASE_TIMEOUT`: the mock erase route times out — "Delete my
 ///   data" must delete nothing and say it couldn't confirm the deletion.
+/// - `UITEST_ERASE_HANG`: the mock erase call stays in flight for 30 s
+///   (then times out) — the window to check the sheet is locked mid-call.
+/// - `UITEST_LOCATION_LATE` (with `UITEST_LOCATION`): access is granted
+///   but the fix lands a second after launch, then a refined fix ~30 m
+///   away — the way the real provider delivers it.
+/// - Probes (hidden 1pt elements on the dashboard, read with it on screen):
+///   `uitest.fetchCount` (rating calls), `uitest.lastCoordinates` (the last
+///   rating call's lat,lon at 2 dp), `uitest.eraseCalls`,
+///   `uitest.lastFeedback` ("<kind>: <message>"), `uitest.pushPrompts`.
 /// - `UITEST_NOW=<ISO8601>`: pins the passed-hour clock. `launchApp` adds
 ///   `UITEST_NOW=2026-06-19T00:30:00Z` (4:30am Dubai, before every seeded
 ///   Range) unless the caller passes its own, so the pills and strips show
@@ -445,6 +454,20 @@ final class TimeItUITests: XCTestCase {
         save.tap()
         XCTAssertTrue(app.staticTexts["Padel"].waitForExistence(timeout: 5),
                       "the scratch-built card renders with its confirmed hours")
+
+        // What was saved is the whole Activity, not a hollow one: its detail
+        // is rated and shows exactly the two picked metrics.
+        let padelCard = app.buttons.matching(
+            NSPredicate(format: "identifier BEGINSWITH 'card.' AND label CONTAINS 'Padel'")).firstMatch
+        scrollTo(padelCard, in: app)
+        tapCardBody(padelCard)
+        XCTAssertTrue(app.navigationBars["Padel"].waitForExistence(timeout: 5), "the new card opens its detail")
+        XCTAssertTrue(app.otherElements["detail.score"].waitForExistence(timeout: 5), "the new Activity is rated")
+        app.buttons["detail.modeSwitch.explore"].tap()
+        XCTAssertTrue(app.otherElements["detail.metric.temp"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.otherElements["detail.metric.moon"].exists)
+        let metricCards = app.otherElements.matching(NSPredicate(format: "identifier BEGINSWITH 'detail.metric.'"))
+        XCTAssertEqual(metricCards.count, 2, "one card per picked metric")
     }
 
     /// Builds one Activity through the whole wizard with the fewest taps:
@@ -589,6 +612,7 @@ final class TimeItUITests: XCTestCase {
             attachScreenshot(app, named: "laneA-opening-\(appearance)")
             splash.tap()
             XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 8))
+            assertAppearance(app, appearance)
             attachScreenshot(app, named: "laneA-dashboard-\(appearance)")
 
             app.swipeUp()
@@ -713,6 +737,7 @@ final class TimeItUITests: XCTestCase {
                                             "UITEST_LOCATION", "UITEST_APPEARANCE=\(appearance)"])
             let card = app.buttons["card.cycling"]
             XCTAssertTrue(card.waitForExistence(timeout: 5))
+            assertAppearance(app, appearance)
             attachScreenshot(app, named: "rethink-card-\(appearance)")
             tapCardBody(card)
             XCTAssertTrue(app.buttons["detail.modeSwitch.report"].waitForExistence(timeout: 5))
@@ -816,6 +841,8 @@ final class TimeItUITests: XCTestCase {
         confirm.tap()
         XCTAssertTrue(fishing.waitForNonExistence(timeout: 5), "the deleted card is gone")
         XCTAssertTrue(cycling.exists)
+        // A refetch would land a moment after the card goes: wait it out.
+        XCTAssertTrue(valueStays(fetchCount, "1", for: 1.5), "no refetch after the delete")
         XCTAssertEqual(fetchCount.value as? String, "1", "reorder and delete never refetch")
     }
 
@@ -985,21 +1012,25 @@ final class TimeItUITests: XCTestCase {
         place.tap()
         pickCity("Dubai Marina", in: app)
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
+        XCTAssertTrue(waitForSwitchValue(probe("uitest.lastCoordinates", in: app), Self.pickedCityCoordinates),
+                      "the picked city's coordinates are what was rated")
 
         // …then clear home, so on relaunch only the cache can feed the chain.
         app.buttons["settingsGear"].tap()
         let clear = app.buttons["settings.useCurrentLocation"]
         XCTAssertTrue(clear.waitForExistence(timeout: 5))
         clear.tap()
+        XCTAssertTrue(app.staticTexts["Dubai Marina"].waitForNonExistence(timeout: 5),
+                      "the home is really cleared before Settings closes")
         app.buttons["Done"].tap()
-        XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5),
-                      "with home cleared and no GPS, the cache keeps the dashboard rated")
 
         app.terminate()
         app = launchApp(arguments: ["UITEST_MOCK_SUCCESS"]) // no RESET, no UITEST_LOCATION
 
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5),
                       "a previously successful location renders real data on a bare relaunch")
+        XCTAssertTrue(waitForSwitchValue(probe("uitest.lastCoordinates", in: app), Self.pickedCityCoordinates),
+                      "the cached location is what is rated")
         XCTAssertTrue(app.staticTexts["DUBAI MARINA"].exists, "the cached name labels the header")
         XCTAssertFalse(app.buttons["enableLocationButton"].exists, "not the empty state")
     }
@@ -1033,11 +1064,16 @@ final class TimeItUITests: XCTestCase {
         app.terminate()
         app = launchApp(arguments: ["UITEST_MOCK_SUCCESS", "UITEST_LOCATION"]) // no RESET
         XCTAssertTrue(app.buttons["settingsGear"].waitForExistence(timeout: 5))
+        XCTAssertTrue(waitForSwitchValue(probe("uitest.lastCoordinates", in: app), Self.pickedCityCoordinates),
+                      "the home, not the GPS fix, is what is rated")
         app.buttons["settingsGear"].tap()
         XCTAssertTrue(app.staticTexts["Dubai Marina"].waitForExistence(timeout: 5), "home location survives a relaunch")
 
         app.buttons["settings.useCurrentLocation"].tap()
         XCTAssertTrue(app.staticTexts["Using current location"].waitForExistence(timeout: 5), "clearing returns to GPS")
+        app.buttons["Done"].tap()
+        XCTAssertTrue(waitForSwitchValue(probe("uitest.lastCoordinates", in: app), Self.gpsFixCoordinates),
+                      "with home cleared the GPS fix is what is rated")
     }
 
     /// Note 4: the search field is focused on open (no extra tap) and every
@@ -1175,6 +1211,8 @@ final class TimeItUITests: XCTestCase {
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5),
                       "picking a city rates immediately — the home-change sink refetches")
         XCTAssertTrue(app.staticTexts["DUBAI MARINA"].exists, "the picked city names the header")
+        XCTAssertTrue(waitForSwitchValue(probe("uitest.lastCoordinates", in: app), Self.pickedCityCoordinates),
+                      "the picked city's coordinates are what was rated")
     }
 
     // MARK: - Detail page
@@ -1305,10 +1343,10 @@ final class TimeItUITests: XCTestCase {
                        "the old setup card's range line is gone — the hero owns the hours now")
 
         // Day-jump (spec 05). Mock fixture: forecast 2026-06-19T00:00Z = 4am
-        // Fri in Dubai, 56 hours → day 0 = idx 0..<20, day 1 = 20..<44,
-        // day 2 = 44..<56 (Sun 21 Jun 00:00–12:00). Cycling (6–10am) day 2
-        // Range = idx 50..<54 → the carousel re-opens on it. Mock cycling
-        // day 2 is rating-null with score 1; day 0 is Perfect 86.
+        // Fri in Dubai, 160 hours → day 0 = idx 0..<20, day 1 = 20..<44,
+        // day 2 = 44..<68 (Sun 21 Jun). Cycling (6–10am) day 2 Range =
+        // idx 50..<54 → the carousel re-opens on it. Mock cycling day 2 is
+        // rating-null with score 1; day 0 is Perfect 86.
         XCTAssertTrue(app.descendants(matching: .any)["detail.weekDot"].exists,
                       "the week-dot row sits under the nav")
         let dayTwo = app.buttons["detail.weekDot.2"]
@@ -1330,7 +1368,9 @@ final class TimeItUITests: XCTestCase {
     /// highlighted, with the SERVER's score for the shown hours (the mock
     /// answers a non-seed window as Good `60 + startHour`: 7 – 11am → 67);
     /// the ring takes that score; "Back to 6 – 10am" springs home and clears
-    /// it. A new span drops the stale score before its own arrives.
+    /// it. A new span drops the stale score before its own arrives. The mock
+    /// answers the 8am – 12pm span with no good time and a low score (18),
+    /// which the row and ring must still show.
     func testExploreLooksAtOtherHoursAndBacksHome() {
         let app = launchApp()
         let card = app.buttons["card.cycling"]
@@ -1364,7 +1404,8 @@ final class TimeItUITests: XCTestCase {
 
         app.buttons["detail.stepForward"].tap()
         XCTAssertTrue(waitForLabel(row, "Hours 8am to 12pm"), "got \(row.label)")
-        XCTAssertTrue(waitForLabel(lookingAt, "Looking at, 8am – 12pm, Average 68"), "got \(lookingAt.label)")
+        XCTAssertTrue(waitForLabel(lookingAt, "Looking at, 8am – 12pm, Average 18"), "got \(lookingAt.label)")
+        XCTAssertTrue(waitForLabel(score, "Average 18 out of 100, for 8am – 12pm"), "got \(score.label)")
 
         back.tap()
         XCTAssertTrue(waitForLabel(row, "Hours 6am to 10am"), "got \(row.label)")
@@ -1437,6 +1478,8 @@ final class TimeItUITests: XCTestCase {
         let fetchCount = app.descendants(matching: .any)["uitest.fetchCount"]
         XCTAssertTrue(fetchCount.waitForExistence(timeout: 5))
         XCTAssertTrue(waitForSwitchValue(fetchCount, "1"), "launch fetches once, got \(String(describing: fetchCount.value))")
+        XCTAssertTrue(waitForSwitchValue(probe("uitest.lastCoordinates", in: app), Self.gpsFixCoordinates),
+                      "the GPS fix is what is rated")
         // Nothing else fetches while the dashboard rests.
         Thread.sleep(forTimeInterval: 1)
         XCTAssertEqual(fetchCount.value as? String, "1", "the count has settled before the pull")
@@ -1452,6 +1495,21 @@ final class TimeItUITests: XCTestCase {
         tapCardBody(card)
         XCTAssertTrue(app.navigationBars["Cycling"].waitForExistence(timeout: 5),
                       "the refreshed list is live")
+    }
+
+    /// The fix arrives after launch, then a refinement a few metres away
+    /// (UITEST_LOCATION_LATE): the launch still rates exactly once, with
+    /// the fix.
+    func testALateLocationFixStillRatesTheLaunchOnce() {
+        let app = launchApp(arguments: ["UITEST_MOCK_SUCCESS", "UITEST_RESET", "UITEST_SEED_LIVE",
+                                        "UITEST_LOCATION", "UITEST_LOCATION_LATE"])
+        XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 8))
+        let fetchCount = probe("uitest.fetchCount", in: app)
+        XCTAssertTrue(waitForSwitchValue(fetchCount, "1"), "the fix rates the launch, got \(String(describing: fetchCount.value))")
+        XCTAssertTrue(waitForSwitchValue(probe("uitest.lastCoordinates", in: app), Self.gpsFixCoordinates))
+        // The refined fix lands about a second after the first.
+        XCTAssertTrue(valueStays(fetchCount, "1", for: 3),
+                      "a refinement is not a move, got \(String(describing: fetchCount.value))")
     }
 
     /// Lane CACHE, owner rule 4: the dashboard says how old its forecast is
@@ -1492,6 +1550,7 @@ final class TimeItUITests: XCTestCase {
                                         "UITEST_APPEARANCE=dark"])
         let card = app.buttons["card.cycling"]
         XCTAssertTrue(card.waitForExistence(timeout: 5))
+        assertAppearance(app, "dark")
         XCTAssertTrue(app.staticTexts["headerTime"].exists)
         XCTAssertTrue(app.buttons["card.fishing-lite"].exists)
         assertHeaderNumeralSwap(app)
@@ -1630,6 +1689,7 @@ final class TimeItUITests: XCTestCase {
         attachScreenshot(app, named: "ax5-hours-over")
         let coming = app.descendants(matching: .any)["detail.comingDays"]
         scrollTo(coming, in: app)
+        XCTAssertTrue(coming.exists && coming.isHittable, "the Coming days list is on screen before the check")
         assertNothingOverflowsHorizontally(app)
         attachScreenshot(app, named: "ax5-coming-days")
 
@@ -1724,6 +1784,78 @@ final class TimeItUITests: XCTestCase {
 
     // MARK: - Push opt-in client
 
+    /// A UI-test probe (see the header): read its `value` with the dashboard
+    /// on screen.
+    private func probe(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any)[identifier]
+    }
+
+    /// The mock geocoder's first result for any query, and the UITEST_LOCATION
+    /// fix, as the coordinate probe writes them.
+    private static let pickedCityCoordinates = "25.08,55.14"
+    private static let gpsFixCoordinates = "25.20,55.27"
+
+    /// True when `element`'s value is still `value` after `seconds` — for a
+    /// change that must NOT happen (a late refetch, say).
+    private func valueStays(_ element: XCUIElement, _ value: String, for seconds: TimeInterval) -> Bool {
+        let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value != %@", value), object: element)
+        return XCTWaiter().wait(for: [changed], timeout: seconds) == .timedOut
+    }
+
+    /// The brightness (0 black … 1 white) of the page background: a pixel
+    /// in the left gutter, below the header band, where no card reaches.
+    private func backgroundBrightness(of app: XCUIApplication) -> Double {
+        let image = app.screenshot().image
+        guard let cgImage = image.cgImage else { return -1 }
+        let x = Int(4 * image.scale)
+        let y = Int(Double(cgImage.height) * 0.85)
+        var pixel = [UInt8](repeating: 0, count: 4)
+        guard let context = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                      space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return -1 }
+        context.draw(cgImage, in: CGRect(x: -x, y: -(cgImage.height - 1 - y), width: cgImage.width, height: cgImage.height))
+        return (0.299 * Double(pixel[0]) + 0.587 * Double(pixel[1]) + 0.114 * Double(pixel[2])) / 255
+    }
+
+    /// The pinned appearance really drew: a dark page in dark, a light one in light.
+    private func assertAppearance(_ app: XCUIApplication, _ appearance: String,
+                                  file: StaticString = #filePath, line: UInt = #line) {
+        let brightness = backgroundBrightness(of: app)
+        if appearance == "dark" {
+            XCTAssertLessThan(brightness, 0.3, "a dark page, got brightness \(brightness)", file: file, line: line)
+        } else {
+            XCTAssertGreaterThan(brightness, 0.7, "a light page, got brightness \(brightness)", file: file, line: line)
+        }
+    }
+
+    /// Drags the open sheet down from its title bar to the bottom of the
+    /// screen — the swipe-to-dismiss gesture.
+    private func dragSheetDown(in app: XCUIApplication) {
+        let start = app.navigationBars.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+        start.press(forDuration: 0.05,
+                    thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)),
+                    withVelocity: .fast, thenHoldForDuration: 0)
+    }
+
+    /// The share of an element's pixels that read as the system red (the
+    /// destructive role's colour) — text in red, not in the default tint.
+    private func redPixelShare(of element: XCUIElement) -> Double {
+        let image = element.screenshot().image
+        guard let cgImage = image.cgImage else { return 0 }
+        let width = cgImage.width, height = cgImage.height
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        guard let context = CGContext(data: &pixels, width: width, height: height, bitsPerComponent: 8,
+                                      bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return 0 }
+        context.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
+        var redPixels = 0
+        for offset in stride(from: 0, to: pixels.count, by: 4) {
+            let red = Int(pixels[offset]), green = Int(pixels[offset + 1]), blue = Int(pixels[offset + 2])
+            if red > 180 && green < 110 && blue < 110 { redPixels += 1 }
+        }
+        return Double(redPixels) / Double(width * height)
+    }
+
     /// Polls an XCUI switch for a target value — the enable flow completes
     /// asynchronously (permission → registration), so a plain read races it.
     private func waitForSwitchValue(_ element: XCUIElement, _ value: String,
@@ -1787,6 +1919,10 @@ final class TimeItUITests: XCTestCase {
 
         XCTAssertFalse(waitForSwitchValue(toggle, "1", timeout: 2),
                        "denied prompt → the switch reverts; it never lies ON")
+        XCTAssertEqual(toggle.value as? String, "0", "the switch reads off")
+        app.buttons["Done"].tap()
+        XCTAssertTrue(waitForSwitchValue(probe("uitest.pushPrompts", in: app), "1"),
+                      "the tap really asked for permission")
     }
 
     func testNotificationsToggleRoutesThroughCityPickerWithoutALocation() {
@@ -1807,6 +1943,10 @@ final class TimeItUITests: XCTestCase {
         app.buttons["cityPicker.cancel"].tap()
         XCTAssertFalse(waitForSwitchValue(toggle, "1", timeout: 2),
                        "dismissing the picker without a home abandons the opt-in")
+        XCTAssertEqual(toggle.value as? String, "0", "the switch reads off")
+        app.buttons["Done"].tap()
+        XCTAssertTrue(waitForSwitchValue(probe("uitest.pushPrompts", in: app), "0"),
+                      "no permission prompt without a location")
     }
 
     func testPushCalloutDeepLinksToSettingsNotifications() {
@@ -1890,6 +2030,7 @@ final class TimeItUITests: XCTestCase {
                                         "UITEST_NOW=2026-06-19T05:00:00Z",
                                         "UITEST_APPEARANCE=\(appearance)"])
         XCTAssertTrue(app.buttons["pushCallout.dismiss"].waitForExistence(timeout: 5))
+        assertAppearance(app, appearance)
         attachScreenshot(app, named: "laneB-\(appearance)-1-first-sight")
 
         app.buttons["pushCallout.dismiss"].tap()
@@ -1980,6 +2121,7 @@ final class TimeItUITests: XCTestCase {
         for _ in 0..<8 { app.swipeUp() }
         let rows = app.staticTexts.allElementsBoundByIndex
             .filter { $0.label != "Next" && $0.frame.height > 0 && $0.frame.minY < window.maxY }
+        XCTAssertFalse(rows.isEmpty, "the step's rows are on screen to compare with Next")
         let lowest = rows.map(\.frame.maxY).max() ?? 0
         XCTAssertLessThanOrEqual(lowest, next.frame.minY + 1,
                                  "the last row ends above Next (\(lowest) vs \(next.frame.minY))")
@@ -2000,6 +2142,7 @@ final class TimeItUITests: XCTestCase {
                     "UITEST_APPEARANCE=\(appearance)"]
         var app = launchApp(arguments: base)
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
+        assertAppearance(app, appearance)
         sleep(1)
         attachScreenshot(app, named: "polish-\(appearance)-home")
 
@@ -2123,14 +2266,21 @@ final class TimeItUITests: XCTestCase {
             NSPredicate(format: "label CONTAINS 'Early test build'")).firstMatch.exists,
                        "no test-build line anywhere")
 
+        let testBuildLine = NSPredicate(format: "label CONTAINS 'Early test build'")
         app.buttons["settingsGear"].tap()
+        // Form rows are lazy: check the top of Settings now, the lower rows
+        // as each comes on screen below.
+        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts.matching(testBuildLine).firstMatch.exists, "no test-build line atop Settings")
         for (row, title) in [("settings.feedback.suggestion", "Send a suggestion"),
                              ("settings.feedback.liked", "What have you liked?")] {
             let button = scrollToSettingsRow(row, in: app)
             XCTAssertEqual(button.label, title)
+            XCTAssertFalse(app.staticTexts.matching(testBuildLine).firstMatch.exists, "no test-build line in Settings")
             button.tap()
             XCTAssertTrue(app.textViews["feedback.editor"].waitForExistence(timeout: 5), "\(title) opens its sheet")
             XCTAssertTrue(app.navigationBars[title].exists, "the sheet is titled \(title)")
+            XCTAssertFalse(app.staticTexts.matching(testBuildLine).firstMatch.exists, "no test-build line in \(title)")
             app.buttons["feedback.cancel"].tap()
             XCTAssertTrue(app.textViews["feedback.editor"].waitForNonExistence(timeout: 3))
         }
@@ -2192,6 +2342,48 @@ final class TimeItUITests: XCTestCase {
         XCTAssertTrue(row.isHittable, "Cancel leaves Settings open")
         app.buttons["Done"].tap()
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5), "and the Activities untouched")
+        XCTAssertTrue(valueStays(probe("uitest.eraseCalls", in: app), "0", for: 1), "Cancel sends nothing")
+    }
+
+    /// While the erase call is in flight (UITEST_ERASE_HANG holds it 30 s)
+    /// the sheet is locked: the row and Done are disabled and a swipe does
+    /// not close Settings. The row and the confirm button are destructive
+    /// (red). Controls: the same swipe closes Settings when no call is held,
+    /// and a plain row is not red.
+    func testDeleteMyDataLocksTheSheetWhileTheCallIsInFlight() {
+        let app = launchApp(arguments: ["UITEST_MOCK_SUCCESS", "UITEST_RESET", "UITEST_SEED_LIVE",
+                                        "UITEST_LOCATION", "UITEST_ERASE_HANG"])
+        XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
+
+        // Control: with nothing in flight, a swipe down closes Settings.
+        let gear = app.buttons["settingsGear"]
+        gear.tap()
+        let doneButton = app.buttons["Done"]
+        XCTAssertTrue(doneButton.waitForExistence(timeout: 5))
+        dragSheetDown(in: app)
+        XCTAssertTrue(doneButton.waitForNonExistence(timeout: 5), "the swipe closes an idle Settings")
+
+        let row = openDeleteMyDataRow(app)
+        XCTAssertGreaterThan(redPixelShare(of: row), 0.005, "the row is drawn in the destructive red")
+        let privacyRow = scrollToSettingsRow("settings.privacyPolicy", in: app)
+        XCTAssertLessThan(redPixelShare(of: privacyRow), 0.001, "control: a plain row has no red")
+        scrollToSettingsRow("settings.deleteMyData", in: app).tap()
+        let confirmation = app.alerts[Self.deleteConfirmationTitle]
+        XCTAssertTrue(confirmation.waitForExistence(timeout: 5))
+        XCTAssertGreaterThan(redPixelShare(of: confirmation.buttons["Delete"]), 0.005,
+                             "the confirm button is destructive")
+        XCTAssertLessThan(redPixelShare(of: confirmation.buttons["Cancel"]), 0.001, "control: Cancel is not red")
+        confirmation.buttons["Delete"].tap()
+        XCTAssertTrue(confirmation.waitForNonExistence(timeout: 3))
+
+        let disabledRow = NSPredicate(format: "isEnabled == false")
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: disabledRow, object: row)],
+                                        timeout: 5), .completed, "the row is disabled while the call runs")
+        XCTAssertFalse(doneButton.isEnabled, "Done is disabled while the call runs")
+        dragSheetDown(in: app)
+        XCTAssertFalse(doneButton.waitForNonExistence(timeout: 3), "the swipe does not close Settings mid-call")
+        XCTAssertTrue(row.exists)
+        XCTAssertFalse(row.isEnabled, "still in flight")
     }
 
     func testDeleteMyDataLandsOnTheEmptyFirstScreenAndStaysEmpty() {
@@ -2208,6 +2400,8 @@ final class TimeItUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["firstLaunchMessage"].exists)
         XCTAssertEqual(cardCount(in: app), 0)
         XCTAssertFalse(app.alerts.firstMatch.exists, "no success alert")
+        XCTAssertTrue(waitForSwitchValue(probe("uitest.eraseCalls", in: app), "1"),
+                      "the wipe followed exactly one erase call")
 
         // Relaunch WITHOUT the reset or the seed: the wipe was stored.
         app.terminate()
@@ -2218,11 +2412,18 @@ final class TimeItUITests: XCTestCase {
     }
 
     func testDeleteMyDataFailureSaysSoAndKeepsEverything() {
-        let app = launchApp(arguments: ["UITEST_MOCK_SUCCESS", "UITEST_RESET", "UITEST_SEED_LIVE",
+        var app = launchApp(arguments: ["UITEST_MOCK_SUCCESS", "UITEST_RESET", "UITEST_SEED_LIVE",
                                         "UITEST_LOCATION", "UITEST_ERASE_FAIL"])
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
+        // A home too, so its survival can be checked after a relaunch.
+        app.buttons["settingsGear"].tap()
+        let setHome = app.buttons["settings.setHome"]
+        XCTAssertTrue(setHome.waitForExistence(timeout: 5))
+        setHome.tap()
+        pickCity("Dubai Marina", in: app)
+        XCTAssertTrue(app.staticTexts["Dubai Marina"].waitForExistence(timeout: 5), "fixture: home is set")
 
-        openDeleteMyDataRow(app).tap()
+        scrollToSettingsRow("settings.deleteMyData", in: app).tap()
         let confirmation = app.alerts[Self.deleteConfirmationTitle]
         XCTAssertTrue(confirmation.waitForExistence(timeout: 5))
         confirmation.buttons["Delete"].tap()
@@ -2237,12 +2438,20 @@ final class TimeItUITests: XCTestCase {
         XCTAssertTrue(app.buttons["settings.deleteMyData"].isEnabled, "the row is usable again — no automatic retry")
         app.buttons["Done"].tap()
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5), "nothing was deleted")
+        XCTAssertTrue(valueStays(probe("uitest.eraseCalls", in: app), "1", for: 1), "one call, no retry")
+
+        // Relaunch WITHOUT the reset or the seed: nothing was deleted from storage either.
+        app.terminate()
+        app = launchApp(arguments: ["UITEST_MOCK_SUCCESS", "UITEST_LOCATION"])
+        XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5), "the Activities survive a relaunch")
+        XCTAssertTrue(app.buttons["card.fishing-lite"].exists)
+        XCTAssertTrue(app.staticTexts["DUBAI MARINA"].waitForExistence(timeout: 5), "and so does the home")
     }
 
     /// A timeout may have reached the server, so the alert must not claim
     /// that nothing was deleted — and the phone still deletes nothing.
     func testDeleteMyDataTimeoutSaysItCouldNotConfirmAndKeepsEverything() {
-        let app = launchApp(arguments: ["UITEST_MOCK_SUCCESS", "UITEST_RESET", "UITEST_SEED_LIVE",
+        var app = launchApp(arguments: ["UITEST_MOCK_SUCCESS", "UITEST_RESET", "UITEST_SEED_LIVE",
                                         "UITEST_LOCATION", "UITEST_ERASE_TIMEOUT"])
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
 
@@ -2262,6 +2471,12 @@ final class TimeItUITests: XCTestCase {
         XCTAssertTrue(app.buttons["settings.deleteMyData"].isEnabled, "the row is usable again — no automatic retry")
         app.buttons["Done"].tap()
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5), "nothing was deleted")
+        XCTAssertTrue(valueStays(probe("uitest.eraseCalls", in: app), "1", for: 1), "one call, no retry")
+
+        app.terminate()
+        app = launchApp(arguments: ["UITEST_MOCK_SUCCESS", "UITEST_LOCATION"])
+        XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5), "the Activities survive a relaunch")
+        XCTAssertTrue(app.buttons["card.fishing-lite"].exists)
     }
 
     func testSuggestionSheetHappyPathSendsConfirmsAndDismisses() {
@@ -2291,6 +2506,10 @@ final class TimeItUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["feedback.success"].waitForNonExistence(timeout: 5),
                       "then the sheet dismisses itself")
         XCTAssertTrue(app.buttons["settings.feedback.suggestion"].isHittable, "back on Settings")
+        app.buttons["Done"].tap()
+        XCTAssertTrue(waitForSwitchValue(probe("uitest.lastFeedback", in: app),
+                                         "suggestion: Add wind direction to the cards"),
+                      "the typed text was sent, as a suggestion")
     }
 
     func testLikedSendFailureKeepsTypedTextAndOffersRetry() {
@@ -2310,5 +2529,10 @@ final class TimeItUITests: XCTestCase {
         XCTAssertEqual(editor.value as? String, "Keep this text", "a typed note is never discarded")
         XCTAssertTrue(app.buttons["feedback.send"].isEnabled, "Send stays as the retry")
         XCTAssertFalse(app.staticTexts["feedback.success"].exists)
+        app.buttons["feedback.cancel"].tap()
+        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5))
+        app.buttons["Done"].tap()
+        XCTAssertTrue(waitForSwitchValue(probe("uitest.lastFeedback", in: app), "liked: Keep this text"),
+                      "the typed text was sent, as a liked note")
     }
 }

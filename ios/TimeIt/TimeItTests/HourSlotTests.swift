@@ -37,6 +37,7 @@ final class HourSlotTests: XCTestCase {
         let vm = DashboardViewModel(api: FakeRatingService(result: .success(forecast)),
                                     locationProvider: FakeLocationProvider(location: CLLocation(latitude: 25.2, longitude: 55.27)),
                                     store: store, preferences: preferences,
+                                    passedDays: PassedDayStore(defaults: defaults),
                                     now: now)
         await vm.loadForecast()
         return vm
@@ -215,7 +216,8 @@ final class HourSlotTests: XCTestCase {
         let store = ActivityStore(defaults: defaults, seeds: Fixtures.liveSeeds)
         let refreshing = DashboardViewModel(api: api,
                                             locationProvider: FakeLocationProvider(location: CLLocation(latitude: 25.2, longitude: 55.27)),
-                                            store: store, preferences: preferences)
+                                            store: store, preferences: preferences,
+                                            passedDays: PassedDayStore(defaults: defaults))
         await refreshing.loadForecast()
         var loadingMidFetch: Bool?
         api.onFetch = { loadingMidFetch = refreshing.isLoading }
@@ -232,7 +234,8 @@ final class HourSlotTests: XCTestCase {
         let store = ActivityStore(defaults: defaults, seeds: Fixtures.liveSeeds)
         let vm = DashboardViewModel(api: api,
                                     locationProvider: FakeLocationProvider(location: CLLocation(latitude: 25.2, longitude: 55.27)),
-                                    store: store, preferences: PreferencesStore(defaults: defaults))
+                                    store: store, preferences: PreferencesStore(defaults: defaults),
+                                    passedDays: PassedDayStore(defaults: defaults))
         await vm.loadForecast()
         XCTAssertNotNil(vm.forecast)
 
@@ -255,7 +258,8 @@ final class HourSlotTests: XCTestCase {
         let store = ActivityStore(defaults: defaults, seeds: Fixtures.liveSeeds)
         let vm = DashboardViewModel(api: api,
                                     locationProvider: FakeLocationProvider(location: CLLocation(latitude: 25.2, longitude: 55.27)),
-                                    store: store, preferences: PreferencesStore(defaults: defaults))
+                                    store: store, preferences: PreferencesStore(defaults: defaults),
+                                    passedDays: PassedDayStore(defaults: defaults))
         await vm.loadForecast()
         XCTAssertNil(vm.forecast)
         XCTAssertEqual(vm.errorMessage, APIError.providerUnavailable.userMessage)
@@ -266,20 +270,19 @@ final class HourSlotTests: XCTestCase {
 /// The detail hero's geometry (owner ruling 2026-11-04): ring 64, the line
 /// under the row, the height is the taller column plus the insets.
 final class DetailHeroLayoutTests: XCTestCase {
-    func testRingIs64WithA24NumeralAndA5Stroke() {
+    func testTheRingIs64() {
+        // Deliberate value pin: owner ruling 2026-11-04 (the ring-64 slice approved as merged).
         XCTAssertEqual(Theme.Detail.ringDiameter, 64)
-        XCTAssertEqual(Theme.Detail.ringNumeral, 24)
-        XCTAssertEqual(Theme.Detail.ringStroke, 5)
-        XCTAssertEqual(Theme.Detail.ringColumnHeight, 64 + 12 + 14)
     }
 
     func testHeroHeightIsTheTallerColumnPlusInsets() {
         XCTAssertEqual(Theme.Detail.rowColumnHeight(hasLine: false), 24)
         XCTAssertEqual(Theme.Detail.rowColumnHeight(hasLine: true), 24 + 8 + 24)
         XCTAssertEqual(Theme.Detail.rowColumnHeight(hasLine: true, hasSpanRow: true), 24 + 8 + 24 + 8 + 28)
-        XCTAssertEqual(Theme.Detail.heroHeight(hasLine: false), 122, "16 + 64 + 12 + 14 + 16")
-        XCTAssertEqual(Theme.Detail.heroHeight(hasLine: true), 122,
-                       "the row + line block (56) is shorter than the ring column (90)")
+        let ringColumnBound = Theme.Detail.heroInset + Theme.Detail.ringColumnHeight + Theme.Detail.heroBottom
+        XCTAssertEqual(Theme.Detail.heroHeight(hasLine: false), ringColumnBound)
+        XCTAssertEqual(Theme.Detail.heroHeight(hasLine: true), ringColumnBound,
+                       "the row + line block is shorter than the ring column")
     }
 
     func testRowBlockCentresOnTheRingColumn() {

@@ -1,14 +1,13 @@
 import XCTest
 @testable import TimeIt
 
-/// Regression net against a REAL captured backend response (see
-/// `RealBackendResponseFixture.swift`): decodes the shape the provider
-/// actually emits, at real scale (166 hours, 118 night) — the conditions
-/// that blanked the dashboard before the uV-null fix. Catches decoder/wire
-/// drift that daytime-only mocks would miss.
-final class RealBackendResponseTests: XCTestCase {
+/// Regression net against a response the real server route produced (see
+/// `ServerRouteResponseFixture.swift`), at real scale (166 hours, 118 night)
+/// — the conditions that blanked the dashboard before the uV-null fix.
+/// Catches decoder/wire drift that daytime-only mocks would miss.
+final class ServerRouteResponseTests: XCTestCase {
 
-    private func decode(_ json: String = RealBackendResponse.json) throws -> ForecastResponse {
+    private func decode(_ json: String = ServerRouteResponse.json) throws -> ForecastResponse {
         try JSONDecoder().decode(ForecastResponse.self, from: Data(json.utf8))
     }
 
@@ -16,7 +15,7 @@ final class RealBackendResponseTests: XCTestCase {
     /// and failed the entire decode on every real request.
     func testRealBackendResponseDecodesFully() throws {
         let f = try decode()
-        XCTAssertEqual(f.hours.count, RealBackendResponse.hourCount,
+        XCTAssertEqual(f.hours.count, ServerRouteResponse.hourCount,
                        "must decode every real hour — not a hardcoded 7/24/168")
         XCTAssertEqual(f.hours.last?.index, f.hours.count - 1, "hours stay 0-based and contiguous")
         XCTAssertEqual(f.activities.count, 2)
@@ -24,6 +23,11 @@ final class RealBackendResponseTests: XCTestCase {
         XCTAssertEqual(f.timezone, "Asia/Dubai")
         // days.length is provider-driven (8, not 7) and per-activity — never hardcoded.
         XCTAssertTrue(f.activities.allSatisfy { !$0.days.isEmpty })
+        // The server sends a score on every day, rated or not, and a moon
+        // phase on every hour its daily section covers.
+        XCTAssertTrue(f.activities.allSatisfy { $0.days.allSatisfy { $0.score != nil } },
+                      "every day's score decodes")
+        XCTAssertTrue(f.hours.allSatisfy { !$0.moon.isEmpty }, "every hour's moon phase decodes")
     }
 
     /// Night hours (`uV == 0` after dark) — the trigger for the uV-null bug —
@@ -40,12 +44,12 @@ final class RealBackendResponseTests: XCTestCase {
     /// default is removed, a null on ANY metric must render "—", not fail the
     /// whole decode. Inject nulls into hour 0 and prove the full decode survives.
     func testRealResponseSurvivesInjectedNullMetrics() throws {
-        var json = RealBackendResponse.json
+        var json = ServerRouteResponse.json
         for key in ["uV", "windSpeed", "rainFall", "cloudCover"] {
             json = nullingFirstValue(of: key, in: json)
         }
         let f = try decode(json)
-        XCTAssertEqual(f.hours.count, RealBackendResponse.hourCount, "an injected null must not abort the decode")
+        XCTAssertEqual(f.hours.count, ServerRouteResponse.hourCount, "an injected null must not abort the decode")
         XCTAssertNil(f.hours[0].uV)
         XCTAssertEqual(f.hours[0].formatted(for: "uV"), "—")
         XCTAssertNil(f.hours[0].windSpeed)

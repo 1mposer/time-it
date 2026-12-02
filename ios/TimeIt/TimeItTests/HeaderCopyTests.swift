@@ -35,9 +35,8 @@ final class HeaderCopyTests: XCTestCase {
 
     func testMetaLineConvertsWindToThePreferredUnit() {
         let segments = HeaderCopy.metaSegments(clock: "9:41", windKmh: 18, humidity: 55.4, windUnit: .knots)
-        XCTAssertEqual(segments, [.clock("9:41"),
-                                  .wind("\(Int(WindSpeedUnit.knots.fromKmh(18).rounded())) \(WindSpeedUnit.knots.label)"),
-                                  .humidity("55%")])
+        // 18 km/h ÷ 1.852 = 9.72 kn, shown rounded.
+        XCTAssertEqual(segments, [.clock("9:41"), .wind("10 kn"), .humidity("55%")])
     }
 
     func testMissingWindOrHumidityDropsItsSegment() {

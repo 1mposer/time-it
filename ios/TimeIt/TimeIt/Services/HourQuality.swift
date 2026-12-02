@@ -15,7 +15,7 @@ enum HourTier: Int, Comparable, CaseIterable {
 /// The on-device per-hour evaluator — the client-side mirror of the server's
 /// `evaluateHour`/`checkThreshold` (`src/decision/decision_engine.js`),
 /// recorded in ADR-0007. Any threshold-semantics change lands in BOTH engines
-/// in the same wave; the pinning test checks this against `RealBackendResponse`
+/// in the same wave; the pinning test checks this against `ServerRouteResponse`
 /// (greenest run must coincide with the server window).
 enum HourQuality {
 

@@ -112,8 +112,9 @@ final class HourQualityTests: XCTestCase {
 /// is its tier throughout and no longer run exists.
 final class HourQualityInvariantTests: XCTestCase {
 
-    /// The threshold profiles the fixture was captured with — frozen with it:
-    /// re-tuning today's templates must not silently rewrite this invariant.
+    /// The threshold profiles the fixture was produced with — a copy of
+    /// `tests/fixtures/server-route-response/request.json`, frozen with it:
+    /// re-tuning today's defaults must not silently rewrite this invariant.
     private let capturedThresholds: [String: [String: Threshold]] = [
         "cycling": [
             "temp": Threshold(min: 15, max: 32, required: true),
@@ -130,10 +131,10 @@ final class HourQualityInvariantTests: XCTestCase {
 
     func testGreenestRunCoincidesWithServerWindowOnEveryDay() throws {
         let forecast = try JSONDecoder().decode(ForecastResponse.self,
-                                                from: Data(RealBackendResponse.json.utf8))
+                                                from: Data(ServerRouteResponse.json.utf8))
         let deriver = try XCTUnwrap(TimeDeriver(forecastStart: forecast.forecastStart,
                                                 timezone: forecast.timezone))
-        XCTAssertEqual(forecast.hours.count, RealBackendResponse.hourCount)
+        XCTAssertEqual(forecast.hours.count, ServerRouteResponse.hourCount)
 
         for activity in forecast.activities {
             let thresholds = try XCTUnwrap(capturedThresholds[activity.activityId],

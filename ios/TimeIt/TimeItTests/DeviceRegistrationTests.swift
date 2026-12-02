@@ -33,8 +33,11 @@ final class FakeDevicesAPI: DeviceSnapshotSending, DeviceDataErasing {
     /// PUTs that have started (counted on entry, before the delay) — a test
     /// waits on it to know a PUT is really on the wire.
     private(set) var putAttempts = 0
-    /// When true, an erase call is recorded and then held until
-    /// `releaseHeldErase()` — the "request in flight" window, without a sleep.
+    /// When true, the NEXT erase call is recorded and then held until
+    /// `releaseHeldErase()` — the "request in flight" window, without a
+    /// sleep. Only that one call is held: a second or retried erase returns
+    /// at once, so a test asserting "exactly one erase" fails by assertion
+    /// instead of hanging on a call nobody releases.
     var holdsErase = false
     private var heldEraseContinuation: CheckedContinuation<Void, Never>?
 
@@ -60,6 +63,7 @@ final class FakeDevicesAPI: DeviceSnapshotSending, DeviceDataErasing {
         erases.append(deviceId)
         log.append("erase")
         if holdsErase {
+            holdsErase = false
             await withCheckedContinuation { continuation in
                 heldEraseContinuation = continuation
             }

@@ -34,7 +34,8 @@ final class RangeWindowTests: XCTestCase {
         let store = ActivityStore(defaults: defaults, seeds: Fixtures.liveSeeds)
         let vm = DashboardViewModel(api: FakeRatingService(result: .success(forecast)),
                                     locationProvider: FakeLocationProvider(location: CLLocation(latitude: 25.2, longitude: 55.27)),
-                                    store: store, preferences: preferences)
+                                    store: store, preferences: preferences,
+                                    passedDays: PassedDayStore(defaults: defaults))
         await vm.loadForecast()
         return vm
     }

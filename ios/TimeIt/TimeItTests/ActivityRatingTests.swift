@@ -10,6 +10,8 @@ final class ActivityRatingTests: XCTestCase {
         XCTAssertEqual(activity.activityId, "cycling")
         XCTAssertEqual(activity.label, "Cycling")
         XCTAssertEqual(activity.displayMetrics, ["temp", "windSpeed"])
+        XCTAssertEqual(activity.days.map(\.score), [88, 1, 61, 1, 1, 1, 1],
+                       "every day's score is read, rated or not")
     }
 
     func testDecodesEightDayActivity() throws {
@@ -32,6 +34,7 @@ final class ActivityRatingTests: XCTestCase {
         XCTAssertNil(day.startIndex)
         XCTAssertNil(day.endIndex)
         XCTAssertNil(day.duration)
+        XCTAssertEqual(day.score, 14, "a null day still carries its score")
     }
 
     func testWindowedDayDecodesIndicesPresent() throws {
@@ -40,6 +43,7 @@ final class ActivityRatingTests: XCTestCase {
         XCTAssertEqual(day.startIndex, 3)
         XCTAssertEqual(day.endIndex, 9)
         XCTAssertEqual(day.duration, 6)
+        XCTAssertEqual(day.score, 88)
     }
 
     func testHasWindow() {

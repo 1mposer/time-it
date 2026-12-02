@@ -640,7 +640,8 @@ final class DashboardViewModelTests: XCTestCase {
         XCTAssertEqual(api.fetchCount, 1, "the first load rates the seeded fix")
 
         locationProvider.location = CLLocation(latitude: 25.2048, longitude: 55.2708)
-        await Task.yield()
+        // A reload would run in its own Task: give it time to reach the API.
+        try? await Task.sleep(nanoseconds: 200_000_000)
 
         XCTAssertEqual(api.fetchCount, 1, "a fix that doesn't move the forecast must not refetch")
     }
@@ -664,7 +665,8 @@ final class DashboardViewModelTests: XCTestCase {
         XCTAssertEqual(api.capturedLat, 25.1288, "the home location covers the fetch")
 
         locationProvider.location = CLLocation(latitude: 37.3349, longitude: -122.0090)
-        await Task.yield()
+        // A reload would run in its own Task: give it time to reach the API.
+        try? await Task.sleep(nanoseconds: 200_000_000)
 
         XCTAssertEqual(api.fetchCount, 1,
                        "while a home location covers the fetch, GPS movement is irrelevant")
@@ -976,6 +978,9 @@ final class DashboardViewModelTests: XCTestCase {
 
         XCTAssertTrue(vm.rangeHasPassedToday(WindowSpec(startHour: 6, endHour: 10)),
                       "precondition: this is the old fall-forward case")
+        // Deliberate value pin: owner ruling 2026-10-02 (the card is
+        // today-only). `cardDayIndex` is a constant; this one assert keeps
+        // a return of the fall-forward visible.
         XCTAssertEqual(vm.cardDayIndex(for: Fixtures.cycling), 0)
     }
 
@@ -989,20 +994,6 @@ final class DashboardViewModelTests: XCTestCase {
         store.delete(id: Fixtures.cycling.id)
 
         XCTAssertEqual(vm.preferences.collapsedCardIds, [Fixtures.fishingLite.id])
-    }
-
-    func testCardDayIndexStaysTodayWhileRangeAhead() async {
-        // fishing-lite's 3–7pm Range is under way at the 16:00 forecast start.
-        let (vm, _, _, _, _) = makeVM(result: .success(Fixtures.makeForecast(activities: [])))
-        await vm.loadForecast()
-
-        XCTAssertEqual(vm.cardDayIndex(for: Fixtures.fishingLite), 0)
-    }
-
-    func testCardDayIndexStaysTodayWithoutForecast() {
-        let (vm, _, _, _, _) = makeVM(result: .success(Fixtures.makeForecast(activities: [])))
-
-        XCTAssertEqual(vm.cardDayIndex(for: Fixtures.cycling), 0, "no forecast → no fallback signal")
     }
 
     func testRangeHasPassedTodayReadsTheForecastNotTheClock() async {
