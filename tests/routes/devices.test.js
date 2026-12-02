@@ -24,15 +24,17 @@ function makeFakeDb() {
     query: async (text, params) => {
       queries.push({ text, params });
       if (text.trimStart().startsWith('WITH')) {
-        // The erase statement. Assert its exact text and parameters, then
-        // apply the condition it expresses — lower(device_id) = $1 — to all
-        // three tables, so a wrong statement cannot pass.
+        // The erase statement. Assert its exact text and parameter, then
+        // apply the condition it expresses — device_id = ANY($1::text[]) —
+        // to all three tables the way Postgres would: exact string
+        // membership, case-sensitive. A wrong statement cannot pass.
         assert.equal(text.replace(/\s+/g, ' ').trim(), EXPECTED_ERASE_SQL);
         assert.equal(params.length, 1);
-        assert.match(params[0], LOWERCASE_UUID_RE, 'the parameter is the lowercased id');
+        const [deviceIdSpellings] = params;
+        assert.ok(Array.isArray(deviceIdSpellings), 'the parameter is a text array');
+        assert.equal(new Set(deviceIdSpellings).size, deviceIdSpellings.length, 'no duplicate spellings');
         if (fakeDb.failErase) throw new Error('fake db: connection lost');
-        const [lowercasedDeviceId] = params;
-        const matches = (row) => row.device_id.toLowerCase() === lowercasedDeviceId;
+        const matches = (row) => deviceIdSpellings.includes(row.device_id);
         for (const [deviceId, row] of [...rows]) if (matches(row)) rows.delete(deviceId);
         for (const table of [suggestions, notificationState]) {
           for (let i = table.length - 1; i >= 0; i--) if (matches(table[i])) table.splice(i, 1);
@@ -95,10 +97,9 @@ function makeFakeDb() {
 // The erase statement, whitespace-normalised. Written out here (not imported
 // from the route) so the test pins the text independently.
 const EXPECTED_ERASE_SQL =
-  'WITH erased_notification_state AS ( DELETE FROM notification_state WHERE lower(device_id) = $1 ), '
-  + 'erased_suggestions AS ( DELETE FROM suggestions WHERE lower(device_id) = $1 ) '
-  + 'DELETE FROM devices WHERE lower(device_id) = $1';
-const LOWERCASE_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  'WITH erased_notification_state AS ( DELETE FROM notification_state WHERE device_id = ANY($1::text[]) ), '
+  + 'erased_suggestions AS ( DELETE FROM suggestions WHERE device_id = ANY($1::text[]) ) '
+  + 'DELETE FROM devices WHERE device_id = ANY($1::text[])';
 
 const DUBAI_WEATHER = { forecastStart: '2026-08-01T02:00:00Z', timezone: 'Asia/Dubai', hours: [] };
 const happyGetWeather = async () => DUBAI_WEATHER;
@@ -515,13 +516,48 @@ test('erase removes the id\'s rows from all three tables and leaves another id\'
   assert.deepStrictEqual(db.notificationState.map((r) => r.device_id), [OTHER_ID]);
 });
 
-test('erase is one statement whose text and lowercased parameter are pinned', async () => {
+test('erase is one statement; its parameter is [as sent, lowercase, UPPERCASE], de-duplicated', async () => {
+  const mixed = 'e621E1F8-c36c-495A-93fc-0C247A3E6E5F';
+  const lower = mixed.toLowerCase();
+  const upper = mixed.toUpperCase();
+  const cases = [
+    [mixed, [mixed, lower, upper]],
+    [upper, [upper, lower]],
+    [lower, [lower, upper]],
+  ];
+  for (const [sent, expectedSpellings] of cases) {
+    const { app, db } = makeApp();
+    assert.equal((await erase(app, sent)).status, 204);
+    assert.equal(db.queries.length, 1, 'one statement — atomic by construction');
+    assert.equal(db.queries[0].text.replace(/\s+/g, ' ').trim(), EXPECTED_ERASE_SQL);
+    assert.deepStrictEqual(db.queries[0].params, [expectedSpellings], sent);
+  }
+});
+
+test('erase by the uppercase id removes rows stored lowercase, and a mixed-case id its own exact rows', async () => {
   const { app, db } = makeApp();
-  const upper = 'E621E1F8-C36C-495A-93FC-0C247A3E6E5F';
-  assert.equal((await erase(app, upper)).status, 204);
-  assert.equal(db.queries.length, 1, 'one statement — atomic by construction');
-  assert.equal(db.queries[0].text.replace(/\s+/g, ' ').trim(), EXPECTED_ERASE_SQL);
-  assert.deepStrictEqual(db.queries[0].params, [upper.toLowerCase()]);
+  await seedInstall(app, db, DEVICE_ID); // stored lowercase
+  assert.equal((await erase(app, DEVICE_ID.toUpperCase())).status, 204);
+  assert.equal(db.rows.size, 0);
+  assert.equal(db.suggestions.length, 0);
+  assert.equal(db.notificationState.length, 0);
+
+  const mixed = 'e621E1F8-c36c-495A-93fc-0C247A3E6E5F';
+  await seedInstall(app, db, mixed);
+  assert.equal((await erase(app, mixed)).status, 204);
+  assert.equal(db.rows.size, 0);
+  assert.equal(db.suggestions.length, 0);
+});
+
+test('erase leaves a row stored under a different UUID in any letter case', async () => {
+  const { app, db } = makeApp();
+  const otherUpper = 'AAAAAAAA-C36C-495A-93FC-0C247A3E6E5F';
+  await seedInstall(app, db, otherUpper);
+  assert.equal((await erase(app, 'E621E1F8-C36C-495A-93FC-0C247A3E6E5F')).status, 204);
+  assert.equal((await erase(app, 'e621e1f8-c36c-495a-93fc-0c247a3e6e5f')).status, 204);
+  assert.deepStrictEqual([...db.rows.keys()], [otherUpper]);
+  assert.equal(db.suggestions.length, 1);
+  assert.equal(db.notificationState.length, 1);
 });
 
 test('erase by an id differing only in letter case removes the rows the PUT and feedback wrote', async () => {

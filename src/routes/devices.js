@@ -10,8 +10,8 @@
 // keeps the row (ADR-0010). Idempotent, never creates a row.
 // DELETE /api/v1/devices/:deviceId/data — the install's own erase request
 // (ADR-0010): deletes every row for that id in notification_state,
-// suggestions and devices, in one statement. The id is matched in any letter
-// case. 400 for a non-UUID id, otherwise 204 (unknown id included); never
+// suggestions and devices, in one statement. The id is matched as sent, in
+// lowercase and in UPPERCASE. 400 for a non-UUID id, otherwise 204 (unknown id included); never
 // calls the weather provider. A later PUT creates a fresh row.
 // All return 204 on success. No auth — the deviceId is an unguessable
 // client-minted UUID (accepted risk, ADR-0001).
@@ -39,14 +39,21 @@ const isDeviceId = (value) => typeof value === 'string' && DEVICE_ID_RE.test(val
 // atomic by construction: the data-modifying CTEs and the main DELETE commit
 // or fail together, and the pool's single query needs no transaction helper.
 // The PUT and feedback routes store the id exactly as the client sent it
-// (build 11 sends uppercase), so each table is matched on lower(device_id)
-// against the lowercased id.
+// (builds 11 and 12 send uppercase), so each table is matched by exact
+// equality against a short list of spellings — which lets the device_id
+// indexes serve the lookup — rather than by lower(device_id).
 const ERASE_INSTALL_SQL = `WITH erased_notification_state AS (
-  DELETE FROM notification_state WHERE lower(device_id) = $1
+  DELETE FROM notification_state WHERE device_id = ANY($1::text[])
 ), erased_suggestions AS (
-  DELETE FROM suggestions WHERE lower(device_id) = $1
+  DELETE FROM suggestions WHERE device_id = ANY($1::text[])
 )
-DELETE FROM devices WHERE lower(device_id) = $1`;
+DELETE FROM devices WHERE device_id = ANY($1::text[])`;
+
+// The spellings an install's rows can be stored under: the id exactly as
+// sent, its lowercase form and its UPPERCASE form, without duplicates.
+function deviceIdSpellings(deviceId) {
+  return [...new Set([deviceId, deviceId.toLowerCase(), deviceId.toUpperCase()])];
+}
 
 // Pushes an error for every string (value or object key) under `value` that
 // contains a NUL character — Postgres text and JSONB cannot store one. Walks
@@ -211,7 +218,7 @@ function createDevicesRouter({
       return res.status(400).json({ errors: [{ path: 'deviceId', message: 'deviceId must be a UUID' }] });
     }
     try {
-      await db.query(ERASE_INSTALL_SQL, [deviceId.toLowerCase()]);
+      await db.query(ERASE_INSTALL_SQL, [deviceIdSpellings(deviceId)]);
       res.status(204).end();
     } catch (err) {
       sendRouteError(res, err);
