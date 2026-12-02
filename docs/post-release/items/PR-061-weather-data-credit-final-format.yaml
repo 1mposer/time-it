@@ -1,0 +1,28 @@
+id: PR-061
+title: Weather data credit — choose and build the final format
+type: Decision
+priority: Medium
+status: Needs decision
+area: Settings
+owner: Yaas
+effort: S
+reported: 2026-12-02
+found_in: 1.0 (11)
+fixed_in: null
+issue: null
+source:
+  - owner ruling 2026-12-02 (1.0 ships a plain Settings row)
+summary: |
+  1.0 ships a plain Settings row reading "Weather data by Meteosource". After launch
+  the owner picks the final form of the credit, with the provider's logo in mind,
+  and what the row opens.
+proposal: |
+  Choose the credit format (logo, wording, placement) and what tapping the row opens,
+  then build it in Settings. Confirm the result with the provider.
+acceptance: |
+  - the owner's chosen format is built
+  - the provider has confirmed it meets their credit requirement
+decision_needed: |
+  Which final form the credit takes (logo, wording) and what the Settings row opens.
+links:
+  - docs/issues/current/ship-phase.md

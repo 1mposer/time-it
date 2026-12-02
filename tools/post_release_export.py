@@ -1,16 +1,20 @@
 #!/usr/bin/env python3
 """Validate docs/post-release/items/*.yaml and export docs/post-release/backlog.csv.
 
-Standard library only (no PyYAML on the owner's Mac). Reads the flat YAML subset the
+Also writes docs/post-release/backlog.xlsx (one sheet, bold frozen header, auto-filter,
+clickable issue links) using only the standard library: an .xlsx file is a zip of small
+XML parts, so no openpyxl is needed. Standard library only (no PyYAML on the owner's Mac). Reads the flat YAML subset the
 schema documents: `key: value` scalars, `key: |` block strings, `key:` followed by
 `  - item` lists, and `[]` for an empty list. Run `--check` to validate without writing.
 """
-import csv, re, sys
+import csv, re, sys, zipfile
+from xml.sax.saxutils import escape
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1] / "docs" / "post-release"
 ITEMS = ROOT / "items"
 OUT = ROOT / "backlog.csv"
+OUT_XLSX = ROOT / "backlog.xlsx"
 
 ENUMS = {
     "type": {"Bug", "Enhancement", "Polish", "Decision"},
@@ -20,12 +24,21 @@ ENUMS = {
              "Opening", "Server", "Build", "Docs"},
     "effort": {"S", "M", "L"},
 }
+# Optional fields: allowed values, and the value used when the item omits the field.
+OPTIONAL_ENUMS = {"triaged": ({"yes", "no"}, "no")}
+TRIAGED_LABELS = {"yes": "done", "no": "not done"}
 REQUIRED = ["id", "title", "type", "priority", "status", "area", "owner", "effort",
             "reported", "found_in", "source", "summary", "proposal", "acceptance"]
-COLUMNS = [("id", "ID"), ("title", "Title"), ("type", "Type"), ("priority", "Priority"),
-           ("status", "Status"), ("area", "Area"), ("owner", "Owner"), ("effort", "Effort"),
-           ("reported", "Reported"), ("found_in", "Found in"), ("fixed_in", "Fixed in"),
-           ("issue", "Issue")]
+# Status, Priority and Triaged sit right after ID and Title: the columns the owner reads first.
+COLUMNS = [("id", "ID"), ("title", "Title"), ("status", "Status"), ("priority", "Priority"),
+           ("triaged", "Triaged"), ("type", "Type"), ("area", "Area"), ("owner", "Owner"),
+           ("effort", "Effort"), ("reported", "Reported"), ("found_in", "Found in"),
+           ("fixed_in", "Fixed in"), ("issue", "Issue")]
+# Excel column widths (in characters) and which columns wrap long text.
+COLUMN_WIDTHS = {"id": 9, "title": 60, "status": 15, "priority": 10, "triaged": 11, "type": 13,
+                 "area": 14, "owner": 9, "effort": 8, "reported": 12, "found_in": 11,
+                 "fixed_in": 11, "issue": 48}
+WRAPPED_COLUMNS = {"title", "issue"}
 
 
 def parse(text):
@@ -62,6 +75,9 @@ def validate(path, data):
     for k, allowed in ENUMS.items():
         if data.get(k) not in allowed:
             errors.append(f"{path.name}: {k}={data.get(k)!r} not in {sorted(allowed)}")
+    for key, (allowed, _default) in OPTIONAL_ENUMS.items():
+        if key in data and data[key] not in allowed:
+            errors.append(f"{path.name}: {key}={data[key]!r} not in {sorted(allowed)}")
     if not re.match(r"^PR-\d{3}$", str(data.get("id", ""))):
         errors.append(f"{path.name}: id {data.get('id')!r} is not PR-NNN")
     if not re.match(r"^\d{4}-\d{2}-\d{2}$", str(data.get("reported", ""))):
@@ -72,6 +88,121 @@ def validate(path, data):
     if data.get("status") == "Needs decision" and not data.get("decision_needed"):
         errors.append(f"{path.name}: Needs decision without decision_needed")
     return errors
+
+
+def cell_text(item, key):
+    """The text shown in the spreadsheet cell for one item field."""
+    if key == "triaged":
+        return TRIAGED_LABELS[item.get("triaged") or "no"]
+    value = item.get(key)
+    return value if value is not None else ""
+
+
+def column_letter(zero_based_index):
+    return chr(ord("A") + zero_based_index)  # fewer than 26 columns
+
+
+def write_xlsx(path, rows):
+    """Write the rows as a one-sheet workbook: styles, frozen bold header, filter, links."""
+    last_column = column_letter(len(COLUMNS) - 1)
+    issue_column_letter = column_letter([key for key, _ in COLUMNS].index("issue"))
+
+    # Inline strings (t="inlineStr") avoid needing a shared-strings part.
+    def string_cell(reference, text, style):
+        return (f'<c r="{reference}" t="inlineStr" s="{style}"><is><t xml:space="preserve">'
+                f'{escape(text)}</t></is></c>')
+
+    sheet_rows = []
+    header_cells = "".join(string_cell(f"{column_letter(i)}1", label, 1)
+                           for i, (_, label) in enumerate(COLUMNS))
+    sheet_rows.append(f'<row r="1">{header_cells}</row>')
+    hyperlinks, relationships = [], []
+    for row_number, item in enumerate(rows, start=2):
+        cells = []
+        for i, (key, _) in enumerate(COLUMNS):
+            style = 2 if key in WRAPPED_COLUMNS else 3  # 2 = wrapped, 3 = top-aligned
+            cells.append(string_cell(f"{column_letter(i)}{row_number}", str(cell_text(item, key)), style))
+        sheet_rows.append(f'<row r="{row_number}">{"".join(cells)}</row>')
+        if item.get("issue"):
+            relationship_id = f"rId{len(relationships) + 1}"
+            relationships.append(
+                f'<Relationship Id="{relationship_id}" Type="http://schemas.openxmlformats.org/'
+                f'officeDocument/2006/relationships/hyperlink" Target="{escape(item["issue"])}" '
+                f'TargetMode="External"/>')
+            hyperlinks.append(f'<hyperlink ref="{issue_column_letter}{row_number}" r:id="{relationship_id}"/>')
+
+    column_definitions = "".join(
+        f'<col min="{i + 1}" max="{i + 1}" width="{COLUMN_WIDTHS[key]}" customWidth="1"/>'
+        for i, (key, _) in enumerate(COLUMNS))
+    sheet_xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+        '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" '
+        'activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
+        f'<cols>{column_definitions}</cols>'
+        f'<sheetData>{"".join(sheet_rows)}</sheetData>'
+        f'<autoFilter ref="A1:{last_column}{len(rows) + 1}"/>'
+        f'<hyperlinks>{"".join(hyperlinks)}</hyperlinks>'
+        '</worksheet>')
+    # Cell styles: 0 default, 1 bold header, 2 wrapped text, 3 top-aligned.
+    styles_xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+        '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font>'
+        '<font><b/><sz val="11"/><name val="Calibri"/></font></fonts>'
+        '<fills count="2"><fill><patternFill patternType="none"/></fill>'
+        '<fill><patternFill patternType="gray125"/></fill></fills>'
+        '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
+        '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+        '<cellXfs count="4">'
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+        '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1">'
+        '<alignment vertical="top"/></xf>'
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1">'
+        '<alignment vertical="top" wrapText="1"/></xf>'
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1">'
+        '<alignment vertical="top"/></xf>'
+        '</cellXfs></styleSheet>')
+    workbook_xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+        '<sheets><sheet name="Backlog" sheetId="1" r:id="rId1"/></sheets>'
+        '<definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'
+        f'Backlog!$A$1:${last_column}${len(rows) + 1}</definedName></definedNames></workbook>')
+    package_namespace = "http://schemas.openxmlformats.org/package/2006/relationships"
+    office_namespace = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    sheet_type = "application/vnd.openxmlformats-officedocument.spreadsheetml"
+    parts = {
+        "[Content_Types].xml": (
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            '<Default Extension="xml" ContentType="application/xml"/>'
+            f'<Override PartName="/xl/workbook.xml" ContentType="{sheet_type}.sheet.main+xml"/>'
+            f'<Override PartName="/xl/worksheets/sheet1.xml" ContentType="{sheet_type}.worksheet+xml"/>'
+            f'<Override PartName="/xl/styles.xml" ContentType="{sheet_type}.styles+xml"/>'
+            '</Types>'),
+        "_rels/.rels": (
+            f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="{package_namespace}">'
+            f'<Relationship Id="rId1" Type="{office_namespace}/officeDocument" Target="xl/workbook.xml"/>'
+            '</Relationships>'),
+        "xl/workbook.xml": workbook_xml,
+        "xl/_rels/workbook.xml.rels": (
+            f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="{package_namespace}">'
+            f'<Relationship Id="rId1" Type="{office_namespace}/worksheet" Target="worksheets/sheet1.xml"/>'
+            f'<Relationship Id="rId2" Type="{office_namespace}/styles" Target="styles.xml"/>'
+            '</Relationships>'),
+        "xl/styles.xml": styles_xml,
+        "xl/worksheets/sheet1.xml": sheet_xml,
+        "xl/worksheets/_rels/sheet1.xml.rels": (
+            f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="{package_namespace}">'
+            f'{"".join(relationships)}</Relationships>'),
+    }
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as workbook_zip:
+        for part_name, part_xml in parts.items():
+            workbook_zip.writestr(part_name, part_xml)
 
 
 def main():
@@ -93,8 +224,10 @@ def main():
         w = csv.writer(f)
         w.writerow([c for _, c in COLUMNS])
         for r in rows:
-            w.writerow([r.get(k) if r.get(k) is not None else "" for k, _ in COLUMNS])
+            w.writerow([cell_text(r, k) for k, _ in COLUMNS])
     print(f"wrote {OUT.relative_to(ROOT.parents[1])}")
+    write_xlsx(OUT_XLSX, rows)
+    print(f"wrote {OUT_XLSX.relative_to(ROOT.parents[1])}")
 
 
 if __name__ == "__main__":

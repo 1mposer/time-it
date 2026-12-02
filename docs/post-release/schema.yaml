@@ -5,6 +5,7 @@ title:       string, one line, the spreadsheet title
 type:        enum [Bug, Enhancement, Polish, Decision]
 priority:    enum [Critical, High, Medium, Low]
 status:      enum [Backlog, Needs decision, In progress, Scheduled, Done]
+triaged:     enum [yes, no] (optional, default no) — the owner has reviewed the row and decided what happens to it; exported as "done" / "not done"
 area:        enum [Dashboard, Detail, Wizard, Settings, Location, Notifications, Opening, Server, Build, Docs]
 owner:       string (default Yaas)
 effort:      enum [S, M, L]

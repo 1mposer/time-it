@@ -1,0 +1,30 @@
+id: PR-062
+title: Keep the last good forecast across server restarts
+type: Enhancement
+priority: Medium
+status: Backlog
+area: Server
+owner: Yaas
+effort: M
+reported: 2026-12-02
+found_in: 1.0 (11)
+fixed_in: null
+issue: null
+source:
+  - owner ruling 2026-12-02 (keep the 6-hour limit for 1.0; do this after launch)
+summary: |
+  The server's saved forecasts live in memory, so a restart starts with none saved.
+  A brand-new user can then meet "Weather data is temporarily unavailable" during a
+  provider outage. Keeping the saved forecasts across restarts makes the app resilient
+  to that moment.
+proposal: |
+  Store the last good forecast per location in the database and reload it at start.
+  Keep the owner's 6-hour limit for showing saved data, and never send a notification
+  from saved data.
+acceptance: |
+  - after a restart, a location with a saved forecast under 6 hours old is answered from it during a provider outage
+  - saved data older than 6 hours is never shown
+  - no notification is ever sent from saved data
+decision_needed: null
+links:
+  - docs/issues/current/ship-phase.md
