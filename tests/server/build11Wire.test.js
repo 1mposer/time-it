@@ -128,3 +128,13 @@ test('feedback without kind (older builds) → 204, stored as suggestion', async
   assert.equal(res.status, 204);
   assert.equal(db.queries[0].params[5], 'suggestion');
 });
+
+test('erase by the build 11 device id (uppercase) → 204, matched on the lowercased id', async () => {
+  const { app, db, providerCalls } = makeApp();
+  const res = await supertest(app).delete(`/api/v1/devices/${snapshot.deviceId}/data`);
+  assert.equal(res.status, 204);
+  assert.equal(db.queries.length, 1);
+  assert.deepStrictEqual(db.queries[0].params, [snapshot.deviceId.toLowerCase()]);
+  assert.equal(feedbackWithKind.deviceId, snapshot.deviceId, 'feedback carries the same id the erase is sent with');
+  assert.equal(providerCalls.length, 0);
+});

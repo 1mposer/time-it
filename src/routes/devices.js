@@ -7,9 +7,14 @@
 // lookup through the shared cache (stale allowed, keyed on the client) →
 // release the token from any other row (blank, never delete) → upsert → 204.
 // DELETE /api/v1/devices/:deviceId — deactivate: blanks the APNs token but
-// keeps the row (ADR-0010 never-erase). Idempotent, never creates a row. Both
-// return 204. No auth — the deviceId is an unguessable client-minted UUID
-// (accepted risk, ADR-0001).
+// keeps the row (ADR-0010). Idempotent, never creates a row.
+// DELETE /api/v1/devices/:deviceId/data — the install's own erase request
+// (ADR-0010): deletes every row for that id in notification_state,
+// suggestions and devices, in one statement. The id is matched in any letter
+// case. 400 for a non-UUID id, otherwise 204 (unknown id included); never
+// calls the weather provider. A later PUT creates a fresh row.
+// All return 204 on success. No auth — the deviceId is an unguessable
+// client-minted UUID (accepted risk, ADR-0001).
 
 const express = require('express');
 const { getCachedWeather } = require('../services/weatherCache');
@@ -29,6 +34,19 @@ const MAX_ACTIVITY_ID_CHARS = 128;
 const MAX_LABEL_CHARS = 500;
 
 const isDeviceId = (value) => typeof value === 'string' && DEVICE_ID_RE.test(value);
+
+// Erases one install's rows from all three tables. One statement, so it is
+// atomic by construction: the data-modifying CTEs and the main DELETE commit
+// or fail together, and the pool's single query needs no transaction helper.
+// The PUT and feedback routes store the id exactly as the client sent it
+// (build 11 sends uppercase), so each table is matched on lower(device_id)
+// against the lowercased id.
+const ERASE_INSTALL_SQL = `WITH erased_notification_state AS (
+  DELETE FROM notification_state WHERE lower(device_id) = $1
+), erased_suggestions AS (
+  DELETE FROM suggestions WHERE lower(device_id) = $1
+)
+DELETE FROM devices WHERE lower(device_id) = $1`;
 
 // Pushes an error for every string (value or object key) under `value` that
 // contains a NUL character — Postgres text and JSONB cannot store one. Walks
@@ -181,6 +199,19 @@ function createDevicesRouter({
         'UPDATE devices SET apns_token = NULL, updated_at = now() WHERE device_id = $1',
         [req.params.deviceId]
       );
+      res.status(204).end();
+    } catch (err) {
+      sendRouteError(res, err);
+    }
+  });
+
+  router.delete('/devices/:deviceId/data', async (req, res) => {
+    const { deviceId } = req.params;
+    if (!isDeviceId(deviceId)) {
+      return res.status(400).json({ errors: [{ path: 'deviceId', message: 'deviceId must be a UUID' }] });
+    }
+    try {
+      await db.query(ERASE_INSTALL_SQL, [deviceId.toLowerCase()]);
       res.status(204).end();
     } catch (err) {
       sendRouteError(res, err);
