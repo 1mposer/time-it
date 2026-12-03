@@ -71,3 +71,4 @@ PR-070,"Upgrade Railway to Pro and turn on database backups (1.0 ships without t
 PR-071,Shorten the install id in the server's stale-token warning to 8 characters like the other send-error lines,Backlog,Low,not done,Polish,Server,Yaas,S,2026-12-03,1.0 (12),,
 PR-072,Activity report screen — green on green is hard to read,Backlog,Medium,not done,Polish,Detail,Yaas,M,2026-12-03,1.0 (13),,
 PR-073,"Wizard ""Pick what to watch"" — the green on the tiles is not working",Backlog,Medium,not done,Polish,Wizard,Yaas,M,2026-12-03,1.0 (13),,
+PR-074,Rename an Activity from its detail page,Backlog,Critical,not done,Enhancement,Detail,Yaas,M,2026-12-03,1.0 (13),,

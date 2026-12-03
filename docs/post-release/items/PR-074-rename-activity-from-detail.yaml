@@ -1,0 +1,25 @@
+id: PR-074
+title: Rename an Activity from its detail page
+type: Enhancement
+priority: Critical
+status: Backlog
+area: Detail
+owner: Yaas
+effort: M
+reported: 2026-12-03
+found_in: 1.0 (13)
+fixed_in: null
+issue: null
+source:
+  - Owner note during the phone checks of build 13, 2026-12-03 ("make it so i can rename the activity from the detailed activity page")
+summary: |
+  An Activity's name cannot be changed from its detail page. The owner wanted to rename one there while testing and could not.
+proposal: |
+  Let the Activity's name be edited directly on its detail page, and keep the new name everywhere it shows (the card, notifications, the stored record).
+acceptance: |
+  - the name can be changed from the detail page without going through the full edit steps
+  - the card and later notifications show the new name
+  - an empty name is refused
+decision_needed: null
+links:
+  - docs/issues/current/ship-phase.md
