@@ -13,7 +13,7 @@ issue: null
 source:
   - Release Captain ruling 2026-12-02 (deadline: before 2027-01-01)
 summary: |
-  The hosting platform's deploy log says the railway.json settings file is deprecated and works until 2027-01-01. Nothing breaks now.
+  The hosting platform's deploy log says the railway.json settings file is deprecated and works until 2027-01-01. Nothing breaks now. Read back on 2026-12-03: the running deployment's stored settings show no health-check path and no start command from the file (it starts with the same command anyway), so the health-check path was typed into the dashboard by hand and applies from the next deployment.
 proposal: |
   Move the deploy settings to the platform's current way of holding them, and remove railway.json.
 acceptance: |

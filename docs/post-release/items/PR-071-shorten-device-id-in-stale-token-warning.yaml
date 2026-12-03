@@ -1,0 +1,26 @@
+id: PR-071
+title: Shorten the install id in the server's stale-token warning to 8 characters like the other send-error lines
+type: Polish
+priority: Low
+status: Backlog
+area: Server
+owner: Yaas
+effort: S
+reported: 2026-12-03
+found_in: 1.0 (12)
+fixed_in: null
+issue: null
+source:
+  - Release Captain ruling 2026-12-03
+summary: |
+  When a push address is rejected as out of date, the server's warning line names the full install id. Every other push send-error line names only its first 8 characters.
+proposal: |
+  Cut the id in both warning lines (daily digest and Perfect-window alert) to its first 8 characters, the same way the other send-error lines do.
+acceptance: |
+  - the stale-token warning from the daily digest names at most the first 8 characters of the install id
+  - the stale-token warning from the Perfect-window alert does the same
+  - the tests that read these lines still pass
+decision_needed: null
+links:
+  - src/jobs/dailyDigest.js
+  - src/jobs/perfectWindowDetector.js
