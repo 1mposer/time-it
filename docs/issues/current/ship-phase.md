@@ -86,6 +86,8 @@
 53. "Dust Alert" is not in 1.0: the forecast data carries no dust value, so the reading could never be true. The app no longer offers it and removes it once from existing Activities; the store description's metric sentence becomes "Choose from temperature, humidity, wind speed, rainfall, cloud cover, visibility and UV index, and show the moon phase alongside."
 54. Real dust data is looked into after launch: the weather provider is asked for a dust or sand value in the credit email, and the item is on the post-release sheet (PR-066).
 55. The post-release sheet gets a first tab showing a copy of every open High or Critical item, so those are in front of the owner; the second tab keeps the full list.
+56. Backups (settles ruling 45's correction): 1.0 ships without database backups, as a recorded risk. A lost database rebuilds itself as each app is next opened and re-sends its settings; the feedback inbox and the record of alerts already sent would be lost. Upgrading the hosting plan and turning backups on is the Critical item on the post-release sheet (PR-070).
+57. The privacy policy and support pages are published from their own public repository: <https://1mposer.github.io/time-it-site/privacy.html> and <https://1mposer.github.io/time-it-site/support.html> (effective 4 December 2026; they say nothing about backups, because none are kept).
 
 ## 2. The Release Captain
 

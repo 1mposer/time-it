@@ -1,0 +1,26 @@
+id: PR-070
+title: Upgrade Railway to Pro and turn on database backups (1.0 ships without them, recorded risk)
+type: Enhancement
+priority: Critical
+status: Backlog
+area: Server
+owner: Yaas
+effort: S
+reported: 2026-12-03
+found_in: 1.0 (12)
+fixed_in: null
+issue: null
+source:
+  - Owner ruling 2026-12-03 (ship 1.0 without database backups as a recorded risk; upgrade the hosting plan after)
+summary: |
+  The hosting plan in use cannot create database backups, so 1.0 ships with none. If the database were lost, phones would re-send their notification setup the next time each app is opened, but the feedback inbox and the record of alerts already sent would be gone.
+proposal: |
+  Upgrade the hosting plan to the one that allows backups, turn on a daily backup schedule, and restore one backup once as a test.
+acceptance: |
+  - at least one backup shows in the database service's backups list
+  - one restore has been done following the runbook, and the runbook's restore steps are confirmed
+  - the privacy policy and the retention answer say how long a backup keeps a copy of deleted data
+decision_needed: null
+links:
+  - docs/issues/current/ship-phase.md
+  - docs/RUNBOOK.md
