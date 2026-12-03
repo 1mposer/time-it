@@ -80,6 +80,12 @@
 47. The two pages are hosted from a separate public GitHub repository (never this one — ruling 18), published once the owner has supplied the name, country and contact email to show.
 48. "Delete my data": the built behaviour is approved, with one addition — after a successful delete the app shows a message that gives a sense of conclusion (wording to be proposed to the owner).
 49. The Activity-limit alert's second line (closes ruling 37): "Delete one to add another."
+50. Public pages (2026-12-03, round five): the owner supplied the name, country and contact email to show — kept out of this repository (ruling 18) — and the effective date, 4 December 2026.
+51. The message after a successful "Delete my data" is approved as written: title "Your data has been deleted", text "It's been removed from this phone and from Time it's server.", button "OK" (closes ruling 48's open wording).
+52. Availability (amends ruling 42): China mainland is unticked again; if Apple re-adds it while "automatically available in future App Store countries or regions" is ticked, that box is unticked instead and China mainland stays out.
+53. "Dust Alert" is not in 1.0: the forecast data carries no dust value, so the reading could never be true. The app no longer offers it and removes it once from existing Activities; the store description's metric sentence becomes "Choose from temperature, humidity, wind speed, rainfall, cloud cover, visibility and UV index, and show the moon phase alongside."
+54. Real dust data is looked into after launch: the weather provider is asked for a dust or sand value in the credit email, and the item is on the post-release sheet (PR-066).
+55. The post-release sheet gets a first tab holding every open High or Critical item, so those are in front of the owner; the other items stay on the second tab.
 
 ## 2. The Release Captain
 

@@ -63,7 +63,7 @@ PR-062,Keep the last good forecast across server restarts,Backlog,Medium,not don
 PR-063,"Finish an interrupted ""Delete my data"" on the next launch",Backlog,Medium,not done,Enhancement,Settings,Yaas,M,2026-12-02,1.0 (11),,
 PR-064,Run the database statements against a real PostgreSQL in the automatic tests,Backlog,Medium,not done,Enhancement,Build,Yaas,M,2026-12-02,1.0 (11),,
 PR-065,Stop accepting the dust reading on the server,Backlog,Low,not done,Enhancement,Server,Yaas,S,2026-12-02,1.0 (11),,
-PR-066,Real dust data,Needs decision,Medium,not done,Enhancement,Server,Yaas,L,2026-12-02,1.0 (11),,
+PR-066,Real dust data,Backlog,Medium,not done,Enhancement,Server,Yaas,L,2026-12-02,1.0 (11),,
 PR-067,Move the server and database to a region closer to users,Backlog,Low,not done,Enhancement,Server,Yaas,M,2026-12-02,1.0 (11),,
 PR-068,Move the deploy settings out of railway.json before 2027-01-01,Backlog,Medium,not done,Enhancement,Build,Yaas,S,2026-12-02,1.0 (11),,
 PR-069,Tell the person when notification settings could not be saved because the server is busy,Backlog,Medium,not done,Enhancement,Notifications,Yaas,S,2026-12-02,1.0 (11),,
