@@ -1,0 +1,24 @@
+id: PR-072
+title: Activity report screen — green on green is hard to read
+type: Polish
+priority: Medium
+status: Backlog
+area: Detail
+owner: Yaas
+effort: M
+reported: 2026-12-03
+found_in: 1.0 (13)
+fixed_in: null
+issue: null
+source:
+  - Owner note on the store screenshots 2026-12-03 ("the green over green is not nice. this needs to change once we revert back to normal dark mode with glass containers")
+summary: |
+  On the light Activity report screen, green elements sit on a green background and do not read well.
+proposal: |
+  When the app goes back to the normal dark look with glass containers, rework the report screen's colours so nothing green sits on green.
+acceptance: |
+  - no green element on a green background on the report screen, in light or dark
+  - the owner has looked at the new screen and agreed
+decision_needed: null
+links:
+  - docs/issues/current/ship-phase.md

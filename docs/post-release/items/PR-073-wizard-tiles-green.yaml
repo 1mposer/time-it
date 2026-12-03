@@ -1,0 +1,24 @@
+id: PR-073
+title: Wizard "Pick what to watch" — the green on the tiles is not working
+type: Polish
+priority: Medium
+status: Backlog
+area: Wizard
+owner: Yaas
+effort: M
+reported: 2026-12-03
+found_in: 1.0 (13)
+fixed_in: null
+issue: null
+source:
+  - Owner note on the store screenshots 2026-12-03 ("the green here is not working")
+summary: |
+  On the wizard's "Pick what to watch" step in the light look, the green used on the tiles does not read well.
+proposal: |
+  Rework the tile colours together with the report screen (PR-072) when the normal dark look with glass containers returns.
+acceptance: |
+  - picked and unpicked tiles are easy to tell apart and easy to read, in light or dark
+  - the owner has looked at the new step and agreed
+decision_needed: null
+links:
+  - docs/issues/current/ship-phase.md

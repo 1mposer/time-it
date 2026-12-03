@@ -69,3 +69,5 @@ PR-068,Move the deploy settings out of railway.json before 2027-01-01,Backlog,Me
 PR-069,Tell the person when notification settings could not be saved because the server is busy,Backlog,Medium,not done,Enhancement,Notifications,Yaas,S,2026-12-02,1.0 (11),,
 PR-070,"Upgrade Railway to Pro and turn on database backups (1.0 ships without them, recorded risk)",Backlog,Critical,not done,Enhancement,Server,Yaas,S,2026-12-03,1.0 (12),,
 PR-071,Shorten the install id in the server's stale-token warning to 8 characters like the other send-error lines,Backlog,Low,not done,Polish,Server,Yaas,S,2026-12-03,1.0 (12),,
+PR-072,Activity report screen — green on green is hard to read,Backlog,Medium,not done,Polish,Detail,Yaas,M,2026-12-03,1.0 (13),,
+PR-073,"Wizard ""Pick what to watch"" — the green on the tiles is not working",Backlog,Medium,not done,Polish,Wizard,Yaas,M,2026-12-03,1.0 (13),,
