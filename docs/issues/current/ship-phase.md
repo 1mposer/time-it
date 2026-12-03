@@ -75,7 +75,7 @@
 42. Availability: also "automatically available in future App Store countries or regions"; China mainland stays excluded.
 43. App Privacy label (2026-12-02, round four; reverses the "not linked" part of ruling 35): all four declared data types are **linked**, because every stored item is keyed on the install's ID; "used for tracking" stays No. The app's privacy file and the store form change together; [ADR-0010](../../adr/0010-data-retention-privacy-posture.md) amended.
 44. The owner ran the read-only check of the stored device records against production: every record is inside the new input rules (S-3 met).
-45. Railway: daily database backups are on, kept 7 days; "Wait for CI" is on.
+45. Railway: daily database backups are on, kept 7 days; "Wait for CI" is on. **Correction 2026-12-03:** the backups part did not take effect — the hosting plan in use cannot create backups, and none exist. Whether to change plan or ship 1.0 without backups is with the owner; "Wait for CI" is on as ruled.
 46. The privacy policy and support page texts are approved as written.
 47. The two pages are hosted from a separate public GitHub repository (never this one — ruling 18), published once the owner has supplied the name, country and contact email to show.
 48. "Delete my data": the built behaviour is approved, with one addition — after a successful delete the app shows a message that gives a sense of conclusion (wording to be proposed to the owner).
@@ -122,7 +122,7 @@ Each phase ends with a durable write (this file, the local ledger, or a merge) b
 Only the owner can do these; each is a box on the final checklist.
 
 - [ ] Meteosource: email the provider to confirm the Settings credit row meets their terms (ruling 28). The plan limit is recorded (ruling 12).
-- [x] Railway: the service's settings, backups and `NODE_ENV` — read back 2026-12-02 through the Railway command line; backups and "Wait for CI" turned on by the owner the same day (ruling 45).
+- [x] Railway: the service's settings, backups and `NODE_ENV` — read back 2026-12-02 through the Railway command line; "Wait for CI" turned on by the owner the same day (ruling 45); backups found on 2026-12-03 not to exist (see ruling 45's correction).
 - [x] The read-only check of the stored device records against production (S-3) — done by the owner 2026-12-02 (ruling 44).
 - [ ] Privacy and support pages: supply the name and email to print, approve the drafted text, and say yes to creating the public pages repository (ruling 31).
 - [ ] The phone checks: #19 fresh install (ruling 3), the push live checks the Captain keeps (ruling 6), and "Delete my data" end to end (ruling 29).
