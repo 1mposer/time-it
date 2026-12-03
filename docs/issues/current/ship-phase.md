@@ -220,17 +220,17 @@ Ruled 2026-11-18 by the Release Captain on the judge's 54 merged findings (88 ra
 A ship verdict in P5 needs every box. The checkable detail of each is in the local ledger (`wave4/captain-rulings.md`, "Ship criteria").
 
 - [ ] **S-1** Every fix lane merged (now including the data-erase server lane and the follow-up app lane); server and iOS suites green on the release commits; each fix ruling mapped to a merged commit.
-- [ ] **S-2** Production redeployed from the final server commit; the owner's phone loads a forecast.
+- [x] **S-2** Production redeployed from the final server commit; the owner's phone loads a forecast. — *met 2026-12-03:* build 13, installed from TestFlight on the owner's phone, loaded forecasts from production (the server's request log shows them, all answered 200).
 - [x] **S-3** The stored device records pass the new input rules before THROTTLE T2 merges (the owner's read-only check against production).
 - [ ] **S-4** The switch-gated limits are turned on only after their live checks pass (otherwise they stay in observe mode and the Captain rules the residual).
 - [ ] **S-5** The provider budgets fit the owner's Meteosource plan, and its terms allow a public app.
 - [ ] **S-6** #19 on a real phone, on the build to be submitted (internal TestFlight), from a deleted app each time: allow; deny; allow → force-quit → relaunch with no Activity. **Fixed criterion (owner ruling 3).** Added 2026-12-02: "Delete my data" end to end on that build — the record is gone on the server, the app is back at its first screen, and opting in again creates a new record.
 - [ ] **S-7** The push live checks the Captain kept (digest, toggle-off, one-alert-then-silence, dormant Activity) pass on that build after the server merges.
 - [ ] **S-8** The owner's hands (§4) are done.
-- [ ] **S-9** The archived build's push entitlement reads production (owner, at archive).
+- [x] **S-9** The archived build's push entitlement reads production (owner, at archive). — *met 2026-12-03:* App Store Connect lists build 13's push entitlement as production, and the uploaded file shows the same.
 - [ ] **S-10** No blocking owner question open.
 - [ ] **S-11** The LIFECYCLE lane has reported and its findings are ruled.
 - [ ] **S-12** The deferred-items sheet (§5) holds every deferral, each with an issue or a ROADMAP row.
 - [ ] **S-13** This ledger carries every ruling and no owner veto is open.
-- [ ] **S-14** After upload, the App Store Connect build number is synced into the project.
+- [x] **S-14** After upload, the App Store Connect build number is synced into the project. — *met 2026-12-03:* App Store Connect shows build 13, the number in the project. (Build 12, uploaded earlier that day from an out-of-date working copy, is not used.)
 - [x] **S-15** (added 2026-12-02) Every new or changed database statement in the unmerged server lanes ran as expected on a real PostgreSQL, including a two-session concurrency check — done 2026-12-02 on a throwaway local database.
