@@ -13,7 +13,7 @@ issue: null
 source:
   - Owner note on the store screenshots 2026-12-03 ("the green over green is not nice. this needs to change once we revert back to normal dark mode with glass containers")
 summary: |
-  On the light Activity report screen, green elements sit on a green background and do not read well.
+  On the Activity report screen, as shown in the store screenshot the owner reviewed, green elements sit on a green background and do not read well.
 proposal: |
   When the app goes back to the normal dark look with glass containers, rework the report screen's colours so nothing green sits on green.
 acceptance: |
