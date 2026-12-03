@@ -31,6 +31,12 @@ struct TimeItApp: App {
            let data = try? JSONEncoder().encode([PreviewFixtures.cycling, PreviewFixtures.fishingLite]) {
             UserDefaults.standard.set(data, forKey: ActivityStore.storageKey)
         }
+        // A full list (the soft cap), so the Activity-limit UI test starts at
+        // the cap instead of walking the wizard once per Activity.
+        if ProcessInfo.processInfo.arguments.contains("UITEST_SEED_AT_CAP"),
+           let data = try? JSONEncoder().encode(PreviewFixtures.activitiesAtSoftCap) {
+            UserDefaults.standard.set(data, forKey: ActivityStore.storageKey)
+        }
         #endif
     }
 

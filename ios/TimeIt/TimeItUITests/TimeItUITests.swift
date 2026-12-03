@@ -13,6 +13,9 @@ import XCTest
 /// - `UITEST_SEED_LIVE`: pre-persists the two fixture activities as LIVE
 ///   (ranges confirmed) — the real first launch is an empty store (no
 ///   request, no cards), so card/flow tests scaffold on this instead.
+/// - `UITEST_SEED_AT_CAP` (instead of `UITEST_SEED_LIVE`): pre-persists a
+///   full list — the two fixture activities plus live copies up to the soft
+///   cap of 10 — so the Activity-limit test starts at the cap.
 /// - `UITEST_LOCATION`: mock location provider returns a fixed fix — without
 ///   it the provider never resolves and the app shows the no-location empty
 ///   state (the Dubai fallback is deleted).
@@ -470,65 +473,16 @@ final class TimeItUITests: XCTestCase {
         XCTAssertEqual(metricCards.count, 2, "one card per picked metric")
     }
 
-    /// Builds one Activity through the whole wizard with the fewest taps:
-    /// name + icon, two metrics on their presets, one priority, the Range's
-    /// warn-then-proceed, Save. Used to fill the store up to the soft cap.
-    private func addActivityThroughWizard(named activityName: String, in app: XCUIApplication) {
-        let addCard = app.buttons["addActivityCard"]
-        scrollTo(addCard, in: app)
-        addCard.tap()
-
-        let nameField = app.textFields["editor.name"]
-        XCTAssertTrue(nameField.waitForExistence(timeout: 5), "the wizard opens for \(activityName)")
-        nameField.tap()
-        nameField.typeText(activityName)
-        let icon = app.buttons["icon.figure.tennis"]
-        scrollTo(icon, in: app)
-        icon.tap()
-        let next = app.buttons["editor.nextStep"]
-        next.tap()
-
-        let temperatureMetric = app.buttons["metric.temp"]
-        XCTAssertTrue(temperatureMetric.waitForExistence(timeout: 5))
-        temperatureMetric.tap()
-        let moonMetric = app.buttons["metric.moon"]
-        scrollTo(moonMetric, in: app)
-        moonMetric.tap()
-        next.tap()
-
-        let temperaturePriority = app.buttons["editor.priority.temp"]
-        XCTAssertTrue(temperaturePriority.waitForExistence(timeout: 5))
-        temperaturePriority.tap()
-        next.tap()
-
-        // Range: the first press shows the skip warning, the second proceeds.
-        XCTAssertTrue(app.pickers["editor.startHour"].waitForExistence(timeout: 5))
-        next.tap()
-        XCTAssertTrue(app.staticTexts["editor.rangeWarning"].waitForExistence(timeout: 5))
-        next.tap()
-
-        let save = app.buttons["editor.save"]
-        XCTAssertTrue(save.waitForExistence(timeout: 5), "on the Review step for \(activityName)")
-        save.tap()
-        XCTAssertTrue(save.waitForNonExistence(timeout: 5), "the wizard closes after saving \(activityName)")
-    }
-
     /// Owner ruling 21: at the soft cap the add slot reads "You can have up
     /// to 10 Activities.", drawn dimmed. Owner ruling 49: tapping it raises
     /// the limit alert, whose message is "Delete one to add another." OK
-    /// opens no wizard and the list stays full. Below the cap the same tap
-    /// opens the wizard (every add on the way to the cap goes through it).
+    /// opens no wizard and the list stays full. The app starts with ten
+    /// stored Activities (`UITEST_SEED_AT_CAP`) rather than filling the list
+    /// through the wizard; below the cap, the same tap opening the wizard is
+    /// `testGhostAddCardIsVisibleAfterCardsAndOpensTheWizard`.
     func testAtTheSoftCapTheAddSlotRaisesTheLimitAlert() {
-        let app = launchApp()
+        let app = launchApp(arguments: ["UITEST_MOCK_SUCCESS", "UITEST_RESET", "UITEST_SEED_AT_CAP", "UITEST_LOCATION"])
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
-
-        // The seed holds two Activities; eight more reach the cap of 10.
-        // Each add taps the slot below the cap and asserts the wizard opens.
-        let seededActivityCount = 2
-        let softCap = 10
-        for activityNumber in (seededActivityCount + 1)...softCap {
-            addActivityThroughWizard(named: "Cap \(activityNumber)", in: app)
-        }
 
         let atCapButton = app.buttons["addActivityCard"]
         scrollTo(atCapButton, in: app, maxSwipes: 16)
