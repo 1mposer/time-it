@@ -80,6 +80,13 @@ extension MetricCatalogProviding {
         descriptor(for: key)?.iconSymbol ?? "questionmark.circle"
     }
 
+    /// The readings of `displayMetrics` this list offers, in their order. A
+    /// saved forecast rated before a reading was retired still echoes it;
+    /// a screen drawing from that forecast shows only what is offered.
+    func offeredMetrics(in displayMetrics: [String]) -> [String] {
+        displayMetrics.filter { descriptor(for: $0) != nil }
+    }
+
     /// Compact name for a wire key; falls back to the display name, then the key.
     func shortName(for key: String) -> String {
         guard let descriptor = descriptor(for: key) else { return key }
@@ -87,10 +94,13 @@ extension MetricCatalogProviding {
     }
 }
 
-/// Static client-side catalog of the LIVE metrics — a hand-maintained mirror
-/// of `LIVE_METRICS` in `src/weather/metricCatalog.js`; the two must stay in
-/// sync. Never add a coming-soon metric: the backend hard-400s it, and one
-/// bad metric blanks the whole dashboard.
+/// Static client-side catalog of the metrics the app offers — a
+/// hand-maintained copy of `LIVE_METRICS` in `src/weather/metricCatalog.js`,
+/// minus `dustAlert`: that reading is not available from the forecast data,
+/// so it is not offered (and stored Activities lose it, see
+/// `ActivityStore.retiredMetricKeys`). Every other key must stay in sync.
+/// Never add a coming-soon metric: the backend hard-400s it, and one bad
+/// metric blanks the whole dashboard.
 /// TODO: replace with a RemoteMetricCatalog via GET /api/v1/metrics.
 struct StaticMetricCatalog: MetricCatalogProviding {
     var metrics: [MetricDescriptor] { Self.all }
@@ -129,8 +139,5 @@ struct StaticMetricCatalog: MetricCatalogProviding {
         MetricDescriptor(key: "moon", displayName: "Moon Phase", unit: "",
                          iconSymbol: "moon.stars.fill", kind: .displayOnly, pro: false,
                          range: nil, shortName: "Moon"),
-        MetricDescriptor(key: "dustAlert", displayName: "Dust Alert", unit: "",
-                         iconSymbol: "sun.dust.fill", kind: .flag, pro: false,
-                         range: nil, shortName: "Dust"),
     ]
 }

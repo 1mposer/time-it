@@ -174,10 +174,10 @@ struct DashboardView: View {
                                        rangeHasPassedToday: { viewModel.rangeHasPassedToday($0) })
                 }
             }
-            .alert("You can have up to \(ActivityStore.softCap) Activities.", isPresented: $showingCapAlert) {
-                Button("OK", role: .cancel) {}
+            .alert(ActivityCapCopy.limitSentence, isPresented: $showingCapAlert) {
+                Button(ActivityCapCopy.alertButton, role: .cancel) {}
             } message: {
-                Text("You can keep up to \(ActivityStore.softCap) activities. Delete one to add another.")
+                Text(ActivityCapCopy.alertMessage)
             }
             .sheet(isPresented: $showCityPicker) {
                 CityPickerView(preferences: viewModel.preferences)
@@ -873,15 +873,21 @@ struct DashboardView: View {
     /// in `accentBrand`) inside a 44pt hit target (2pt above and below,
     /// outside the glass) that opens the wizard; the first-launch hero
     /// and the add slot after the list are the same control. At the soft cap
-    /// it reads "You can have up to N Activities.", disabled at 50%.
+    /// it reads "You can have up to N Activities." and is drawn at 50% like a
+    /// disabled control, but a tap still answers: it raises the limit alert
+    /// (title and "Delete one to add another.") instead of opening the wizard.
     private func addActivityCapsule(identifier: String) -> some View {
         let atCap = store.isAtCap
         return GlassControl(presentsSheet: true, identifier: identifier) {
-            showAdd = true
+            if atCap {
+                showingCapAlert = true
+            } else {
+                showAdd = true
+            }
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: "plus.circle")
-                Text(atCap ? "You can have up to \(ActivityStore.softCap) Activities." : "Add Activity")
+                Text(atCap ? ActivityCapCopy.limitSentence : "Add Activity")
             }
             .glassCapsule(font: GlassCapsule.addFont,
                           height: GlassCapsule.addHeight,
@@ -890,7 +896,8 @@ struct DashboardView: View {
             .opacity(atCap ? GlassCapsule.disabledOpacity : 1)
             .padding(.vertical, GlassCapsule.addHitPadding)
         }
-        .disabled(atCap)
+        // At the cap VoiceOver reads the limit sentence, then what to do.
+        .accessibilityHint(atCap ? ActivityCapCopy.alertMessage : "")
     }
 
     /// Card v2 — "Score ring" (approved frame `458:394`). Wordless beyond the

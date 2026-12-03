@@ -20,9 +20,21 @@ final class ActivityStore: ObservableObject {
     /// Connect may assign differently.
     static let build10PurgeKey = "activityPurge.build10"
 
+    /// Readings the app no longer offers, removed from stored Activities on
+    /// the first launch that carries the step. Dust Alert: the reading is not
+    /// available from the forecast data, so it is not offered.
+    static let retiredMetricKeys: Set<String> = ["dustAlert"]
+
+    /// The retired-reading step's stored marker: set once the step has run,
+    /// so it runs exactly once per install. A fixed key, like the build-10
+    /// marker.
+    static let retiredMetricStripKey = "metricRetirement.dustAlert"
+
     /// Soft quantity cap — must stay well under the server's ~50 hard
     /// ceiling (ADR-0005).
-    static let softCap = 10
+    /// A plain constant, readable off the main actor (the copy that names it
+    /// is not tied to the main actor).
+    nonisolated static let softCap = 10
 
     /// Every id the retired seed catalog ever shipped (incl. "stargazing",
     /// dropped from the catalog before the catalog itself was removed) — the
@@ -36,6 +48,10 @@ final class ActivityStore: ObservableObject {
     /// push registration reads it to send one empty snapshot (the server
     /// goes dormant; the device row is never deleted, ADR-0010).
     private(set) var purgedOnLoad = false
+
+    /// True when THIS load removed a retired reading from a stored Activity
+    /// — the push registration reads it to send the changed list once.
+    private(set) var strippedRetiredMetricsOnLoad = false
 
     /// True while the list on screen is a stand-in for a stored list that
     /// failed to decode — the push registration then sends no snapshot, so
@@ -56,6 +72,9 @@ final class ActivityStore: ObservableObject {
         self.defaults = defaults
         self.seeds = seeds
         if purgesForBuild10 { runBuild10PurgeIfNeeded() }
+        // On every store, not behind a switch: it changes nothing on a list
+        // without a retired reading.
+        stripRetiredMetricsIfNeeded()
         load()
     }
 
@@ -77,6 +96,41 @@ final class ActivityStore: ObservableObject {
         defaults.set(try? JSONEncoder().encode([AuthoredActivity]()), forKey: Self.storageKey)
         defaults.removeObject(forKey: PreferencesStore.collapsedCardsKey)
         purgedOnLoad = hadActivities
+    }
+
+    /// The retired-reading step: on the first launch that carries it, every
+    /// stored Activity loses the retired readings from both its shown
+    /// readings and its limits; nothing else changes. A list without one is
+    /// left byte for byte, and a list that does not decode is left for
+    /// `load()` to keep as the recovery copy. The marker is set either way.
+    private func stripRetiredMetricsIfNeeded() {
+        guard !defaults.bool(forKey: Self.retiredMetricStripKey) else { return }
+        defaults.set(true, forKey: Self.retiredMetricStripKey)
+        guard let data = defaults.data(forKey: Self.storageKey),
+              let stored = try? JSONDecoder().decode([AuthoredActivity].self, from: data) else { return }
+        let stripped = stored.map(Self.strippingRetiredMetrics)
+        guard stripped != stored, let strippedData = try? JSONEncoder().encode(stripped) else { return }
+        defaults.set(strippedData, forKey: Self.storageKey)
+        strippedRetiredMetricsOnLoad = true
+    }
+
+    /// `activity` without the retired readings. One left with no reading,
+    /// or with readings but no limit, is parked (its Range cleared): a
+    /// request with no readings would be refused, and one with no limit
+    /// would rate every hour Perfect and push alerts from nothing. It is
+    /// kept, shown parked, and never sent until the user edits it and
+    /// confirms a Range again.
+    static func strippingRetiredMetrics(_ activity: AuthoredActivity) -> AuthoredActivity {
+        let hadRetiredReading = activity.displayMetrics.contains { retiredMetricKeys.contains($0) }
+            || activity.thresholds.keys.contains { retiredMetricKeys.contains($0) }
+        guard hadRetiredReading else { return activity }
+        var stripped = activity
+        stripped.displayMetrics = activity.displayMetrics.filter { !retiredMetricKeys.contains($0) }
+        stripped.thresholds = activity.thresholds.filter { !retiredMetricKeys.contains($0.key) }
+        if stripped.displayMetrics.isEmpty || stripped.thresholds.isEmpty {
+            stripped.window = nil
+        }
+        return stripped
     }
 
     var isAtCap: Bool { activities.count >= Self.softCap }
@@ -169,10 +223,14 @@ final class ActivityStore: ObservableObject {
     /// from the retired seed catalog (a never-confirmed showcase card) is
     /// dropped; anything the user confirmed (windowed) or authored from
     /// scratch survives, whatever its origin. Idempotent — safe on every load.
+    /// A showcase card always carried readings and limits, so a dormant one
+    /// with no reading or no limit is the user's own, parked by the
+    /// retired-reading step — never dropped.
     static func purgingLegacySeeds(_ list: [AuthoredActivity]) -> [AuthoredActivity] {
         list.filter { activity in
             let seedDescended = activity.templateOrigin != nil || legacySeedIds.contains(activity.id)
-            return !(activity.isDormant && seedDescended)
+            let parkedByRetiredReadingStep = activity.displayMetrics.isEmpty || activity.thresholds.isEmpty
+            return !(activity.isDormant && seedDescended && !parkedByRetiredReadingStep)
         }
     }
 

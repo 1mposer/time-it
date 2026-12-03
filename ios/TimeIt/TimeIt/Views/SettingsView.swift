@@ -95,10 +95,13 @@ struct SettingsView: View {
             } message: {
                 Text(dataEraseFlow.failureMessage)
             }
-            .onChange(of: dataEraseFlow.hasErased) { _, hasErased in
-                // No success alert: Settings closes onto the empty
-                // first-launch dashboard.
-                if hasErased { dismiss() }
+            // Raised only after the confirmed erase and the finished wipe.
+            // Settings stays open under it until OK, which closes Settings
+            // onto the empty first-launch dashboard.
+            .alert(SettingsCopy.deleteSuccessTitle, isPresented: $dataEraseFlow.isSuccessPresented) {
+                Button(SettingsCopy.deleteSuccessButton, role: .cancel) { dismiss() }
+            } message: {
+                Text(SettingsCopy.deleteSuccessMessage)
             }
             .sheet(isPresented: $showCityPicker, onDismiss: {
                 // Backing out without a home abandons the pending opt-in —

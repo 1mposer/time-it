@@ -81,6 +81,10 @@ final class DataEraseFlowTests: XCTestCase {
         XCTAssertTrue(reloadedPreferences.pushCalloutResting, "callout resting marker", file: file, line: line)
         XCTAssertTrue(reloadedPreferences.hasSeenOpening, "opening seen marker", file: file, line: line)
         XCTAssertTrue(defaults.bool(forKey: ActivityStore.build10PurgeKey), "build-10 purge marker", file: file, line: line)
+        // Stamped by the store's first load; kept, or a later launch would
+        // run the retired-reading step again.
+        XCTAssertTrue(defaults.bool(forKey: ActivityStore.retiredMetricStripKey),
+                      "retired-reading step marker", file: file, line: line)
     }
 
     private func assertEveryUserKeyIsGone(file: StaticString = #filePath, line: UInt = #line) {
@@ -391,6 +395,60 @@ final class DataEraseFlowTests: XCTestCase {
         await erase.value
     }
 
+    // MARK: the success alert
+
+    /// What the phone held at the instant the success alert was raised.
+    private struct StateWhenTheSuccessAlertRose {
+        let activitiesWereEmpty: Bool
+        let homeLocationWasCleared: Bool
+        let storedInstallId: String?
+    }
+
+    func testTheSuccessAlertRisesOnlyAfterTheWipeHasFinished() async throws {
+        let registration = try await seedEverything()
+        let oldInstallId = registration.installId
+        let flow = makeFlow(registration)
+        var stateWhenTheSuccessAlertRose: [StateWhenTheSuccessAlertRose] = []
+        flow.$isSuccessPresented
+            .dropFirst()
+            .filter { $0 }
+            .sink { [store, preferences, keychain] _ in
+                stateWhenTheSuccessAlertRose.append(StateWhenTheSuccessAlertRose(
+                    activitiesWereEmpty: store?.activities.isEmpty == true,
+                    homeLocationWasCleared: preferences?.homeLocation == nil,
+                    storedInstallId: keychain?.storage[DeviceRegistration.installIdKey]))
+            }
+            .store(in: &cancellables)
+        api.holdsErase = true
+
+        let erase = Task { await flow.confirmErase() }
+        try await waitUntil { self.api.isHoldingErase }
+        XCTAssertFalse(flow.isSuccessPresented, "not while the server has not answered")
+        api.releaseHeldErase()
+        await erase.value
+
+        XCTAssertTrue(flow.isSuccessPresented, "the server's 204 and the finished wipe raise it")
+        XCTAssertFalse(flow.isFailurePresented)
+        XCTAssertEqual(stateWhenTheSuccessAlertRose.count, 1, "raised once")
+        let state = try XCTUnwrap(stateWhenTheSuccessAlertRose.first)
+        XCTAssertTrue(state.activitiesWereEmpty, "the stores were already empty when it rose")
+        XCTAssertTrue(state.homeLocationWasCleared)
+        let installIdWhenItRose = try XCTUnwrap(state.storedInstallId)
+        XCTAssertNotEqual(installIdWhenItRose, oldInstallId, "the new install id was already stored")
+        XCTAssertEqual(installIdWhenItRose, registration.installId)
+    }
+
+    func testCancelNeverRaisesTheSuccessAlert() async throws {
+        let registration = try await seedEverything()
+        let flow = makeFlow(registration)
+
+        flow.askToErase()
+        flow.cancelErase()
+        await registration.awaitPendingOperations()
+
+        XCTAssertFalse(flow.isSuccessPresented)
+    }
+
     // MARK: failure — nothing deleted, push state restored, no retry
 
     private static let nothingDeletedMessage = "Check your connection and try again. Nothing was deleted."
@@ -411,6 +469,7 @@ final class DataEraseFlowTests: XCTestCase {
         await registration.awaitPendingOperations()
 
         XCTAssertFalse(flow.hasErased, file: file, line: line)
+        XCTAssertFalse(flow.isSuccessPresented, "a failure never shows the success alert", file: file, line: line)
         XCTAssertTrue(flow.isFailurePresented, "the failure alert shows", file: file, line: line)
         XCTAssertEqual(flow.failureMessage, expectedMessage, file: file, line: line)
         XCTAssertEqual(NSDictionary(dictionary: storedDefaults), defaultsBefore,
@@ -506,6 +565,7 @@ final class DataEraseFlowTests: XCTestCase {
         await registration.awaitPendingOperations()
 
         XCTAssertTrue(flow.isFailurePresented)
+        XCTAssertFalse(flow.isSuccessPresented, "a failure never shows the success alert")
         XCTAssertEqual(store.activities.map(\.id), ["cycling", "running"], "nothing was deleted")
         return flow.failureMessage
     }

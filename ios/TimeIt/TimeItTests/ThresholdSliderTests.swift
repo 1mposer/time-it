@@ -39,11 +39,11 @@ final class ThresholdSliderTests: XCTestCase {
     }
 
     func testNonNumericMetricsCarryNoSliderTable() {
-        for key in ["moon", "dustAlert"] {
-            XCTAssertNil(descriptor(key).boundStyle, "\(key) has no slider")
-            XCTAssertNil(descriptor(key).gradient)
-            XCTAssertNil(descriptor(key).presetMin)
-            XCTAssertNil(descriptor(key).presetMax)
+        for nonNumeric in [descriptor("moon"), CatalogWithAFlagMetric.flag] {
+            XCTAssertNil(nonNumeric.boundStyle, "\(nonNumeric.key) has no slider")
+            XCTAssertNil(nonNumeric.gradient)
+            XCTAssertNil(nonNumeric.presetMin)
+            XCTAssertNil(nonNumeric.presetMax)
         }
     }
 
@@ -77,7 +77,7 @@ final class ThresholdSliderTests: XCTestCase {
     }
 
     func testPresetThresholdForTheFlagMetricIsAFlag() {
-        let draft = ThresholdDraft(preset: descriptor("dustAlert"))
+        let draft = ThresholdDraft(preset: CatalogWithAFlagMetric.flag)
         XCTAssertTrue(draft.isFlag)
         XCTAssertTrue(draft.required)
         XCTAssertEqual(draft.minText, "")
