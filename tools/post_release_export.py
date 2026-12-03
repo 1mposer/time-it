@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Validate docs/post-release/items/*.yaml and export docs/post-release/backlog.csv.
 
-Also writes docs/post-release/backlog.xlsx with two sheets: "High and critical" (first tab: every
-High or Critical item that is not Done, Critical first, then by ID) and "Backlog" (every other item,
-by ID; an item is on exactly one sheet). Both have a Claude-orange (#D97757) header with white bold
+Also writes docs/post-release/backlog.xlsx with two sheets: "High and critical" (first tab, a copy for
+quick viewing: every High or Critical item that is not Done, Critical first, then by ID) and "Backlog"
+(every item, by ID, including the copied ones). Both have a Claude-orange (#D97757) header with white bold
 text, a frozen header row, auto-filter and clickable issue links. backlog.csv stays one list of all
 items. Written with the standard library only: an .xlsx file is a zip of small XML parts. Standard library only (no PyYAML on the owner's Mac). Reads the flat YAML subset the
 schema documents: `key: value` scalars, `key: |` block strings, `key:` followed by
@@ -113,17 +113,16 @@ def is_high_or_critical_and_open(item):
 
 
 def split_into_sheets(items):
-    """Return (high_and_critical_items, backlog_items). Each item lands on exactly one sheet.
+    """Return (high_and_critical_items, all_items_in_id_order).
 
-    The first sheet holds High/Critical items that are not Done, Critical first, then by ID.
-    Everything else (including Done High/Critical items) stays on the Backlog sheet in ID order.
+    The first sheet is a copy for quick viewing: High/Critical items that are not Done,
+    Critical first, then by ID. The Backlog sheet holds every item, including those copies.
     """
     high_and_critical = sorted(
         (item for item in items if is_high_or_critical_and_open(item)),
         key=lambda item: (item["priority"] != "Critical", item["id"]))
-    rest = sorted((item for item in items if not is_high_or_critical_and_open(item)),
-                  key=lambda item: item["id"])
-    return high_and_critical, rest
+    all_items = sorted(items, key=lambda item: item["id"])
+    return high_and_critical, all_items
 
 
 def string_cell(reference, text, style):
@@ -196,7 +195,7 @@ def build_styles_xml():
 
 
 def write_xlsx(path, items):
-    """Write a two-sheet workbook: 'High and critical' first, then 'Backlog'."""
+    """Write a two-sheet workbook: 'High and critical' (copy) first, then 'Backlog' (all items)."""
     high_and_critical, rest = split_into_sheets(items)
     sheets = [(HIGH_SHEET_NAME, high_and_critical), (BACKLOG_SHEET_NAME, rest)]
     last_column = column_letter(len(COLUMNS) - 1)
