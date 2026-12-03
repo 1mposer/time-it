@@ -35,6 +35,14 @@ final class SettingsCopyTests: XCTestCase {
         XCTAssertEqual(SettingsCopy.weatherCredit, "Weather data by Meteosource")
     }
 
+    /// The About row's Privacy Policy opens the published policy page. The
+    /// Release-archive build phase separately refuses the old placeholder host.
+    func testPrivacyPolicyRowOpensThePublishedPolicy() {
+        // Deliberate value pin: owner ruling 57
+        XCTAssertEqual(SettingsCopy.privacyPolicyURL.absoluteString,
+                       "https://1mposer.github.io/time-it-site/privacy.html")
+    }
+
     /// Owner ruling 29: the row and both alerts, word for word.
     func testDeleteMyDataCopy() {
         XCTAssertEqual(SettingsCopy.deleteMyDataRow, "Delete my data")

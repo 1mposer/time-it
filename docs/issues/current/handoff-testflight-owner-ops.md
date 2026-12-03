@@ -1,6 +1,6 @@
 # Handoff — TestFlight distribution walkthrough (ROADMAP item 9, owner-ops guide)
 
-> Created 2026-08-19 (~19:45 Asia/Dubai) by the senior-auditor session. **SUPERSEDED IN PART (owner ruling 2026-11-17):** 1.0 goes straight to App Store review, so the external-TestFlight steps below (2, 4, 5) are skipped and the 2026-08-22 hold no longer applies. Step 3's privacy-policy URL and step 6's App Privacy answers carry into the App Store submission — living checklist: the [ship doc](ship-phase.md) ([ROADMAP item 23](../ROADMAP.md)). Hosting changed too (owner ruling 2026-11-18): the privacy and support pages go on the owner's Time it website, not a GitHub Pages repo. Fold-in re-dated: delete this file when item 23 closes.
+> Created 2026-08-19 (~19:45 Asia/Dubai) by the senior-auditor session. **SUPERSEDED IN PART (owner ruling 2026-11-17):** 1.0 goes straight to App Store review, so the external-TestFlight steps below (2, 4, 5) are skipped and the 2026-08-22 hold no longer applies. Step 3's privacy-policy URL and step 6's App Privacy answers carry into the App Store submission — living checklist: the [ship doc](ship-phase.md) ([ROADMAP item 23](../ROADMAP.md)). The privacy and support pages are now published, and the app's Privacy Policy row opens the policy (addresses: [ship doc](ship-phase.md), ruling 57). Fold-in re-dated: delete this file when item 23 closes.
 >
 > **Your role:** walk the owner (Yaas) through App Store Connect + TestFlight, screen by screen, until friends can install via a public link. You are a **guide, not an implementer**: no code, no commits, **no `git push` to this repo ever** (every push redeploys the Railway server and can eat an in-process hourly cron tick — live push-acceptance and deploy timing belong to the senior-auditor session). You do not edit ROADMAP/STATUS/FIGMA. Read order first: `CLAUDE.md` → `docs/CONTEXT.md` → `docs/STATUS.md`.
 
@@ -10,7 +10,7 @@
 - **Build 1.0 (1)** uploaded 2026-08-19, processed, export compliance answered → status **Testing** (expires in 88 days).
 - **Internal testing live 2026-08-22:** 3 internal invites, including the owner — whose phone now runs the **TestFlight build** (the Xcode dev build was replaced in place).
 - **`NODE_ENV=production` flipped on Railway 2026-08-22** (senior-auditor green light given after the ADR-0010 deploy) — pushes run on the production APNs lane and the first Perfect-window push was delivered end-to-end the same day. The original coordination rule below is discharged; TestFlight installs DO receive pushes once the user toggles notifications on in-app.
-- No **external** group exists yet. Test Information is unfilled. **No privacy policy URL exists yet** — the blocking gap for external review (see below).
+- No **external** group exists yet. Test Information is unfilled. ~~No privacy policy URL exists yet~~ — superseded: the policy is published (see the note at the top).
 
 ## The remaining path (walk these in order)
 

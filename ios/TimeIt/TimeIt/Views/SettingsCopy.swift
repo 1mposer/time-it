@@ -11,11 +11,11 @@ enum SettingsCopy {
     /// iconed "Set home location" row above it.
     static let useCurrentLocationSymbol = "location"
 
-    /// The About row's privacy policy page. PLACEHOLDER until the owner's
-    /// page is live: the app target's "Block archive on placeholder privacy
-    /// URL" build phase fails a Release archive while this line still holds the
-    /// placeholder host (a plain build is unaffected).
-    static let privacyPolicyURL = URL(string: "https://privacy-policy.placeholder.invalid/time-it")!
+    /// The About row's privacy policy page, the published policy (owner
+    /// ruling 57). The app target's "Block archive on placeholder privacy
+    /// URL" build phase still fails a Release archive if this line ever goes
+    /// back to the old placeholder host (a plain build is unaffected).
+    static let privacyPolicyURL = URL(string: "https://1mposer.github.io/time-it-site/privacy.html")!
 
     /// The privacy row's glyph, beside the feedback rows' glyphs.
     static let privacyPolicySymbol = "hand.raised"

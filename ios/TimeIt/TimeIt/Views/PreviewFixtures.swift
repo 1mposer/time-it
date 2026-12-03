@@ -66,6 +66,25 @@ enum PreviewFixtures {
         window: WindowSpec(startHour: 6, endHour: 9)
     )
 
+    /// A full list for the UITEST_SEED_AT_CAP launch argument: the two
+    /// UITEST_SEED_LIVE Activities, then live copies of Cycling ("Cap 3"
+    /// onward, each with its own id) up to the soft cap. Lets the
+    /// Activity-limit UI test start at the cap instead of walking the wizard
+    /// once per missing Activity.
+    static var activitiesAtSoftCap: [AuthoredActivity] {
+        let seededActivities = [cycling, fishingLite]
+        let fillerActivities = ((seededActivities.count + 1)...ActivityStore.softCap).map { activityNumber in
+            AuthoredActivity(id: "cap-\(activityNumber)",
+                             label: "Cap \(activityNumber)",
+                             iconSymbol: cycling.iconSymbol,
+                             templateOrigin: nil,
+                             displayMetrics: cycling.displayMetrics,
+                             thresholds: cycling.thresholds,
+                             window: cycling.window)
+        }
+        return seededActivities + fillerActivities
+    }
+
     /// Live (range-confirmed) sample Activities, windows intact, so the
     /// fixture forecast rates them.
     static let liveActivities: [AuthoredActivity] = [cycling, fishingLite, running]
