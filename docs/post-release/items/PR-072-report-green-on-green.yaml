@@ -11,7 +11,7 @@ found_in: 1.0 (13)
 fixed_in: null
 issue: null
 source:
-  - Owner order 2026-12-04 (ship-phase ruling 59) — the report screen's light background is being changed for 1.0 build 14
+  - Owner order 2026-12-04 (ship-phase ruling 59) — the report screen's light background is being changed in the first update after 1.0
   - Owner note on the store screenshots 2026-12-03 ("the green over green is not nice. this needs to change once we revert back to normal dark mode with glass containers")
 summary: |
   On the Activity report screen, as shown in the store screenshot the owner reviewed, green elements sit on a green background and do not read well.
