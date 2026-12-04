@@ -2,13 +2,13 @@ id: PR-015
 title: Push live-acceptance boxes still open at the ship gate
 type: Decision
 priority: High
-status: In progress
+status: Done
 area: Notifications
 owner: Yaas
 effort: S
 reported: 2026-11-18
 found_in: 1.0 (11)
-fixed_in: null
+fixed_in: 1.0 (13)
 issue: null
 source:
   - ship gate decision page, ruling 6 (owner, 2026-11-18) — the Captain decides; add to the sheet

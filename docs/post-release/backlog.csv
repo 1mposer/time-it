@@ -13,7 +13,7 @@ PR-011,Opening sequence — on-device frame-drop check still owed,Scheduled,High
 PR-012,Detail metric-card tap/lift and the app-wide gesture audit (#31; the #23 and #17 halves are now PR-056 and PR-060),Backlog,Low,not done,Enhancement,Docs,Yaas,M,2026-11-12,1.0 (10),,https://github.com/1mposer/time-it/issues/31
 PR-013,"Card title and ""Score"" label outgrow the ring numeral at the accessibility sizes",Backlog,Low,not done,Polish,Dashboard,Yaas,S,2026-11-15,1.0 (10),,https://github.com/1mposer/time-it/issues/45
 PR-014,Onboarding v2 build and the watched-session dad-test round (moved after 1.0),Scheduled,High,not done,Enhancement,Wizard,Yaas,L,2026-11-18,1.0 (11),,https://github.com/1mposer/time-it/issues/18
-PR-015,Push live-acceptance boxes still open at the ship gate,In progress,High,not done,Decision,Notifications,Yaas,S,2026-11-18,1.0 (11),,
+PR-015,Push live-acceptance boxes still open at the ship gate,Done,High,not done,Decision,Notifications,Yaas,S,2026-11-18,1.0 (11),1.0 (13),
 PR-017,Offline fallback forecast shows no date in the footer,Backlog,Low,not done,Polish,Dashboard,Yaas,S,2026-11-18,1.0 (11),,https://github.com/1mposer/time-it/issues/46
 PR-018,An Activity saved while offline renders nothing until a forecast arrives,Backlog,Low,not done,Bug,Dashboard,Yaas,S,2026-11-18,1.0 (11),,https://github.com/1mposer/time-it/issues/47
 PR-019,Notifications switch snaps back after a denied permission with no route to iOS Settings,Backlog,Low,not done,Enhancement,Notifications,Yaas,S,2026-11-18,1.0 (11),,https://github.com/1mposer/time-it/issues/48

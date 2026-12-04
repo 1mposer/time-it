@@ -47,14 +47,14 @@
 From #6c §11:
 - [x] Real device: toggle on → permission prompt → a row appears in `devices` with a server-resolved IANA timezone. *(2026-08-19 sandbox; re-verified 2026-08-22 on the TestFlight build — production token, 2 dp home coords confirming the ADR-0010 deploy.)*
 - [x] Editing an Activity re-upserts the snapshot (the row's `activities` JSONB changes). *(2026-08-19 — window edit reflected in the Railway row.)*
-- [ ] Digest: a device whose local hour is in the 6–11 band gets **one** push listing today's windows (+ the week-ahead Perfect line when present); a second pass the same local day sends nothing.
-- [ ] Toggle off **blanks `apns_token` and keeps the row** (activities/home/marker intact); a stale-token send does the same + logs a warning. *(Reworded per ADR-0010 — the original "deletes the row" wording is superseded. Re-verify against the deployed never-erase code.)*
+- [x] Digest: a device whose local hour is in the 6–11 band gets **one** push listing today's windows (+ the week-ahead Perfect line when present); a second pass the same local day sends nothing. *(2026-12-04, build 13 against the ship phase's server: one digest sent in the band, the day's marker recorded, no later pass that day sent another.)*
+- [ ] Toggle off **blanks `apns_token` and keeps the row** (activities/home/marker intact); a stale-token send does the same + logs a warning. *(Reworded per ADR-0010 — the original "deletes the row" wording is superseded. Toggle-off half re-verified 2026-12-04 on build 13: the token was blanked and the row, its Activity and its marker were kept. The stale-token half was not provoked live; it is covered by unit tests and accepted for 1.0 by the Release Captain — [ship doc](ship-phase.md).)*
 
 From #6d §4:
-- [ ] Force a Perfect window (loose thresholds) → exactly one push; the next hourly run re-sends nothing. *(Push half verified 2026-08-22 — first production-lane Perfect-window push delivered; dedup-silence half pending the next tick.)*
-- [ ] Tighten thresholds so the bucket is Good-only, then loosen → the upgrade push arrives.
-- [ ] A Perfect day 3+ days out never triggers the detector but shows in the next digest's week-ahead line.
-- [ ] `notification_state` stays pruned (no unbounded growth).
+- [x] Force a Perfect window (loose thresholds) → exactly one push; the next hourly run re-sends nothing. *(Push half verified 2026-08-22 — first production-lane Perfect-window push delivered. Both halves re-verified 2026-12-04 on build 13: one alert per Activity and day, and the hourly runs after it sent none again — on two phones, once across a server restart.)*
+- [ ] Tighten thresholds so the bucket is Good-only, then loosen → the upgrade push arrives. *(Ship phase, 2026-12-04: not run live. Covered by unit tests and accepted for 1.0 by the Release Captain — [ship doc](ship-phase.md).)*
+- [ ] A Perfect day 3+ days out never triggers the detector but shows in the next digest's week-ahead line. *(Ship phase, 2026-12-04: not run live. Covered by unit tests and accepted for 1.0 by the Release Captain — [ship doc](ship-phase.md).)*
+- [ ] `notification_state` stays pruned (no unbounded growth). *(Ship phase, 2026-12-04: not run live. Covered by unit tests and accepted for 1.0 by the Release Captain — [ship doc](ship-phase.md).)*
 
 Spec 14 interaction:
-- [ ] A dormant Activity never appears in any request body or snapshot; the owner's post-update all-dormant first launch is **expected behavior**, not a regression (SPEC_14_FEASIBILITY I2).
+- [x] A dormant Activity never appears in any request body or snapshot; the owner's post-update all-dormant first launch is **expected behavior**, not a regression (SPEC_14_FEASIBILITY I2). *(2026-12-04: the snapshot stored in production for a phone on build 13 held one Activity, none without display metrics or limits; the matching card count on the phone was not confirmed by eye.)*
