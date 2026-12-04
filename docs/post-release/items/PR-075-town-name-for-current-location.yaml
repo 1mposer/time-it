@@ -1,0 +1,26 @@
+id: PR-075
+title: Show the town's name when the app uses the phone's location
+type: Enhancement
+priority: High
+status: Backlog
+area: Location
+owner: Yaas
+effort: M
+reported: 2026-12-04
+found_in: 1.0 (13)
+fixed_in: null
+issue: null
+source:
+  - Owner note during the phone checks of build 13, 2026-12-03 ("now it says current location rather than my location"), and his decision of 2026-12-04 to add this to the list as high priority
+summary: |
+  When the app uses the phone's own location, the top of the main screen reads "CURRENT LOCATION". A place name appears only when a city is picked by hand. The owner expected to see his town's name.
+proposal: |
+  Look up the name of the place for the phone's location and show it at the top, the same way a hand-picked city is shown. Keep "CURRENT LOCATION" as the fallback while the name is unknown or the lookup fails.
+acceptance: |
+  - with location allowed, the top of the main screen shows the town's name within a few seconds
+  - while the name is unknown, or when the lookup fails, it still reads "CURRENT LOCATION"
+  - the forecast and notifications are unaffected: only the label changes
+  - the privacy policy still describes what leaves the phone correctly (check it before shipping)
+decision_needed: null
+links:
+  - docs/issues/current/ship-phase.md

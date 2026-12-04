@@ -72,3 +72,4 @@ PR-071,Shorten the install id in the server's stale-token warning to 8 character
 PR-072,Activity report screen — green on green is hard to read,Backlog,Medium,not done,Polish,Detail,Yaas,M,2026-12-03,1.0 (13),,
 PR-073,"Wizard ""Pick what to watch"" — the green on the tiles is not working",Backlog,Medium,not done,Polish,Wizard,Yaas,M,2026-12-03,1.0 (13),,
 PR-074,Rename an Activity from its detail page,Backlog,Critical,not done,Enhancement,Detail,Yaas,M,2026-12-03,1.0 (13),,
+PR-075,Show the town's name when the app uses the phone's location,Backlog,High,not done,Enhancement,Location,Yaas,M,2026-12-04,1.0 (13),,
