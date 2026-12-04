@@ -818,10 +818,10 @@ struct DashboardView: View {
 
     /// The add slot after the card list: the glass Add Activity capsule,
     /// centred in the 64pt the dashed ghost card used (owner ruling
-    /// 2026-11-04). Below the soft cap the capsule is a single enlarged "+"
-    /// (owner, build 10 POLISH item 3: the "Add Activity" words go, the
-    /// glyph takes their room); at the cap it reads the limit, disabled at
-    /// half strength, exactly as before.
+    /// 2026-11-04). Below the soft cap it is the enlarged "+" followed by
+    /// the words "Add Activity" (owner ruling 59 brought the words back
+    /// after POLISH item 3 had removed them); at the cap it reads the limit,
+    /// disabled at half strength, exactly as before.
     @ViewBuilder private var addCard: some View {
         Group {
             if store.isAtCap {
@@ -843,29 +843,41 @@ struct DashboardView: View {
     private static let addSlotHeight: CGFloat = 64
 
     /// The "+" button's glyph (scales as title2 — HIG: interface icons
-    /// scale with Dynamic Type) and its round face: the glyph plus 16 all
-    /// round, never under 56pt (owner, 2026-11-15: a round button, not a
-    /// capsule).
+    /// scale with Dynamic Type). The add capsule is the glyph plus 16 above
+    /// and below, never under 56pt — the old round button's diameter, so the
+    /// capsule sits centred where the circle was.
     @ScaledMetric(relativeTo: .title2) private var scaledAddGlyph: CGFloat = DashboardLayout.addGlyphSize
     /// Capped so the capsule stays a control, not a banner, at AX sizes.
     private var addGlyphSize: CGFloat { min(scaledAddGlyph, DashboardLayout.addGlyphMax) }
 
-    /// The add slot below the cap: one enlarged "+" on a round glass
-    /// button (owner ruling 04c, 2026-11-15) — still "Add Activity" to
-    /// VoiceOver, the same press feel and haptic.
+    /// The add slot below the cap: the enlarged "+" and the words
+    /// "Add Activity" on one glass capsule (owner ruling 59, 2026-12-04:
+    /// the add button "should say add activity within it. same font same
+    /// everything"). The glass surface, the "+" and the `accentBrand` colour
+    /// are the round button's (owner ruling 04c); the words take the
+    /// first-launch capsule's font (`GlassCapsule.addFont`), so the two add
+    /// controls read alike. Same VoiceOver label, press feel and haptic.
     private var addGlyphCapsule: some View {
-        let diameter = max(DashboardLayout.addRoundDiameter,
-                           addGlyphSize + 2 * DashboardLayout.addGlyphInset)
+        let capsuleHeight = max(DashboardLayout.addButtonMinimumHeight,
+                                addGlyphSize + 2 * DashboardLayout.addGlyphInset)
         return GlassControl(presentsSheet: true,
                             identifier: "addActivityCard",
-                            accessibilityLabel: "Add Activity",
+                            accessibilityLabel: AddActivityCopy.buttonTitle,
                             action: { showAdd = true }) {
-            Image(systemName: "plus")
-                .font(.system(size: addGlyphSize, weight: .semibold))
-                .foregroundStyle(Theme.accentBrand)
-                .frame(width: diameter, height: diameter)
-                .glassPieceSurface(in: Circle(), enabled: true, fallback: .material)
-                .contentShape(Circle())
+            HStack(spacing: DashboardLayout.addGlyphToWords) {
+                Image(systemName: "plus")
+                    .font(.system(size: addGlyphSize, weight: .semibold))
+                Text(AddActivityCopy.buttonTitle)
+                    .font(GlassCapsule.addFont)
+                    // One line, never truncated: the capsule grows to fit.
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+            .foregroundStyle(Theme.accentBrand)
+            .padding(.horizontal, DashboardLayout.addGlyphInset)
+            .frame(height: capsuleHeight)
+            .glassPieceSurface(in: Capsule(), enabled: true, fallback: .material)
+            .contentShape(Capsule())
         }
     }
 
@@ -885,9 +897,9 @@ struct DashboardView: View {
                 showAdd = true
             }
         } label: {
-            HStack(spacing: 6) {
+            HStack(spacing: DashboardLayout.addGlyphToWords) {
                 Image(systemName: "plus.circle")
-                Text(atCap ? ActivityCapCopy.limitSentence : "Add Activity")
+                Text(atCap ? ActivityCapCopy.limitSentence : AddActivityCopy.buttonTitle)
             }
             .glassCapsule(font: GlassCapsule.addFont,
                           height: GlassCapsule.addHeight,
@@ -1036,14 +1048,18 @@ enum DashboardLayout {
     /// The first-launch hero sits in a ScrollView padded by `Spacing.lg`.
     static let firstLaunchListPadding: CGFloat = Theme.Spacing.lg
 
-    /// The add slot's "+" (POLISH item 3): 24pt at the default size, on a
-    /// round 56pt glass button (owner ruling 04c, 2026-11-15; was a 96×44
-    /// capsule).
+    /// The add slot's "+" (POLISH item 3): 24pt at the default size.
     static let addGlyphSize: CGFloat = 24
     static let addGlyphMax: CGFloat = 34
-    /// The round add button's floor diameter (owner ruling 04c, 2026-11-15).
-    static let addRoundDiameter: CGFloat = 56
+    /// The add capsule's floor height: the 56pt diameter of the round button
+    /// it replaced (owner ruling 04c, 2026-11-15; ruling 59 made it a
+    /// capsule carrying the words).
+    static let addButtonMinimumHeight: CGFloat = 56
+    /// The room around the "+" and the words inside the add capsule.
     static let addGlyphInset: CGFloat = 16
+    /// The gap between the "+" and the words — the same 6pt in both add
+    /// capsules (the slot below the cap and the first-launch / at-cap one).
+    static let addGlyphToWords: CGFloat = 6
 
     /// The list's top padding below the header: the first Activity card at
     /// eye level, with `leadingHeight` (the push callout slot + its gap)

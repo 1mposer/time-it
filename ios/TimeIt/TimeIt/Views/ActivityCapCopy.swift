@@ -11,3 +11,11 @@ enum ActivityCapCopy {
     static let alertMessage = "Delete one to add another."
     static let alertButton = "OK"
 }
+
+/// The add control's words below the cap — shown inside the main screen's
+/// add capsule and the first-launch capsule, and read by VoiceOver. Title
+/// case because "Activity" is the app's capitalised domain term (as in the
+/// limit sentence above). Kept here, without a view, so a unit test can pin it.
+enum AddActivityCopy {
+    static let buttonTitle = "Add Activity"
+}
