@@ -70,6 +70,13 @@ enum Theme {
                 ? detailContainer.resolvedColor(with: traits)
                 : cardBackground.resolvedColor(with: traits)
         }
+        /// The band behind the Activity detail's highlighted "Your hours" row.
+        /// The owner found the shared `accentTint` too heavy on the white
+        /// detail containers in light (ruling 59), so light is lighter here
+        /// only (12% instead of 18%); dark is `accentTint`'s dark value
+        /// exactly. The shared `accentTint` is unchanged.
+        static let detailHighlightBand = UIColor.dynamic(light: 0x48665c, dark: 0xb5beb2,
+                                                         lightAlpha: 0.12, darkAlpha: 0.16)
         static let primaryText = UIColor.dynamic(light: 0x1c1c1e, dark: 0xd7dcd6)          // text/primary
         /// text/secondary — 6.22:1 on the dark ground, 5.34 on the card;
         /// only 4.29 on the dark track, so no secondary text sits on a well.
@@ -154,6 +161,7 @@ enum Theme {
     static let cardBackground = Color(uiColor: UIColors.cardBackground)
     static let detailContainer = Color(uiColor: UIColors.detailContainer)
     static let detailSurface = Color(uiColor: UIColors.detailSurface)
+    static let detailHighlightBand = Color(uiColor: UIColors.detailHighlightBand)
     static let primaryText = Color(uiColor: UIColors.primaryText)
     static let secondaryText = Color(uiColor: UIColors.secondaryText)
     /// Text and glyphs on the temperature band — white in both modes.

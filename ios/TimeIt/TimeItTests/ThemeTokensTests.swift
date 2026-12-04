@@ -159,4 +159,13 @@ final class ThemeTokensTests: XCTestCase {
         XCTAssertEqual(resolve(T.detailSurface, .light), resolve(T.cardBackground, .light), "light = the card surface")
         XCTAssertEqual(resolve(T.detailSurface, .dark), resolve(T.detailContainer, .dark), "dark = unchanged")
     }
+
+    /// The highlighted "Your hours" row's band: lighter than the shared accent
+    /// tint in light, identical to it in dark.
+    func testDetailHighlightBandIsLighterInLightAndTheAccentTintInDark() {
+        typealias T = Theme.UIColors
+        // Deliberate value pin: owner ruling 59
+        assertToken(T.detailHighlightBand, light: 0x48665c, dark: 0xb5beb2, lightAlpha: 12, darkAlpha: 16, "detail highlight band")
+        XCTAssertEqual(resolve(T.detailHighlightBand, .dark), resolve(T.accentTint, .dark), "dark = the accent tint, unchanged")
+    }
 }

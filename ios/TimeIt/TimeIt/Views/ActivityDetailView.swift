@@ -513,7 +513,7 @@ struct ActivityDetailView: View {
 
     /// Your hours / Best hours / Looking at — one 32pt row each; the
     /// highlighted row (what the ring and the cards describe) sits on the
-    /// accent band, 12 / 8 inset.
+    /// highlight band (`detailHighlightBand`), 12 / 8 inset.
     private var exploreRowsView: some View {
         VStack(spacing: 0) {
             ForEach(exploreRows) { row in
@@ -524,7 +524,7 @@ struct ActivityDetailView: View {
                 .background {
                     if row.isHighlighted {
                         RoundedRectangle(cornerRadius: RethinkLayout.innerRadius, style: .continuous)
-                            .fill(Theme.accentTint)
+                            .fill(Theme.detailHighlightBand)
                     }
                 }
                 .accessibilityElement(children: .ignore)
