@@ -151,4 +151,12 @@ final class ThemeTokensTests: XCTestCase {
         XCTAssertGreaterThan(luminance(resolve(T.detailContainer, .dark)), luminance(resolve(T.appBackground, .dark)))
         XCTAssertGreaterThanOrEqual(contrast(T.secondaryText, T.detailContainer, .dark), 4.5, "secondary on the dark container")
     }
+
+    /// Owner ruling 59 (candidate): in light the detail's containers sit on
+    /// the main screen's card surface; dark keeps the container green.
+    func testDetailSurfaceIsTheCardInLightAndTheContainerInDark() {
+        typealias T = Theme.UIColors
+        XCTAssertEqual(resolve(T.detailSurface, .light), resolve(T.cardBackground, .light), "light = the card surface")
+        XCTAssertEqual(resolve(T.detailSurface, .dark), resolve(T.detailContainer, .dark), "dark = unchanged")
+    }
 }

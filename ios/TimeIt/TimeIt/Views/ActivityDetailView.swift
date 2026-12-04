@@ -386,7 +386,7 @@ struct ActivityDetailView: View {
         .animation(fade, value: lookedAtLabel)
         .padding(RethinkLayout.inset)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.detailContainer)
+        .background(Theme.detailSurface)
         .clipShape(RethinkLayout.shape())
         .cardLift(cornerRadius: RethinkLayout.outerRadius)
         .accessibilityElement(children: .contain)
