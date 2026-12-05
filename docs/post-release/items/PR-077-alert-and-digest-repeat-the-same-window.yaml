@@ -1,0 +1,29 @@
+id: PR-077
+title: The same Perfect window is announced up to three times (alert and daily digest overlap)
+type: Decision
+priority: High
+status: Needs decision
+area: Notifications
+owner: Yaas
+effort: M
+reported: 2026-12-05
+found_in: 1.0 (13)
+fixed_in: null
+issue: null
+source:
+  - Owner note on his phone's notification list, 2026-12-05 ("a little redundant dont you think?")
+  - CLAUDE.md, Push path (the digest lists today and the days from two ahead; the alert covers today and tomorrow, one per Activity per day)
+summary: |
+  With an Activity that is Perfect every evening, one morning's notification list held four messages about it: two alerts sent together when notifications had just been turned on (today's window, already running, and tomorrow's), a third alert at 12:00 AM (the day after tomorrow had just become "tomorrow"), and the daily digest at 6 am repeating today's window and naming a Perfect day two days ahead. Each rule did what it is written to do. In steady weather the result is that every Perfect day is announced up to three times: in the digest two days ahead, by an alert at local midnight the night before, and in the digest on the day. The alert was meant for news (a window that has just appeared); a day that simply comes into the two-day range already Perfect is not news.
+proposal: |
+  Make the digest the routine message and keep the alert for news. One way: an alert is sent only when a day turns Perfect after the digest did not list it as Perfect, the digest's days-ahead line also covers tomorrow, and a phone that has just turned notifications on gets one message, not one per day. Decide it together with the quiet-hours question (PR-020), because the midnight alert is the same event. Server-only: no app update is needed.
+acceptance: |
+  - the owner rules on when an alert is sent and when the digest alone is enough
+  - an Activity that is Perfect every day produces the daily digest and no alert
+  - a day that turns Perfect inside the two-day range still produces exactly one alert
+  - the ruling is recorded in ADR-0006
+decision_needed: |
+  Should an alert be sent only when a day turns Perfect (news), leaving days that were already Perfect to the daily digest?
+links:
+  - docs/post-release/items/PR-020-alert-quiet-hours.yaml
+  - docs/adr/0006-device-keyed-push-evaluation.md

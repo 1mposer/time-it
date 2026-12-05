@@ -74,3 +74,4 @@ PR-073,"Wizard ""Pick what to watch"" — the green on the tiles is not working"
 PR-074,Rename an Activity from its detail page,Backlog,Critical,not done,Enhancement,Detail,Yaas,M,2026-12-03,1.0 (13),,
 PR-075,Show the town's name when the app uses the phone's location,Backlog,High,not done,Enhancement,Location,Yaas,M,2026-12-04,1.0 (13),,
 PR-076,Settings screen — tidy the layout,Needs decision,High,not done,Polish,Settings,Yaas,M,2026-12-04,1.0 (13),,
+PR-077,The same Perfect window is announced up to three times (alert and daily digest overlap),Needs decision,High,not done,Decision,Notifications,Yaas,M,2026-12-05,1.0 (13),,
