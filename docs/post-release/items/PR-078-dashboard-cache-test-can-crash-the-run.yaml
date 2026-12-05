@@ -1,0 +1,24 @@
+id: PR-078
+title: One main-screen test can crash the unit test run (its stand-in server is not safe for two requests at once)
+type: Bug
+priority: Low
+status: Backlog
+area: Build
+owner: Yaas
+effort: S
+reported: 2026-12-05
+found_in: 1.0 (13)
+fixed_in: null
+issue: null
+source:
+  - Unit suite run on the Mac, 2026-12-05 (one crash in DashboardForecastCacheTests.testAForegroundReloadThatMissesTheCacheKeepsTheCardsUp; the same suite passed in full on the next run)
+summary: |
+  The unit suite stopped once with a crash (a bad memory access) while one main-screen test was running. The crash was inside the test's own stand-in for the server, EchoRatingService, as it released an object. That stand-in is a plain class whose list of requests is appended to from a background call, and a reload in this test can make more than one request, so two appends can overlap. This is the likely cause, not a proven one. The stand-in was called from the main screen's loading code; the app's real server client is a different type. Running that test class five times in a row and then the whole suite again gave no failure.
+proposal: |
+  Make the test stand-in safe for overlapping requests (keep its state on the main actor, or make it an actor), then run the test class many times in a row to confirm the crash is gone. If it still crashes, look at the main screen's loading code next.
+acceptance: |
+  - the stand-in's state cannot be changed from two places at once
+  - the test class passes 100 runs in a row with no crash or restart
+decision_needed: null
+links:
+  - ios/TimeIt/TimeItTests/DashboardForecastCacheTests.swift

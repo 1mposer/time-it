@@ -75,3 +75,4 @@ PR-074,Rename an Activity from its detail page,Backlog,Critical,not done,Enhance
 PR-075,Show the town's name when the app uses the phone's location,Backlog,High,not done,Enhancement,Location,Yaas,M,2026-12-04,1.0 (13),,
 PR-076,Settings screen — tidy the layout,Needs decision,High,not done,Polish,Settings,Yaas,M,2026-12-04,1.0 (13),,
 PR-077,The same Perfect window is announced up to three times (alert and daily digest overlap),Needs decision,High,not done,Decision,Notifications,Yaas,M,2026-12-05,1.0 (13),,
+PR-078,One main-screen test can crash the unit test run (its stand-in server is not safe for two requests at once),Backlog,Low,not done,Bug,Build,Yaas,S,2026-12-05,1.0 (13),,
