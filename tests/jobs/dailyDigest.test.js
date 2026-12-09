@@ -593,3 +593,13 @@ test('a send with no APNs answer is logged with the error class name and code â€
   assert.ok(!logged.includes(token), 'no device token in the logs');
   assert.ok(!logged.includes('Cycling: Perfect 7â€“10am'), 'no notification copy in the logs');
 });
+
+test('a Perfect day the digest did not name stays unrecorded (only today and the first days-ahead hit are)', async () => {
+  // Tomorrow (bucket 1) and bucket 5 are both Perfect; only tomorrow is named.
+  const { db, sent } = await runPass({
+    rows: [makeDevice()], results: cyclingWith([null, 'perfect', null, null, null, 'perfect']), nowIso: '2026-08-01T02:30:00Z',
+  });
+  assert.equal(sent[0].message.body, 'Tomorrow: Perfect for Cycling');
+  assert.deepStrictEqual([...db.state], ['device-1|cycling|2026-08-02']);
+  assert.ok(!db.state.has('device-1|cycling|2026-08-06'), 'the unnamed later Perfect day has no row');
+});

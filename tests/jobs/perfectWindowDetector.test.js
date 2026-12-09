@@ -69,7 +69,7 @@ function makeDevice(overrides = {}) {
   };
 }
 
-// forecastStart 02:00Z = 06:00 Asia/Dubai — index i sits at local hour 6 + i.
+// forecastStart 03:00Z = 07:00 Asia/Dubai — index i sits at local hour 7 + i.
 const FORECAST_START = '2026-08-01T03:00:00Z';
 const DUBAI = 'Asia/Dubai';
 const fakeWeather = (forecastStart = FORECAST_START, timezone = DUBAI) =>
