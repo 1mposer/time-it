@@ -96,7 +96,7 @@ What you see: no morning digest, or no Perfect-window alert when one should have
    ```
 
    A row with `has_push_address = false` is switched off for pushes. Turning notifications off and on in the app restores it.
-5. **Remember the design.** The digest is sent at most once a day, between 6 and 11 in the morning local time, and only when something qualifies. Before sending, the server marks that phone's digest as sent for the day. If Apple refuses the push, the mark is taken back and a later hour retries; if Apple never answers, the mark stays, so that day's digest is missed rather than sent twice. The alert fires only for a new Perfect window today or tomorrow. "Nothing qualified" is not an outage.
+5. **Remember the design.** The digest is sent at most once a day, between 6 and 11 in the morning local time, and only when something qualifies. Before sending, the server marks that phone's digest as sent for the day. If Apple refuses the push, the mark is taken back and a later hour retries; if Apple never answers, the mark stays, so that day's digest is missed rather than sent twice. The alert fires only for a new Perfect window today or tomorrow that the digest has not already named (the digest records the Perfect days it names), and never between 10pm and 7am local time. "Nothing qualified" is not an outage.
 6. **Is the database slow?** A database query gives up after 35 seconds, and a new connection after 5 seconds. A pass whose queries time out logs the failures above and tries again next hour.
 
 ## 6. Restore the database from a backup

@@ -4,7 +4,8 @@ const assert = require('node:assert/strict');
 const { createDailyDigestJob } = require('../../src/jobs/dailyDigest');
 const { StaleTokenError } = require('../../src/notifications/apns');
 const { bucketDate, dateOnlyString } = require('../../src/weather/timeBoundary');
-const { answerDevicesSelect, answerTokenOk, answerDigestMarker } = require('./fakeDevicesSelect');
+const { answerDevicesSelect, answerTokenOk, answerDigestMarker, answerNotificationInsert, NOTIFICATION_INSERT_TEXT } = require('./fakeDevicesSelect');
+const { RECORD_NOTIFICATION_SQL } = require('../../src/jobs/notificationState');
 const { apnsResponseError, requestTimeoutError, withConsoleCaptured } = require('./fakeApnsErrors');
 
 // ---------------------------------------------------------------------------
@@ -16,10 +17,17 @@ const { apnsResponseError, requestTimeoutError, withConsoleCaptured } = require(
 function makeJobDb(rows) {
   const deactivated = [];
   const markers = [];
+  const state = new Set(); // notification_state keys 'device|activity|date'
+  const statements = [];
   return {
     deactivated,
     markers,
+    state,
+    statements,
     query: async (text, params) => {
+      statements.push({ text, params });
+      const recorded = answerNotificationInsert(state, text, params);
+      if (recorded) return recorded;
       // The pass SELECTs: each clause is checked, then evaluated — a job SQL
       // missing the token filter would throw, not see blank-token rows.
       const selected = answerDevicesSelect(rows, text, params);
@@ -86,7 +94,7 @@ function runPass({ rows, results, nowIso, forecastStart, timezone, sendPush }) {
     sendPush: sendPush || log.sendPush,
     now: () => Date.parse(nowIso),
   });
-  return job.runDigestPass().then(() => ({ db, sent: log.sent }));
+  return job.runDigestPass().then((stats) => ({ db, sent: log.sent, stats }));
 }
 
 const PERFECT_DAY0 = [{ activityId: 'cycling', label: 'Cycling', displayMetrics: ['temp'],
@@ -220,20 +228,119 @@ test('good rating composes as Good; a "no window today" activity is omitted from
   assert.equal(sent[0].message.body, 'Cycling: Good 7–10am');
 });
 
-test('week-ahead: earliest Perfect in buckets 2..end — an 8-bucket tail-day Perfect appears; bucket 1 never does', async () => {
+test('days-ahead: earliest Perfect from bucket 1 on — an 8-bucket tail-day Perfect appears (a hardcoded 2–6 would hide it)', async () => {
   const day = (dayIndex, rating) => rating
     ? { dayIndex, rating, startIndex: dayIndex * 24, endIndex: dayIndex * 24 + 3, duration: 3 }
     : { dayIndex, rating: null };
   const results = [
-    // 8-bucket diurnal horizon: perfect at bucket 1 (detector's turf — must NOT
-    // appear) and at the partial tail bucket 7 (a hardcoded 2–6 would hide it).
     { activityId: 'fishing', label: 'Fishing', displayMetrics: ['temp'],
-      days: [day(0, null), day(1, 'perfect'), day(2, null), day(3, null), day(4, null), day(5, null), day(6, null), day(7, 'perfect')] },
+      days: [day(0, null), day(1, null), day(2, null), day(3, null), day(4, null), day(5, null), day(6, null), day(7, 'perfect')] },
   ];
   const { sent } = await runPass({ rows: [makeDevice()], results, nowIso: '2026-08-01T02:30:00Z' });
   // day 0 = 2026-08-01 (Sat); bucket 7 = 2026-08-08 (Sat).
   assert.equal(bucketDate(FORECAST_START, DUBAI, 7), '2026-08-08');
   assert.equal(sent[0].message.body, 'Sat: Perfect for Fishing');
+});
+
+// --- the digest names tomorrow (bucket 1) ---
+
+const daysFrom = (ratingsByDay) => ratingsByDay.map((rating, dayIndex) => rating
+  ? { dayIndex, rating, startIndex: dayIndex * 24 + 1, endIndex: dayIndex * 24 + 4, duration: 3 }
+  : { dayIndex, rating: null });
+const cyclingWith = (ratingsByDay) => [{ activityId: 'cycling', label: 'Cycling', displayMetrics: ['temp'],
+  days: daysFrom(ratingsByDay) }];
+
+test('a Perfect tomorrow reads "Tomorrow: Perfect for Cycling"', async () => {
+  const { sent } = await runPass({ rows: [makeDevice()], results: cyclingWith([null, 'perfect', null]), nowIso: '2026-08-01T02:30:00Z' });
+  assert.equal(sent[0].message.body, 'Tomorrow: Perfect for Cycling');
+});
+
+test('bucket 2 keeps the weekday form', async () => {
+  const { sent } = await runPass({ rows: [makeDevice()], results: cyclingWith([null, null, 'perfect']), nowIso: '2026-08-01T02:30:00Z' });
+  assert.equal(sent[0].message.body, 'Mon: Perfect for Cycling'); // day 0 = Sat 2026-08-01
+});
+
+test('only the first Perfect day is named: tomorrow and Thursday both Perfect → only the Tomorrow line', async () => {
+  const { sent } = await runPass({ rows: [makeDevice()], results: cyclingWith([null, 'perfect', null, null, null, null, 'perfect']), nowIso: '2026-08-01T02:30:00Z' });
+  assert.equal(sent[0].message.body, 'Tomorrow: Perfect for Cycling');
+});
+
+test('tomorrow Good and a later day Perfect → the weekday line, no Tomorrow line', async () => {
+  const { sent } = await runPass({ rows: [makeDevice()], results: cyclingWith([null, 'good', null, null, null, null, 'perfect']), nowIso: '2026-08-01T02:30:00Z' });
+  assert.equal(sent[0].message.body, 'Fri: Perfect for Cycling'); // bucket 6 = Fri 2026-08-07
+});
+
+// --- the digest records the Perfect dates it named, after APNs accepts ---
+
+test('recorded dates are exactly the named Perfect ones: Perfect today + the days-ahead hit', async () => {
+  const { db, stats } = await runPass({ rows: [makeDevice()], results: cyclingWith(['perfect', null, 'good', 'perfect']), nowIso: '2026-08-01T02:30:00Z' });
+  assert.deepStrictEqual([...db.state].sort(), ['device-1|cycling|2026-08-01', 'device-1|cycling|2026-08-04']);
+  assert.equal(stats.recorded, 2);
+});
+
+test('a Good today line is not recorded; Perfect tomorrow is', async () => {
+  const { db, sent } = await runPass({ rows: [makeDevice()], results: cyclingWith(['good', 'perfect']), nowIso: '2026-08-01T02:30:00Z' });
+  assert.equal(sent[0].message.body, 'Cycling: Good 7–10am\nTomorrow: Perfect for Cycling');
+  assert.deepStrictEqual([...db.state], ['device-1|cycling|2026-08-02']);
+});
+
+test('a nocturnal Activity records the evening date of its Perfect tonight', async () => {
+  const device = makeDevice({
+    activities: [{ id: 'star', label: 'Stargazing', displayMetrics: ['temp'],
+      thresholds: { temp: { min: 5, required: true } }, window: { startHour: 22, endHour: 2 } }],
+  });
+  const results = [{ activityId: 'star', label: 'Stargazing', displayMetrics: ['temp'],
+    days: [{ dayIndex: 0, rating: 'perfect', startIndex: 16, endIndex: 20, duration: 4 }] }];
+  const { db } = await runPass({ rows: [device], results, nowIso: '2026-08-01T02:30:00Z' });
+  assert.deepStrictEqual([...db.state], ['device-1|star|2026-08-01']);
+});
+
+test('the record statement is the detector\'s, character for character, and the push carries exactly { title, body, payload }', async () => {
+  const { db, sent } = await runPass({ rows: [makeDevice()], results: cyclingWith(['perfect']), nowIso: '2026-08-01T02:30:00Z' });
+  const inserts = db.statements.filter((s) => s.text.startsWith('INSERT INTO notification_state'));
+  assert.equal(inserts.length, 1);
+  assert.equal(inserts[0].text, NOTIFICATION_INSERT_TEXT);
+  assert.equal(inserts[0].text, RECORD_NOTIFICATION_SQL);
+  assert.deepStrictEqual(Object.keys(sent[0].message).sort(), ['body', 'payload', 'title']);
+});
+
+test('a failing record write is logged with an 8-character device id and changes neither pushed nor failed', async () => {
+  const rows = [makeDevice({ device_id: 'abcdef12-3456-7890' })];
+  const db = makeJobDb(rows);
+  const realQuery = db.query;
+  db.query = async (text, params) => {
+    if (text.startsWith('INSERT INTO notification_state')) throw Object.assign(new Error('boom token a1b2c3'), { name: 'DbError' });
+    return realQuery(text, params);
+  };
+  const log = makeSentLog();
+  const job = createDailyDigestJob({
+    db, getWeather: fakeWeather(), evaluateAll: cannedResults(cyclingWith(['perfect'])),
+    sendPush: log.sendPush, now: () => Date.parse('2026-08-01T02:30:00Z'),
+  });
+  const { lines, result: stats } = await withConsoleCaptured(() => job.runDigestPass());
+  const logged = lines.join('\n');
+  assert.equal(log.sent.length, 1, 'the digest stands');
+  assert.equal(stats.pushed, 1);
+  assert.equal(stats.failed, 0);
+  assert.equal(stats.recorded, 0);
+  assert.match(logged, /daily digest: device abcdef12… named Perfect date not recorded/);
+  assert.ok(!logged.includes('a1b2c3'), 'no token in the log');
+  assert.ok(!logged.includes('abcdef12-3456'), 'only the first 8 characters of the device id');
+});
+
+test('a refused, stale or unanswered digest records nothing', async () => {
+  for (const failure of [
+    apnsResponseError(500, 'InternalServerError', { token: 'a1b2c3', message: { title: 't', body: 'b' } }),
+    new StaleTokenError('gone'),
+    requestTimeoutError(),
+  ]) {
+    const { db, stats } = await runPass({
+      rows: [makeDevice()], results: cyclingWith(['perfect', 'perfect']), nowIso: '2026-08-01T02:30:00Z',
+      sendPush: async () => { throw failure; },
+    });
+    assert.equal(db.state.size, 0);
+    assert.equal(stats.recorded, 0);
+  }
 });
 
 test('a 6-bucket nocturnal horizon is never over-indexed and its tail Perfect surfaces', async () => {

@@ -119,4 +119,27 @@ function answerDigestMarker(rows, text, params) {
   return { rows: [], rowCount: 1 };
 }
 
-module.exports = { answerDevicesSelect, answerTokenOk, answerDigestMarker };
+// The one notification_state INSERT both jobs run. The text is pinned here
+// character for character — it is the only form already running on the live
+// database — and independently of the source constant, so a drifted statement
+// fails. `state` is a Set of 'device|activity|date' keys; rowCount is 1 only
+// for a newly inserted row (ON CONFLICT DO NOTHING). Returns null when `text`
+// is not this statement.
+const NOTIFICATION_INSERT_TEXT =
+  'INSERT INTO notification_state (device_id, activity_id, bucket_date) VALUES ($1, $2, $3::date) ON CONFLICT DO NOTHING';
+
+function answerNotificationInsert(state, text, params) {
+  if (!text.startsWith('INSERT INTO notification_state')) return null;
+  assert.equal(text, NOTIFICATION_INSERT_TEXT);
+  assert.equal(params.length, 3);
+  // The pg driver sends a JS string as text; the statement casts it to DATE.
+  if (typeof params[2] !== 'string' || !DATE_ONLY.test(params[2])) {
+    throw new Error(`fake db: bucket date must be a 'YYYY-MM-DD' string, got ${String(params[2])}`);
+  }
+  const key = params.join('|');
+  if (state.has(key)) return { rowCount: 0, rows: [] };
+  state.add(key);
+  return { rowCount: 1, rows: [] };
+}
+
+module.exports = { answerDevicesSelect, answerTokenOk, answerDigestMarker, answerNotificationInsert, NOTIFICATION_INSERT_TEXT };

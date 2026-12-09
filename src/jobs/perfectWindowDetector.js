@@ -12,16 +12,24 @@
 // the tick's cell budget (never-proven rows only); an accepted push sets
 // token_last_ok_at; past a majority of stale answers (more than 5 sends) the
 // pass stops blanking.
+// An alert is only for news: the digest records the Perfect dates it named in
+// notification_state (dailyDigest.js), so an already-named day never alerts.
+// No alert is sent in the device's quiet hours (22:00–07:00 in its stored
+// zone); a quiet device is skipped before any budget claim, weather read or
+// insert, and nothing is queued for later.
 // The pass returns its stats.
 
 const { localHour, bucketDate } = require('../weather/timeBoundary');
 const { StaleTokenError } = require('../notifications/apns');
 const { hourLabel, rangeLabel, pushLabel } = require('./labels');
 const { readLimit } = require('../middleware/rateLimit');
+const { RECORD_NOTIFICATION_SQL } = require('./notificationState');
 
 const MS_PER_HOUR = 3600 * 1000;
 const HORIZON_BUCKETS = 2; // alert on buckets 0–1 only
 const RETENTION_DAYS = 2; // prune dedup rows older than today − 2
+const QUIET_START_HOUR = 22; // no alert from 22:00 local ...
+const QUIET_END_HOUR = 7; // ... until 07:00 local (a held alert is not queued)
 const DEFAULT_PASS_ROW_LIMIT = 2000;
 const STALE_BREAKER_MIN_SENDS = 5;
 
@@ -63,7 +71,7 @@ function createPerfectWindowDetectorJob({
     const startedMs = now();
     const stats = {
       selected: 0, skippedDormant: 0, fetched: 0, cacheHits: 0, provenCells: 0, budgetHit: false, rowLimitHit: false,
-      pushed: 0, sends: 0, staleBlanked: 0, failed: 0, ms: 0,
+      pushed: 0, sends: 0, staleBlanked: 0, failed: 0, skippedQuiet: 0, ms: 0,
     };
     let budgetSkipped = 0;
 
@@ -80,6 +88,14 @@ function createPerfectWindowDetectorJob({
 
     for (const device of rows) {
       try {
+        // Quiet hours: skipped before the budget claim, the weather read and
+        // any insert, so no dedup key is consumed.
+        const deviceHour = localHour(now(), device.timezone);
+        if (deviceHour >= QUIET_START_HOUR || deviceHour < QUIET_END_HOUR) {
+          stats.skippedQuiet += 1;
+          continue;
+        }
+
         // A cell already read in this tick is a cache hit and costs nothing; a
         // proven row (token_last_ok_at set) never draws on the cell budget.
         const cell = cellKey(device.home_lat, device.home_lon);
@@ -117,7 +133,7 @@ function createPerfectWindowDetectorJob({
 
             const bucket = bucketDate(forecastStart, timezone, day.dayIndex);
             const inserted = await db.query(
-              'INSERT INTO notification_state (device_id, activity_id, bucket_date) VALUES ($1, $2, $3::date) ON CONFLICT DO NOTHING',
+              RECORD_NOTIFICATION_SQL,
               [device.device_id, result.activityId, bucket]
             );
             if (inserted.rowCount !== 1) continue;

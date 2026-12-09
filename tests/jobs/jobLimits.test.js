@@ -10,16 +10,17 @@ const { createDailyDigestJob } = require('../../src/jobs/dailyDigest');
 const { createPerfectWindowDetectorJob } = require('../../src/jobs/perfectWindowDetector');
 const { startJobs, createTickBudget } = require('../../src/jobs');
 const { StaleTokenError } = require('../../src/notifications/apns');
-const { answerDevicesSelect, answerTokenOk, answerDigestMarker } = require('./fakeDevicesSelect');
+const { answerDevicesSelect, answerTokenOk, answerDigestMarker, answerNotificationInsert } = require('./fakeDevicesSelect');
 
-// 02:30Z = 06:30 Asia/Dubai: inside the digest band.
-const NOW = Date.parse('2026-08-01T02:30:00Z');
-const FORECAST_START = '2026-08-01T02:00:00Z';
+// 03:30Z = 07:30 Asia/Dubai: inside the digest band and outside the detector's quiet hours.
+const NOW = Date.parse('2026-08-01T03:30:00Z');
+const FORECAST_START = '2026-08-01T03:00:00Z';
 const DUBAI = 'Asia/Dubai';
 
 function makeDb(rows) {
   const statements = [];
   const blanked = [];
+  const notificationState = new Set();
   return {
     rows,
     statements,
@@ -35,7 +36,8 @@ function makeDb(rows) {
         if (row) row.apns_token = null;
         return { rows: [], rowCount: row ? 1 : 0 };
       }
-      if (text.startsWith('INSERT INTO notification_state')) return { rows: [], rowCount: 1 };
+      const recorded = answerNotificationInsert(notificationState, text, params);
+      if (recorded) return recorded;
       if (text.startsWith('DELETE FROM notification_state')) return { rows: [], rowCount: 0 };
       throw new Error(`fake db: unexpected query: ${text}`);
     },
@@ -363,7 +365,7 @@ test('long labels across many activities keep the digest body within 1,500 chara
   const more = lines.at(-1).match(/^\+ (\d+) more$/);
   assert.ok(more, `last line: ${lines.at(-1)}`);
   assert.equal(lines.length - 1 + Number(more[1]), 50, 'shown + hidden = every line');
-  assert.equal(lines[0], `0 ${'L'.repeat(37)}…: Perfect 7–10am`);
+  assert.equal(lines[0], `0 ${'L'.repeat(37)}…: Perfect 8–11am`);
 });
 
 // --- pass stats ---

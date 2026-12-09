@@ -15,12 +15,15 @@
 // the tick's cell budget (never-proven rows only); an accepted push sets
 // token_last_ok_at; past a majority of stale answers (more than 5 sends) the
 // pass stops blanking.
-// The pass returns its stats.
+// After APNs accepts a digest, the Perfect dates it named are recorded in
+// notification_state (the detector's dedup ledger), so no alert follows for
+// them. The pass returns its stats.
 
 const { localDay, localHour, bucketDate, dateOnlyString, weekdayLabel } = require('../weather/timeBoundary');
 const { StaleTokenError } = require('../notifications/apns');
 const { rangeLabel, pushLabel, boundedBody } = require('./labels');
 const { readLimit } = require('../middleware/rateLimit');
+const { RECORD_NOTIFICATION_SQL } = require('./notificationState');
 
 const MS_PER_HOUR = 3600 * 1000;
 const DIGEST_START_HOUR = 6;
@@ -66,21 +69,31 @@ const capitalize = (rating) => rating.charAt(0).toUpperCase() + rating.slice(1);
 
 // Composes the single digest push, or null when nothing qualifies: today
 // lines from each Activity's days[0] (endIndex is exclusive — the end label
-// reads the boundary hour) plus week-ahead Perfect highlights over buckets
-// 2+ (bucket 1 belongs to the perfect-window detector). Nocturnal detection
-// reads the snapshot's window — results never echo it. Labels and the body
-// are bounded (labels.js).
+// reads the boundary hour) plus one days-ahead Perfect line per Activity: its
+// first Perfect over buckets 1+ ("Tomorrow: ..." for bucket 1). Nocturnal
+// detection reads the snapshot's window — results never echo it. Labels and
+// the body are bounded (labels.js).
+// Returns { message, namedPerfectDates }: `message` is exactly what is pushed;
+// `namedPerfectDates` lists the Perfect dates the lines name ({ activityId,
+// bucketDate }) — today's when days[0] is Perfect (a Good today is not
+// recorded) plus the one days-ahead date — for the pass to record after APNs
+// accepts. It lists what was composed: if boundedBody later cuts lines from a
+// very long digest, the cut lines are still recorded.
 function composeDigest(results, snapshotActivities, forecastStart, timezone) {
   const windowById = new Map(snapshotActivities.map((a) => [a.id, a.window]));
   const startMs = Date.parse(forecastStart);
   const localHourAt = (index) => localHour(startMs + index * MS_PER_HOUR, timezone);
 
   const todayLines = [];
+  const namedPerfectDates = [];
   for (const result of results) {
     const day0 = result.days[0];
     if (!day0 || day0.rating === null) continue;
     const window = windowById.get(result.activityId);
     const nocturnal = window && window.startHour > window.endHour;
+    if (day0.rating === 'perfect') {
+      namedPerfectDates.push({ activityId: result.activityId, bucketDate: bucketDate(forecastStart, timezone, 0) });
+    }
     const range = rangeLabel(localHourAt(day0.startIndex), localHourAt(day0.endIndex));
     const label = pushLabel(result.label);
     todayLines.push(
@@ -92,14 +105,20 @@ function composeDigest(results, snapshotActivities, forecastStart, timezone) {
 
   const weekLines = [];
   for (const result of results) {
-    const hit = result.days.slice(2).find((d) => d.rating === 'perfect');
+    const hit = result.days.slice(1).find((d) => d.rating === 'perfect');
     if (!hit) continue;
-    weekLines.push(`${weekdayLabel(bucketDate(forecastStart, timezone, hit.dayIndex))}: Perfect for ${pushLabel(result.label)}`);
+    const hitDate = bucketDate(forecastStart, timezone, hit.dayIndex);
+    const dayName = hit.dayIndex === 1 ? 'Tomorrow' : weekdayLabel(hitDate);
+    weekLines.push(`${dayName}: Perfect for ${pushLabel(result.label)}`);
+    namedPerfectDates.push({ activityId: result.activityId, bucketDate: hitDate });
   }
 
   const lines = [...todayLines, ...weekLines];
   if (lines.length === 0) return null;
-  return { title: 'Daily Digest', body: boundedBody(lines), payload: { type: 'dailyDigest' } };
+  return {
+    message: { title: 'Daily Digest', body: boundedBody(lines), payload: { type: 'dailyDigest' } },
+    namedPerfectDates,
+  };
 }
 
 function createDailyDigestJob({
@@ -111,7 +130,7 @@ function createDailyDigestJob({
     const startedMs = now();
     const stats = {
       selected: 0, skippedDormant: 0, fetched: 0, cacheHits: 0, provenCells: 0, budgetHit: false, rowLimitHit: false,
-      pushed: 0, sends: 0, staleBlanked: 0, failed: 0, ms: 0,
+      pushed: 0, sends: 0, staleBlanked: 0, failed: 0, recorded: 0, ms: 0,
     };
     let budgetSkipped = 0;
 
@@ -156,8 +175,9 @@ function createDailyDigestJob({
 
         const { forecastStart, timezone, hours } = await getWeather(device.home_lat, device.home_lon);
         const results = evaluateAll(hours, device.activities);
-        const message = composeDigest(results, device.activities, forecastStart, timezone);
-        if (!message) continue;
+        const composed = composeDigest(results, device.activities, forecastStart, timezone);
+        if (!composed) continue;
+        const { message, namedPerfectDates } = composed;
 
         // Claim today's marker before sending; no row back means another pass
         // has already claimed it, so this one sends nothing.
@@ -202,6 +222,18 @@ function createDailyDigestJob({
           continue;
         }
         stats.pushed += 1;
+
+        // Record the Perfect dates this digest named, only now that APNs
+        // accepted it, so the detector never alerts for them. Bookkeeping: a
+        // failed write is logged and costs at most one extra alert later.
+        for (const { activityId, bucketDate: namedDate } of namedPerfectDates) {
+          try {
+            const recordedRow = await db.query(RECORD_NOTIFICATION_SQL, [device.device_id, activityId, namedDate]);
+            if (recordedRow.rowCount === 1) stats.recorded += 1;
+          } catch (err) {
+            console.error(`daily digest: device ${String(device.device_id).slice(0, 8)}… named Perfect date not recorded — error ${err?.name ?? 'unknown'}`);
+          }
+        }
 
         // Bookkeeping only: the marker is already claimed.
         await db.query(TOKEN_OK_SQL, [device.device_id, device.apns_token])
