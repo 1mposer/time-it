@@ -2,7 +2,8 @@ id: PR-020
 title: Perfect-window alerts have no quiet hours
 type: Decision
 priority: Low
-status: Needs decision
+status: Scheduled
+triaged: yes
 area: Notifications
 owner: Yaas
 effort: S
@@ -14,12 +15,12 @@ source:
   - ship gate ruling R-39 (DEFER-POST)
   - ADR-0006 (alert fires the moment a window appears)
   - Owner's phone, 2026-12-05 (an alert delivered at 12:00 AM)
+  - Owner ruling 2026-12-09 (ship-phase ruling 60) — no alert between 10pm and 7am; ROADMAP item 24
 summary: |
-  An alert can arrive at any local hour, including the middle of the night. 1.0 keeps ADR-0006 as written. Seen on the owner's phone on 2026-12-05: an alert at 12:00 AM. That hour is not chance: at local midnight the day after tomorrow becomes "tomorrow", and if it is Perfect its alert goes out on that hourly pass. With an Activity that is Perfect every day this repeats every night, once per Activity (see PR-077).
+  An alert can arrive at any local hour, including the middle of the night. 1.0 keeps ADR-0006 as written. Seen on the owner's phone on 2026-12-05: an alert at 12:00 AM. That hour is not chance: at local midnight the day after tomorrow becomes "tomorrow", and if it is Perfect its alert goes out on that hourly pass. With an Activity that is Perfect every day this repeats every night, once per Activity (see PR-077). 2026-12-09: the owner ruled that no alert is sent between 10pm and 7am. A held alert is not queued: the morning digest normally names the day first, and only a day it did not name can still alert after 7am. Scheduled as ROADMAP item 24.
 proposal: |
   Decide whether alerts should respect a quiet-hours window (fixed or user-set) and whether held alerts are sent in the morning or dropped.
 acceptance: |
   - the owner rules on quiet hours
   - if yes, alerts respect it and the ruling is recorded in ADR-0006
-decision_needed: |
-  Should Perfect-window alerts respect quiet hours, and if so are held alerts delivered in the morning or dropped?
+decision_needed: null
