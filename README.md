@@ -8,7 +8,7 @@ Time it is on the App Store for iPhone, iOS 17 and later. The privacy policy and
 
 ## What it does
 
-You create an Activity on the phone. Give it a name, pick the readings that matter, set a limit on each, mark the limits you can't do without, and choose your hours. Cycling from 6am to 10am with a cap on wind and heat, say.
+time-it checks hourly weather forecasts against the time **range** a user sets for each activity and rates each day's range Bad, Good, or Perfect. "Tomorrow, 7am-9am: perfect conditions for cycling."
 
 Each day of the coming week gets one of three results:
 
