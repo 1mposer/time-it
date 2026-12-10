@@ -1939,7 +1939,7 @@ final class TimeItUITests: XCTestCase {
                       "the one-time callout sits above the card list")
         // The hyphen is dropped in UI copy only — docs keep "Perfect-window
         // alert".
-        XCTAssertTrue(app.staticTexts["Get a morning digest + Perfect window alerts"].exists)
+        XCTAssertTrue(app.staticTexts["Get a morning report + Perfect window alerts"].exists)
 
         callout.tap()
 
@@ -1958,7 +1958,7 @@ final class TimeItUITests: XCTestCase {
                       "the ✕ folds the callout away")
         let bell = app.buttons["pushCallout.bell"]
         XCTAssertTrue(bell.waitForExistence(timeout: 2), "it rests as the glass bell")
-        XCTAssertEqual(bell.label, "Get a morning digest + Perfect window alerts",
+        XCTAssertEqual(bell.label, "Get a morning report + Perfect window alerts",
                        "VoiceOver hears the whole offer from the bell")
 
         // Relaunch WITHOUT UITEST_RESET: the resting state is remembered.

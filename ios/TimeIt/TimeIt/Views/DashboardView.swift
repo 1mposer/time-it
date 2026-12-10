@@ -698,7 +698,7 @@ struct DashboardView: View {
                     calloutBell
                         .frame(width: Self.bellSlot, height: Self.bellSlot)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Get a morning digest + Perfect window\nalerts")
+                        Text("Get a morning report + Perfect window\nalerts")
                             .font(.system(size: 14))
                             .foregroundStyle(Theme.primaryText)
                             .frame(width: 272, alignment: .leading)
@@ -735,7 +735,7 @@ struct DashboardView: View {
     }
 
     /// The callout's copy, read in full by VoiceOver from the resting bell too.
-    private static let calloutCopy = "Get a morning digest + Perfect window alerts"
+    private static let calloutCopy = "Get a morning report + Perfect window alerts"
 
     /// The bell's slot: the resting chip's diameter and the card's bell column.
     private static let bellSlot: CGFloat = 44
