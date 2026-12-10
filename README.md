@@ -28,7 +28,7 @@ The parts that were harder than they sound:
 - You can keep up to ten Activities.
 - There is no account and no sign-up. Use the phone's location or pick a city.
 
-Notifications are optional. Turn them on and you get a morning summary of your best hours, plus an alert when today or tomorrow turns Perfect and the summary hasn't said so yet. Nothing arrives between 10pm and 7am.
+Notifications are optional. Turn them on and you get a morning summary of your best hours, plus an alert when today or tomorrow turns Perfect and the summary hasn't said so yet. No alert goes out between 10pm and 7am.
 
 ## How it works
 
@@ -41,11 +41,13 @@ With notifications on, the phone also saves a snapshot of your Activities and ho
 
 ## What the server stores
 
-Rating a forecast stores nothing.
+Rating a forecast stores nothing. The app rounds your location to two decimal places, about 1 km, before it leaves the phone.
 
-With notifications on, the server keeps one row per install. It holds an id the app generates, the push token, your Activities, and your home location rounded to two decimal places, about 1 km. No name, email or account sits behind that id. Suggestions you send from the app are stored under the same id.
+With notifications on, the server keeps one row per install. It holds a random code the app generates, the push token, your Activities and your rounded home location. It also keeps a record of which alerts it already sent, and clears that after about two days. Turning notifications off removes the push token and keeps the rest.
 
-"Delete my data" in Settings erases every row for that install.
+Feedback sent from Settings is stored with the app version, build number, iOS version and the same install code, whether or not notifications are on.
+
+No name, email or account sits behind the code. "Delete my data" in Settings erases every row stored under it.
 
 ## Run the server
 
@@ -111,7 +113,8 @@ Open `ios/TimeIt/TimeIt.xcodeproj` in Xcode and run the `TimeIt` scheme. The app
 
 ```
 app.js               entry point: database, HTTP listener, hourly jobs
-src/routes/          the six routes and their validation
+src/server.js        the Express app, rate limits, health check
+src/routes/          rating, device and feedback routes with their validation
 src/weather/         Meteosource adapter, parsing, time zones
 src/decision/        the rating engine and the Average
 src/services/        the shared forecast cache
