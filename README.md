@@ -76,11 +76,36 @@ DELETE /api/v1/devices/:deviceId/data   erase everything stored for that install
 POST   /api/v1/feedback                 suggestion inbox
 ```
 
-Request and response shapes, limits and error codes are in [CLAUDE.md](CLAUDE.md).
+The rating response, trimmed:
+
+```json
+{
+  "forecastStart": "2026-06-10T04:00:00Z",
+  "timezone": "Europe/London",
+  "activities": [
+    {
+      "activityId": "ride",
+      "label": "Cycling",
+      "displayMetrics": ["temp", "windSpeed"],
+      "days": [
+        { "dayIndex": 0, "rating": "perfect", "startIndex": 1, "endIndex": 5, "duration": 4, "score": 88 },
+        { "dayIndex": 1, "rating": null, "score": 34 }
+      ]
+    }
+  ],
+  "hours": [
+    { "index": 0, "temp": 14, "humidity": 62, "windSpeed": 11, "rainFall": 0, "cloudCover": 20, "visibility": 10, "uV": 0 }
+  ]
+}
+```
+
+`startIndex` and `endIndex` point into `hours`, and the end is exclusive. `forecastStart` is the time of `hours[0]` in UTC. Convert it with `timezone`, the forecast location's zone, to get local clock times. A day with no qualifying hours has `rating: null` and no indices. `hours` runs up to 168 entries, and each one carries a few more fields than shown.
+
+Every error has the same body, `{ "errors": [ { "path", "message" } ] }`. A 400 lists each invalid field by `path`. A 502 means the weather provider failed, so retry. A 429 carries `Retry-After`.
 
 ## Build the app
 
-Open `ios/TimeIt/TimeIt.xcodeproj` in Xcode and run the `TimeIt` scheme. The app is SwiftUI with no third-party packages. Its UI tests run against a mock server built into debug builds, so they need no network. [ios/README.md](ios/README.md) has the rest.
+Open `ios/TimeIt/TimeIt.xcodeproj` in Xcode and run the `TimeIt` scheme. The app is SwiftUI with no third-party packages. Its UI tests run against a mock server built into debug builds, so they need no network.
 
 ## Files
 
@@ -94,14 +119,7 @@ src/jobs/            morning summary and Perfect alert
 src/notifications/   Apple push
 tests/               server tests, run with npm test
 ios/TimeIt/          the SwiftUI app with its unit and UI tests
-docs/                decisions, vocabulary, status, runbook
 ```
-
-## Docs
-
-Start with [CLAUDE.md](CLAUDE.md). It describes the code as it exists, contract by contract. [docs/CONTEXT.md](docs/CONTEXT.md) defines the vocabulary, and the words Activity, Range, Window and Rating mean exact things there.
-
-For what is being worked on now, read [docs/STATUS.md](docs/STATUS.md) and the [roadmap](docs/issues/ROADMAP.md). The reasons behind the bigger decisions are in [docs/adr/](docs/adr/). [docs/RUNBOOK.md](docs/RUNBOOK.md) covers running the server on Railway.
 
 ## Credits
 
