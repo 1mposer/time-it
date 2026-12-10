@@ -1,7 +1,7 @@
 id: PR-068
 title: Move the deploy settings out of railway.json before 2027-01-01
 type: Enhancement
-priority: Medium
+priority: High
 status: Backlog
 area: Build
 owner: Yaas
@@ -12,6 +12,7 @@ fixed_in: null
 issue: null
 source:
   - Release Captain ruling 2026-12-02 (deadline: before 2027-01-01)
+  - Owner, 2026-12-10, agreed to do this in the same week as the database backups, ahead of the app updates, because of the 2027-01-01 date (raised from Medium to High that day)
 summary: |
   The hosting platform's deploy log says the railway.json settings file is deprecated and works until 2027-01-01. Nothing breaks now. Read back on 2026-12-03: the running deployment's stored settings show no health-check path and no start command from the file (it starts with the same command anyway), so the health-check path was typed into the dashboard by hand and applies from the next deployment.
 proposal: |
