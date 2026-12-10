@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Validate docs/post-release/items/*.yaml and export docs/post-release/backlog.csv.
 
-Also writes docs/post-release/backlog.xlsx with two sheets: "High and critical" (first tab, a copy for
-quick viewing: every High or Critical item that is not Done, Critical first, then by ID) and "Backlog"
-(every item, by ID, including the copied ones). Both have a Claude-orange (#D97757) header with white bold
+Also writes docs/post-release/backlog.xlsx. Its first two sheets are "High and critical" (first tab, a
+copy for quick viewing: every High or Critical item that is not Done, Critical first, then by ID) and
+"Backlog" (every item, by ID, including the copied ones). After them comes one sheet per area (Server,
+Dashboard, Notifications and so on, in AREA_SHEET_ORDER), each a copy of that area's items: open items
+first by priority, Done items last. Every sheet has a Claude-orange (#D97757) header with white bold
 text, a frozen header row, auto-filter and clickable issue links. backlog.csv stays one list of all
 items. Written with the standard library only: an .xlsx file is a zip of small XML parts. Standard library only (no PyYAML on the owner's Mac). Reads the flat YAML subset the
 schema documents: `key: value` scalars, `key: |` block strings, `key:` followed by
@@ -18,12 +20,19 @@ ITEMS = ROOT / "items"
 OUT = ROOT / "backlog.csv"
 OUT_XLSX = ROOT / "backlog.xlsx"
 
+# Every allowed area, in the order the per-area sheets appear in the workbook. The owner's first
+# hand-made sheet (2026-12-03) used this tab order, so it is kept. The allowed values for an item's
+# `area` field are taken from this list, so a new area cannot be valid without also getting a sheet.
+AREA_SHEET_ORDER = ["Server", "Dashboard", "Notifications", "Wizard", "Build", "Location",
+                    "Detail", "Opening", "Settings", "Docs"]
+# Most urgent first: the order of rows inside a per-area sheet.
+PRIORITY_ORDER = ["Critical", "High", "Medium", "Low"]
+
 ENUMS = {
     "type": {"Bug", "Enhancement", "Polish", "Decision"},
-    "priority": {"Critical", "High", "Medium", "Low"},
+    "priority": set(PRIORITY_ORDER),
     "status": {"Backlog", "Needs decision", "In progress", "Scheduled", "Done"},
-    "area": {"Dashboard", "Detail", "Wizard", "Settings", "Location", "Notifications",
-             "Opening", "Server", "Build", "Docs"},
+    "area": set(AREA_SHEET_ORDER),
     "effort": {"S", "M", "L"},
 }
 # Optional fields: allowed values, and the value used when the item omits the field.
@@ -125,6 +134,25 @@ def split_into_sheets(items):
     return high_and_critical, all_items
 
 
+def split_into_area_sheets(items):
+    """Return [(area_name, items_of_that_area), ...] in AREA_SHEET_ORDER, one entry per area with items.
+
+    Each per-area sheet is a copy for reading one part of the product at a time. Open items come
+    first, most urgent priority first and then by ID. Done items sit at the bottom so finished work
+    does not push open work down the sheet.
+    """
+    def row_order_within_area(item):
+        return (item["status"] == "Done", PRIORITY_ORDER.index(item["priority"]), item["id"])
+
+    area_sheets = []
+    for area_name in AREA_SHEET_ORDER:
+        items_of_this_area = sorted(
+            (item for item in items if item["area"] == area_name), key=row_order_within_area)
+        if items_of_this_area:  # an area with no items gets no sheet
+            area_sheets.append((area_name, items_of_this_area))
+    return area_sheets
+
+
 def string_cell(reference, text, style):
     # Inline strings (t="inlineStr") avoid needing a shared-strings part.
     return (f'<c r="{reference}" t="inlineStr" s="{style}"><is><t xml:space="preserve">'
@@ -195,9 +223,10 @@ def build_styles_xml():
 
 
 def write_xlsx(path, items):
-    """Write a two-sheet workbook: 'High and critical' (copy) first, then 'Backlog' (all items)."""
+    """Write the workbook: 'High and critical' (copy) first, 'Backlog' (all items), then one sheet per area."""
     high_and_critical, rest = split_into_sheets(items)
     sheets = [(HIGH_SHEET_NAME, high_and_critical), (BACKLOG_SHEET_NAME, rest)]
+    sheets += split_into_area_sheets(items)
     last_column = column_letter(len(COLUMNS) - 1)
     package_namespace = "http://schemas.openxmlformats.org/package/2006/relationships"
     office_namespace = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
