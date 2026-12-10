@@ -8,7 +8,7 @@ test('sendPush passes the token and message through the transport', async () => 
   const sent = [];
   const transport = { send: async (token, message) => { sent.push({ token, message }); } };
   const { sendPush } = createPushSender({ transport });
-  const message = { title: 'Daily Digest', body: 'Cycling: Perfect 7–10am', payload: { type: 'dailyDigest' } };
+  const message = { title: 'Daily Report', body: 'Cycling: Perfect 7–10am', payload: { type: 'dailyDigest' } };
   await sendPush('a1b2c3', message);
   assert.deepStrictEqual(sent, [{ token: 'a1b2c3', message }]);
 });

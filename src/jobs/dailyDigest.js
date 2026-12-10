@@ -116,7 +116,7 @@ function composeDigest(results, snapshotActivities, forecastStart, timezone) {
   const lines = [...todayLines, ...weekLines];
   if (lines.length === 0) return null;
   return {
-    message: { title: 'Daily Digest', body: boundedBody(lines), payload: { type: 'dailyDigest' } },
+    message: { title: 'Daily Report', body: boundedBody(lines), payload: { type: 'dailyDigest' } },
     namedPerfectDates,
   };
 }

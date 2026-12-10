@@ -199,7 +199,7 @@ test('diurnal today line: "Cycling: Perfect 7–10am" (global indices → locati
   // forecastStart 06:00 local; window [startIndex 1, endIndex 4) = 07:00–10:00.
   const { sent } = await runPass({ rows: [makeDevice()], results: PERFECT_DAY0, nowIso: '2026-08-01T02:30:00Z' });
   assert.equal(sent.length, 1);
-  assert.equal(sent[0].message.title, 'Daily Digest');
+  assert.equal(sent[0].message.title, 'Daily Report');
   assert.equal(sent[0].message.body, 'Cycling: Perfect 7–10am');
   assert.deepStrictEqual(sent[0].message.payload, { type: 'dailyDigest' });
 });
