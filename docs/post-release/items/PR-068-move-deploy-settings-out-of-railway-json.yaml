@@ -22,4 +22,4 @@ acceptance: |
   - done before 2027-01-01
 decision_needed: null
 links:
-  - docs/issues/current/ship-phase.md
+  - docs/issues/completed/ship-phase.md

@@ -26,4 +26,4 @@ acceptance: |
 decision_needed: null
 links:
   - docs/issues/current/build-10-lanes.md
-  - docs/issues/current/ship-phase.md
+  - docs/issues/completed/ship-phase.md

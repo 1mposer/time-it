@@ -21,4 +21,4 @@ acceptance: |
   - the app retries no earlier than the server's retry time
 decision_needed: null
 links:
-  - docs/issues/current/ship-phase.md
+  - docs/issues/completed/ship-phase.md

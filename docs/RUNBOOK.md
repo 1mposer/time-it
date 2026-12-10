@@ -113,7 +113,7 @@ How to open a `psql` session: the database has no public address, so `psql` on y
 4. On boot the server re-creates any missing tables and columns by itself (`initDb` is safe to re-run).
 5. Do the checks in §3. Then run the §5 step 4 query to see the rows are back.
 
-**If there is no backup:** create a fresh Postgres service, point `DATABASE_URL` at it, and redeploy. The server creates empty tables on boot. Phones re-register when each one next sends its settings (when the app is opened). Past suggestions are lost, and so is the record of alerts already sent, so a phone may get one repeated alert. 1.0 ships on this path by the owner's ruling ([ship phase §1](issues/current/ship-phase.md) ruling 56).
+**If there is no backup:** create a fresh Postgres service, point `DATABASE_URL` at it, and redeploy. The server creates empty tables on boot. Phones re-register when each one next sends its settings (when the app is opened). Past suggestions are lost, and so is the record of alerts already sent, so a phone may get one repeated alert. 1.0 ships on this path by the owner's ruling ([ship phase §1](issues/completed/ship-phase.md) ruling 56).
 
 ## 7. Rotate a key
 

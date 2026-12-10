@@ -27,4 +27,4 @@ acceptance: |
   - no notification is ever sent from saved data
 decision_needed: null
 links:
-  - docs/issues/current/ship-phase.md
+  - docs/issues/completed/ship-phase.md

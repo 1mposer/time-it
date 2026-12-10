@@ -23,4 +23,4 @@ acceptance: |
 decision_needed: |
   What exactly is wrong with the Settings screen, and what should it look like?
 links:
-  - docs/issues/current/ship-phase.md
+  - docs/issues/completed/ship-phase.md

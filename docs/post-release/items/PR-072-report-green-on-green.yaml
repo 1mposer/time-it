@@ -22,4 +22,4 @@ acceptance: |
   - the owner has looked at the new screen and agreed
 decision_needed: null
 links:
-  - docs/issues/current/ship-phase.md
+  - docs/issues/completed/ship-phase.md

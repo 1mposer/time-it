@@ -24,5 +24,5 @@ acceptance: |
 decision_needed: null
 links:
   - docs/issues/ROADMAP.md (items 13, 14)
-  - docs/issues/current/ship-phase.md
+  - docs/issues/completed/ship-phase.md
   - https://github.com/1mposer/time-it/issues/18

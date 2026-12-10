@@ -23,4 +23,4 @@ acceptance: |
   - the privacy policy still describes what leaves the phone correctly (check it before shipping)
 decision_needed: null
 links:
-  - docs/issues/current/ship-phase.md
+  - docs/issues/completed/ship-phase.md

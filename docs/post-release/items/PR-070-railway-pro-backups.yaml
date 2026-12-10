@@ -22,5 +22,5 @@ acceptance: |
   - the privacy policy and the retention answer say how long a backup keeps a copy of deleted data
 decision_needed: null
 links:
-  - docs/issues/current/ship-phase.md
+  - docs/issues/completed/ship-phase.md
   - docs/RUNBOOK.md
