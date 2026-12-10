@@ -1,61 +1,112 @@
-# Time-it
+# Time it
 
-A backend engine that tells outdoor hobbyists whether their chosen hours are worth going outside.
+**Tell it the hours and weather your hobby needs. It tells you which days of the coming week are worth going out.**
+
+Every outdoor hobby wants different weather. A cyclist cares about wind at 6am, a stargazer about cloud at midnight. Time it is an iPhone app where you write that down once as an Activity, and it rates each day of the forecast against it. A small Node server does the rating.
+
+Time it is on the App Store for iPhone, iOS 17 and later. The privacy policy and support pages are at <https://1mposer.github.io/time-it-site/>.
 
 ## What it does
 
-time-it checks hourly weather forecasts against the time **range** a user sets for each activity (term of record: [Range](docs/CONTEXT.md)) and rates each day's range Bad, Good, or Perfect. "Tomorrow, 7am-9am: perfect conditions for cycling."
+You create an Activity on the phone. Give it a name, pick the readings that matter, set a limit on each, mark the limits you can't do without, and choose your hours. Cycling from 6am to 10am with a cap on wind and heat, say.
 
-Users author their activities in the iOS app — thresholds (max temperature, max humidity, wind limits, etc.) plus the time range to watch — and the app sends them to the backend; the backend handles the rest: fetching forecasts, evaluating each activity's range against them, and reporting the verdict — on the dashboard, and by push for opted-in devices.
+Each day of the coming week gets one of three results:
+
+| Result | Meaning |
+|---|---|
+| Perfect | A stretch of your hours where every limit holds. |
+| Good | A stretch where your must-haves hold and a nice-to-have doesn't. |
+| No good time | No hour in your range passes the must-haves. |
+
+A rated day shows its best hours. Every day also shows an Average out of 100, so you can compare Tuesday with Thursday without reading the forecast yourself.
+
+The parts that were harder than they sound:
+
+- Hours can cross midnight. Stargazing from 10pm to 2am counts as one night, not two half days.
+- Clock times follow the place you're forecasting, not the phone's time zone.
+- You can set limits on temperature, humidity, wind speed, rainfall, cloud cover, visibility and UV index. Moon phase shows alongside and can't carry a limit.
+- You can keep up to ten Activities.
+- There is no account and no sign-up. Use the phone's location or pick a city.
+
+Notifications are optional. Turn them on and you get a morning summary of your best hours, plus an alert when today or tomorrow turns Perfect and the summary hasn't said so yet. Nothing arrives between 10pm and 7am.
 
 ## How it works
 
-1. **Fetch** - pulls hourly forecast data from a weather API
-2. **Parse** - normalizes the response into a unified hourly schema (full field list: [CLAUDE.md](CLAUDE.md))
-3. **Match** - rates each hour inside the activity's range against its thresholds, then finds the best qualifying window per day
-4. **Notify** - returns per-day verdicts to the app; opted-in devices also get the daily digest and an alert when their range first rates Perfect within ~48h (designed in [ADR-0006](docs/adr/0006-device-keyed-push-evaluation.md); build status: [ROADMAP](docs/issues/ROADMAP.md))
+1. The app sends your location and your Activities to `POST /api/v1/rating`. The server keeps no list of sports. Whatever you can describe with weather limits, it rates.
+2. The server fetches a 7-day hourly forecast from Meteosource and caches it for 60 minutes. Phones within about a kilometre of each other share one forecast.
+3. It rates every hour inside your range against your limits, and keeps the longest Perfect stretch of each day. A day with no Perfect hours falls back to its longest Good stretch.
+4. The app draws the result.
 
-The weather layer uses an adapter pattern, allowing additional data sources to be swapped in without touching the core logic.
+With notifications on, the phone also saves a snapshot of your Activities and home location on the server. A job runs every hour, rates each snapshot with the same engine, and sends the summary and the alerts through Apple's push service.
 
-## Activities
+## What the server stores
 
-Activities are **caller-supplied**: the iOS client authors each one — an `id`, a label, the metrics to display, a per-metric **threshold** profile, and an optional time-of-day window — and sends them in the `POST /api/v1/rating` body. The backend holds **no** activity list; it evaluates whatever profiles the request carries. Curated starting points ship client-side as **Templates** a user adopts and tweaks (the shipped catalog lives in `ios/TimeIt/TimeIt/Models/SeedTemplates.swift`; Range prefills: spec 14 §6).
+Rating a forecast stores nothing.
 
-**Lite / Pro** is a subscription tier enforced **client-side** as metric-access + quantity gating — which premium metrics you may use (atmospheric transparency, swell height, Douglas scale) and how many activities you may author — not separate per-activity profiles. (Pro is **deferred** — [ROADMAP §Deferred](docs/issues/ROADMAP.md).)
+With notifications on, the server keeps one row per install. It holds an id the app generates, the push token, your Activities, and your home location rounded to two decimal places, about 1 km. No name, email or account sits behind that id. Suggestions you send from the app are stored under the same id.
 
-## Stack
+"Delete my data" in Settings erases every row for that install.
 
-- **Runtime**: Node.js + Express
-- **Weather**: Meteosource API (adapter layer supports expansion)
-- **Notifications**: Apple Push Notification service (APNs) — build status: [ROADMAP](docs/issues/ROADMAP.md)
-- **Client**: iOS (App Store)
-- **Deployment**: Railway
-
-## Setup
+## Run the server
 
 ```bash
-cp .env.example .env
-# Add API_KEY (Meteosource) AND DATABASE_URL (a reachable Postgres) to .env —
-# both are required: initDb() runs at boot and the server exits non-zero without them
+cp .env.example .env   # set API_KEY (Meteosource) and DATABASE_URL (Postgres)
 npm install
-npm run dev        # starts server at http://localhost:3000
+npm run dev            # http://localhost:3000
+npm test
 ```
 
-### Endpoints
+You need Node 22 and a Postgres database you can reach. The server creates its tables at boot and exits if it can't connect. The APNs keys in `.env.example` matter only when a push goes out.
 
-```
-GET    /health                                  → { status: "ok", timestamp: "..." }
-POST   /api/v1/rating                           → body { lat, lon, activities[] }; up-to-7-day forecast (provider-determined ≤168 h) + per-day ratings
-PUT    /api/v1/devices/:deviceId                → push-path device snapshot upsert (204)
-DELETE /api/v1/devices/:deviceId                → push opt-out (204, idempotent)
-```
-
-### CLI (manual testing)
+Ask it for a rating:
 
 ```bash
-node cli.js | python3 -m json.tool
+curl -X POST localhost:3000/api/v1/rating -H 'Content-Type: application/json' \
+  -d '{"lat":51.51,"lon":-0.13,"activities":[{"id":"ride","label":"Cycling","displayMetrics":["temp","windSpeed"],"thresholds":{"temp":{"min":8,"max":26,"required":true},"windSpeed":{"max":20,"required":false}},"window":{"startHour":6,"endHour":10}}]}'
 ```
+
+## API
+
+```
+GET    /health                          liveness check
+POST   /api/v1/rating                   forecast and per-day ratings for the Activities in the body
+PUT    /api/v1/devices/:deviceId        save a phone's notification snapshot
+DELETE /api/v1/devices/:deviceId        turn notifications off, keep the row
+DELETE /api/v1/devices/:deviceId/data   erase everything stored for that install
+POST   /api/v1/feedback                 suggestion inbox
+```
+
+Request and response shapes, limits and error codes are in [CLAUDE.md](CLAUDE.md).
+
+## Build the app
+
+Open `ios/TimeIt/TimeIt.xcodeproj` in Xcode and run the `TimeIt` scheme. The app is SwiftUI with no third-party packages. Its UI tests run against a mock server built into debug builds, so they need no network. [ios/README.md](ios/README.md) has the rest.
+
+## Files
+
+```
+app.js               entry point: database, HTTP listener, hourly jobs
+src/routes/          the six routes and their validation
+src/weather/         Meteosource adapter, parsing, time zones
+src/decision/        the rating engine and the Average
+src/services/        the shared forecast cache
+src/jobs/            morning summary and Perfect alert
+src/notifications/   Apple push
+tests/               server tests, run with npm test
+ios/TimeIt/          the SwiftUI app with its unit and UI tests
+docs/                decisions, vocabulary, status, runbook
+```
+
+## Docs
+
+Start with [CLAUDE.md](CLAUDE.md). It describes the code as it exists, contract by contract. [docs/CONTEXT.md](docs/CONTEXT.md) defines the vocabulary, and the words Activity, Range, Window and Rating mean exact things there.
+
+For what is being worked on now, read [docs/STATUS.md](docs/STATUS.md) and the [roadmap](docs/issues/ROADMAP.md). The reasons behind the bigger decisions are in [docs/adr/](docs/adr/). [docs/RUNBOOK.md](docs/RUNBOOK.md) covers running the server on Railway.
+
+## Credits
+
+Weather data by [Meteosource](https://www.meteosource.com).
 
 ## License
 
-© 2026 Yaas Alfalasi. All rights reserved. This repository is shared publicly for portfolio and review purposes only — see [LICENSE](LICENSE).
+All rights reserved. The code is public for portfolio and review. See [LICENSE](LICENSE).
