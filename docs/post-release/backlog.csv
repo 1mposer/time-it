@@ -17,7 +17,7 @@ PR-015,Push live-acceptance boxes still open at the ship gate,Done,High,not done
 PR-017,Offline fallback forecast shows no date in the footer,Backlog,Low,not done,Polish,Dashboard,Yaas,S,2026-11-18,1.0 (11),,https://github.com/1mposer/time-it/issues/46
 PR-018,An Activity saved while offline renders nothing until a forecast arrives,Backlog,Low,not done,Bug,Dashboard,Yaas,S,2026-11-18,1.0 (11),,https://github.com/1mposer/time-it/issues/47
 PR-019,Notifications switch snaps back after a denied permission with no route to iOS Settings,Backlog,Low,not done,Enhancement,Notifications,Yaas,S,2026-11-18,1.0 (11),,https://github.com/1mposer/time-it/issues/48
-PR-020,Perfect-window alerts have no quiet hours,Scheduled,Low,done,Decision,Notifications,Yaas,S,2026-11-18,1.0 (11),,https://github.com/1mposer/time-it/issues/49
+PR-020,Perfect-window alerts have no quiet hours,Done,Low,done,Decision,Notifications,Yaas,S,2026-11-18,1.0 (11),server 2026-12-09,https://github.com/1mposer/time-it/issues/49
 PR-021,Install identity storage can be restored from a backup or re-minted in an edge launch,Backlog,Low,not done,Enhancement,Settings,Yaas,S,2026-11-18,1.0 (11),,https://github.com/1mposer/time-it/issues/50
 PR-022,Remove the build-10 purge code that still ships,Backlog,Low,not done,Polish,Build,Yaas,S,2026-11-18,1.0 (11),,https://github.com/1mposer/time-it/issues/51
 PR-023,"CI runs unit tests only: no Postgres, no boot smoke, not a deploy gate",Backlog,Low,not done,Enhancement,Build,Yaas,M,2026-11-18,1.0 (11),,https://github.com/1mposer/time-it/issues/52
@@ -74,5 +74,6 @@ PR-073,"Wizard ""Pick what to watch"" — the green on the tiles is not working"
 PR-074,Rename an Activity from its detail page,Backlog,Critical,not done,Enhancement,Detail,Yaas,M,2026-12-03,1.0 (13),,
 PR-075,Show the town's name when the app uses the phone's location,Backlog,High,not done,Enhancement,Location,Yaas,M,2026-12-04,1.0 (13),,
 PR-076,Settings screen — tidy the layout,Needs decision,High,not done,Polish,Settings,Yaas,M,2026-12-04,1.0 (13),,
-PR-077,The same Perfect window is announced up to three times (alert and daily digest overlap),Scheduled,High,done,Decision,Notifications,Yaas,M,2026-12-05,1.0 (13),,
+PR-077,The same Perfect window is announced up to three times (alert and daily digest overlap),Done,High,done,Decision,Notifications,Yaas,M,2026-12-05,1.0 (13),server 2026-12-09,
 PR-078,One main-screen test can crash the unit test run (its stand-in server is not safe for two requests at once),Backlog,Low,not done,Bug,Build,Yaas,S,2026-12-05,1.0 (13),,
+PR-079,A phone that has just turned notifications on can get two alerts at once,Backlog,Low,not done,Enhancement,Notifications,Yaas,S,2026-12-05,1.0 (13),,

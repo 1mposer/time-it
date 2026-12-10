@@ -1,0 +1,26 @@
+id: PR-079
+title: A phone that has just turned notifications on can get two alerts at once
+type: Enhancement
+priority: Low
+status: Backlog
+area: Notifications
+owner: Yaas
+effort: S
+reported: 2026-12-05
+found_in: 1.0 (13)
+fixed_in: null
+issue: null
+source:
+  - Owner's phone, 2026-12-04 (two alerts together at 8 PM, on the first hourly pass after notifications were turned on)
+  - PR-077 (this part was left out of the 2026-12-09 ruling and split off when that item closed)
+summary: |
+  When notifications are turned on for the first time and an Activity is Perfect both today and tomorrow, the first hourly pass can send two alerts together for that Activity: one for today's window and one for tomorrow's. Seen on the owner's phone on 2026-12-04. The alerts-for-news rule (ROADMAP item 24) does not change this, because the digest has not yet named either day for a phone that has only just registered. It happens once per phone each time notifications are turned on, and only outside the morning digest's hours and the quiet hours: in the morning the digest goes first and names both days.
+proposal: |
+  Send a newly registered phone one message, not one alert per day: combine the first pass's alerts for an Activity into a single message that names both days. Server-only: no app update is needed.
+acceptance: |
+  - a phone that turns notifications on while today and tomorrow are both Perfect gets one message for that Activity, not two
+  - later passes are unchanged: a day that turns Perfect still produces exactly one alert
+decision_needed: null
+links:
+  - docs/post-release/items/PR-077-alert-and-digest-repeat-the-same-window.yaml
+  - docs/issues/ROADMAP.md (item 24)
