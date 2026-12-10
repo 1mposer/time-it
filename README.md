@@ -18,7 +18,7 @@ Each day of the coming week gets one of three results:
 | Good | A stretch where your must-haves hold and a nice-to-have doesn't. |
 | No good time | No hour in your range passes the must-haves. |
 
-A rated day shows its best hours. Every day also shows an Average out of 100, so you can compare Tuesday with Thursday without reading the forecast yourself.
+A rated day shows its best hours. Any day with hours left to judge also shows an Average out of 100, so you can compare Tuesday with Thursday without reading the forecast yourself.
 
 The parts that were harder than they sound:
 
@@ -33,7 +33,7 @@ Notifications are optional. Turn them on and you get a morning summary of your b
 ## How it works
 
 1. The app sends your location and your Activities to `POST /api/v1/rating`. The server keeps no list of sports. Whatever you can describe with weather limits, it rates.
-2. The server fetches a 7-day hourly forecast from Meteosource and caches it for 60 minutes. Phones within about a kilometre of each other share one forecast.
+2. The server fetches a 7-day hourly forecast from Meteosource and caches it for 60 minutes. It rounds locations to two decimal places, so phones in the same cell of about a kilometre share one forecast.
 3. It rates every hour inside your range against your limits, and keeps the longest Perfect stretch of each day. A day with no Perfect hours falls back to its longest Good stretch.
 4. The app draws the result.
 
@@ -41,11 +41,11 @@ With notifications on, the phone also saves a snapshot of your Activities and ho
 
 ## What the server stores
 
-Rating a forecast stores nothing. The app rounds your location to two decimal places, about 1 km, before it leaves the phone.
+Rating a forecast writes nothing to the database. The app rounds your location to two decimal places, about 1 km, before it leaves the phone.
 
-With notifications on, the server keeps one row per install. It holds a random code the app generates, the push token, your Activities and your rounded home location. It also keeps a record of which alerts it already sent, and clears that after about two days. Turning notifications off removes the push token and keeps the rest.
+With notifications on, the server keeps one row per install. It holds a random code the app generates, the push token, your Activities, your rounded home location, the time zone the server works out from it, and a few timestamps. It also keeps a record of which Perfect days it has already told you about, and clears that after about two days. Turning notifications off removes the push token and keeps the rest.
 
-Feedback sent from Settings is stored with the app version, build number, iOS version and the same install code, whether or not notifications are on.
+Feedback sent from Settings is stored as the message, which of the two forms it came from, the app version, build number, iOS version and the same install code, whether or not notifications are on.
 
 No name, email or account sits behind the code. "Delete my data" in Settings erases every row stored under it.
 
@@ -101,18 +101,20 @@ The rating response, trimmed:
 }
 ```
 
-`startIndex` and `endIndex` point into `hours`, and the end is exclusive. `forecastStart` is the time of `hours[0]` in UTC. Convert it with `timezone`, the forecast location's zone, to get local clock times. A day with no qualifying hours has `rating: null` and no indices. `hours` runs up to 168 entries, and each one carries a few more fields than shown.
+`startIndex` and `endIndex` point into `hours`, and the end is exclusive. `forecastStart` is the time of `hours[0]` in UTC. Convert it with `timezone`, the forecast location's zone, to get local clock times. A day with no qualifying hours has `rating: null` and no indices. `hours` runs up to 168 entries, and each one carries more fields than shown. Six of them, `darkness`, `douglasScale`, `swellHeight`, `swellLength`, `tide` and `seaWarning`, are placeholders that read 0 or false until their data sources exist. A request that uses one of them gets a 400.
 
-Every error has the same body, `{ "errors": [ { "path", "message" } ] }`. A 400 lists each invalid field by `path`. A 502 means the weather provider failed, so retry. A 429 carries `Retry-After`.
+Every error has the same body, `{ "errors": [ { "message" } ] }`. A validation 400 lists each invalid field and adds its `path`. A 502 means the weather provider failed, so retry. Per-client rate limits answer 429 with `Retry-After` only when `RATE_LIMIT_MODE=enforce`. The default, `observe`, logs and lets the request through.
 
 ## Build the app
 
-Open `ios/TimeIt/TimeIt.xcodeproj` in Xcode and run the `TimeIt` scheme. The app is SwiftUI with no third-party packages. Its UI tests run against a mock server built into debug builds, so they need no network.
+Open `ios/TimeIt/TimeIt.xcodeproj` in Xcode and run the `TimeIt` scheme. The app is SwiftUI with no third-party packages. A Debug build calls `http://localhost:3000`, so start the server first and use the simulator. A Release build calls the hosted server. The UI tests swap in a mock rating service that exists only in Debug builds, so they need no network.
 
 ## Files
 
 ```
 app.js               entry point: database, HTTP listener, hourly jobs
+cli.js               prints one live evaluation, for manual checks
+railway.json         hosting config
 src/server.js        the Express app, rate limits, health check
 src/routes/          rating, device and feedback routes with their validation
 src/weather/         Meteosource adapter, parsing, time zones
@@ -122,6 +124,7 @@ src/jobs/            morning summary and Perfect alert
 src/notifications/   Apple push
 tests/               server tests, run with npm test
 ios/TimeIt/          the SwiftUI app with its unit and UI tests
+.github/workflows/   CI for the server tests
 ```
 
 ## Credits
