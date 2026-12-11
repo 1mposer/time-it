@@ -1,6 +1,6 @@
 # Time it
 
-**Tell it the hours and weather your hobby needs. It tells you which days of the coming week are worth going out.**
+**Tell **time it** the hours and weather your hobby needs. It tells you which days of the coming week are worth going out.**
 
 Every outdoor hobby wants different weather. A cyclist cares about wind at 6am, a stargazer about cloud at midnight. Time it is an iPhone app where you write that down once as an Activity, and it rates each day of the forecast against it. A small Node server does the rating.
 
