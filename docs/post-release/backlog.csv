@@ -77,3 +77,4 @@ PR-076,Settings screen — tidy the layout,Needs decision,High,not done,Polish,S
 PR-077,The same Perfect window is announced up to three times (alert and daily digest overlap),Done,High,done,Decision,Notifications,Yaas,M,2026-12-05,1.0 (13),server 2026-12-09,
 PR-078,One main-screen test can crash the unit test run (its stand-in server is not safe for two requests at once),Backlog,Low,not done,Bug,Build,Yaas,S,2026-12-05,1.0 (13),,
 PR-079,A phone that has just turned notifications on can get two alerts at once,Backlog,Low,not done,Enhancement,Notifications,Yaas,S,2026-12-05,1.0 (13),,
+PR-080,Finish the Daily Report wording in the two places people still see the word digest,In progress,High,not done,Polish,Notifications,Yaas,S,2026-12-11,1.0 (13),,

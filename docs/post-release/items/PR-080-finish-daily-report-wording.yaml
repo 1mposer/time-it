@@ -1,0 +1,32 @@
+id: PR-080
+title: Finish the Daily Report wording in the two places people still see the word digest
+type: Polish
+priority: High
+status: In progress
+area: Notifications
+owner: Yaas
+effort: S
+reported: 2026-12-11
+found_in: 1.0 (13)
+fixed_in: null
+issue: null
+source:
+  - Owner order, 2026-12-10 ("change name of daily digest to daily report")
+  - Owner, 2026-12-11 ("add the leftover wording in the product backlog")
+  - Search for "digest" on 2026-12-11 over the app's text, the store text and the site
+summary: |
+  The daily notification is now called a report. The server's notification title reads "Daily Report" since 2026-12-11. Two places people see still use the old word. In the released app (1.0, build 13) the main screen's notification prompt reads "Get a morning digest + Perfect window alerts". On the App Store, the screenshot of the notification shows the old title "Daily Digest". The search found no other user-visible "digest" in the app, the store text or the site.
+proposal: |
+  - Ship the prompt change with the first update (ROADMAP item 25, which holds its status). The change is already on that update's branch.
+  - Re-take the store screenshot of the notification so it shows "Daily Report", and upload it with the first update's submission.
+  - Open the design file and check the main screen's notification prompt. If it still says "digest", change it to "morning report" (the design file holds design truth, ADR-0008).
+  - Left as they are, on purpose: internal names. The job's file and function names, the push payload type `dailyDigest`, the `last_digest_date` column, log lines and the term "Digest" in CONTEXT.md stay. Old decision records and design notes keep the old word as history.
+acceptance: |
+  - the App Store version's main screen prompt reads "Get a morning report + Perfect window alerts"
+  - the App Store's notification screenshot shows the title "Daily Report"
+  - the design file's prompt text reads "morning report"
+  - a search for "digest" over the app's user-visible text, the store text and the site finds nothing
+decision_needed: null
+links:
+  - docs/issues/ROADMAP.md (item 25)
+  - docs/CONTEXT.md (the Digest entry names the user-facing words)
