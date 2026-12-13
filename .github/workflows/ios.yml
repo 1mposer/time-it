@@ -1,0 +1,109 @@
+# iOS app checks on a GitHub-hosted macOS runner, unsigned
+# (CODE_SIGNING_ALLOWED=NO), on an iOS simulator.
+# - iOS unit tests: builds the app and runs the TimeItTests target. Runs when
+#   a pull request or a push to main changes ios/** or this file, and by hand.
+# - iOS UI tests: the TimeItUITests target. Slow, so it runs only by hand
+#   (Actions tab -> iOS -> Run workflow).
+name: iOS
+
+on:
+  pull_request:
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The Xcode the project is built with. Selected explicitly; the runner's
+  # default Xcode can change under us when the image updates.
+  XCODE_APP: /Applications/Xcode_27.2.app
+  PROJECT_PATH: ios/TimeIt/TimeIt.xcodeproj
+  SCHEME: TimeIt
+
+jobs:
+  ios-unit-tests:
+    runs-on: macos-26
+    timeout-minutes: 45
+    name: iOS unit tests
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: List the Xcode versions and simulators this runner carries
+        run: |
+          ls /Applications | grep -i xcode
+          xcrun simctl list runtimes available
+
+      - name: Select Xcode
+        run: |
+          sudo xcode-select --switch "${XCODE_APP}"
+          xcodebuild -version
+          xcodebuild -showsdks | grep -i iphonesimulator
+
+      - name: Pick an iPhone simulator on the newest installed iOS runtime
+        run: echo "SIMULATOR_ID=$(python3 .github/scripts/pick_simulator.py)" >> "$GITHUB_ENV"
+
+      - name: Build and run TimeItTests
+        run: |
+          xcodebuild test \
+            -project "${PROJECT_PATH}" \
+            -scheme "${SCHEME}" \
+            -destination "id=${SIMULATOR_ID}" \
+            -only-testing:TimeItTests \
+            -resultBundlePath "${RUNNER_TEMP}/TimeItTests.xcresult" \
+            -quiet \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Upload the result bundle when the tests fail
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: TimeItTests-xcresult
+          path: ${{ runner.temp }}/TimeItTests.xcresult
+          retention-days: 7
+
+  ios-ui-tests:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-26
+    timeout-minutes: 90
+    name: iOS UI tests
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: |
+          sudo xcode-select --switch "${XCODE_APP}"
+          xcodebuild -version
+
+      - name: Pick an iPhone simulator on the newest installed iOS runtime
+        run: echo "SIMULATOR_ID=$(python3 .github/scripts/pick_simulator.py)" >> "$GITHUB_ENV"
+
+      - name: Build and run TimeItUITests
+        run: |
+          xcodebuild test \
+            -project "${PROJECT_PATH}" \
+            -scheme "${SCHEME}" \
+            -destination "id=${SIMULATOR_ID}" \
+            -only-testing:TimeItUITests \
+            -resultBundlePath "${RUNNER_TEMP}/TimeItUITests.xcresult" \
+            -quiet \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Upload the result bundle when the tests fail
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: TimeItUITests-xcresult
+          path: ${{ runner.temp }}/TimeItUITests.xcresult
+          retention-days: 7
