@@ -26,19 +26,21 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # The Xcode the project is built with. Selected explicitly; the runner's
-  # default Xcode can change under us when the image updates.
+  # The Xcode the project is built with (27.2, build 27B52). The xcode-27
+  # runner image carries it beside other 27.x versions; it is selected
+  # explicitly because the image's default can change when the image updates.
+  # (The macos-26 and macos-15 images carry no Xcode 27.)
   XCODE_APP: /Applications/Xcode_27.2.app
   PROJECT_PATH: ios/TimeIt/TimeIt.xcodeproj
   SCHEME: TimeIt
 
 jobs:
   ios-unit-tests:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 45
     name: iOS unit tests
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: List the Xcode versions and simulators this runner carries
         run: |
@@ -67,7 +69,7 @@ jobs:
 
       - name: Upload the result bundle when the tests fail
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: TimeItTests-xcresult
           path: ${{ runner.temp }}/TimeItTests.xcresult
@@ -75,11 +77,11 @@ jobs:
 
   ios-ui-tests:
     if: github.event_name == 'workflow_dispatch'
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 90
     name: iOS UI tests
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Select Xcode
         run: |
@@ -102,7 +104,7 @@ jobs:
 
       - name: Upload the result bundle when the tests fail
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: TimeItUITests-xcresult
           path: ${{ runner.temp }}/TimeItUITests.xcresult
