@@ -103,3 +103,32 @@ test('20 parallel posts from a device already at 19 store exactly one more sugge
   assert.equal(parallelStatusCodes.filter((statusCode) => statusCode === 204).length, 1);
   assert.equal(parallelStatusCodes.filter((statusCode) => statusCode === 429).length, 19);
 });
+
+test('20 parallel posts at 19 store exactly one more, even when each insert is slow', async () => {
+  // Parallel posts above usually finish one after another, because each
+  // insert takes well under a millisecond. Here a test-only trigger holds
+  // every inserted row for 300 ms, so the statements truly overlap — as they
+  // could on a busy database. The route's own statement is unchanged.
+  await postSequentially(FIRST_DEVICE_ID, CEILING_PER_DEVICE_PER_DAY - 1);
+  await db.query(`
+    CREATE FUNCTION test_slow_suggestion_insert() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+      PERFORM pg_sleep(0.3);
+      RETURN NEW;
+    END $$`);
+  await db.query(`
+    CREATE TRIGGER test_slow_suggestion_insert BEFORE INSERT ON suggestions
+      FOR EACH ROW EXECUTE FUNCTION test_slow_suggestion_insert()`);
+
+  try {
+    const parallelResponses = await Promise.all(
+      Array.from({ length: 20 }, (_, offset) => postFeedback(suggestionBody(FIRST_DEVICE_ID, 200 + offset))),
+    );
+    const parallelStatusCodes = parallelResponses.map((response) => response.status);
+    const storedCount = await countRowsForDevice('suggestions', FIRST_DEVICE_ID);
+    assert.equal(storedCount, CEILING_PER_DEVICE_PER_DAY, `stored ${storedCount}; statuses ${parallelStatusCodes.join(',')}`);
+  } finally {
+    await db.query('DROP TRIGGER test_slow_suggestion_insert ON suggestions');
+    await db.query('DROP FUNCTION test_slow_suggestion_insert()');
+  }
+});
