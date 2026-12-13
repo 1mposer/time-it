@@ -10,7 +10,7 @@ const { createDailyDigestJob } = require('../../src/jobs/dailyDigest');
 const { createPerfectWindowDetectorJob } = require('../../src/jobs/perfectWindowDetector');
 const { startJobs, createTickBudget } = require('../../src/jobs');
 const { StaleTokenError } = require('../../src/notifications/apns');
-const { answerDevicesSelect, answerTokenOk, answerDigestMarker, answerNotificationInsert } = require('./fakeDevicesSelect');
+const { answerDevicesSelect, answerTokenOk, answerDigestMarker, answerNotificationInsert, answerTokenBlank, answerNotificationPrune } = require('./fakeDevicesSelect');
 
 // 03:30Z = 07:30 Asia/Dubai: inside the digest band and outside the detector's quiet hours.
 const NOW = Date.parse('2026-08-01T03:30:00Z');
@@ -30,15 +30,15 @@ function makeDb(rows) {
       const answered = answerDevicesSelect(rows, text, params) ?? answerDigestMarker(rows, text, params)
         ?? answerTokenOk(rows, text, params, () => NOW);
       if (answered) return answered;
-      if (text.startsWith('UPDATE devices SET apns_token = NULL')) {
+      const blankedResult = answerTokenBlank(rows, text, params);
+      if (blankedResult) {
         blanked.push(params[0]);
-        const row = rows.find((r) => r.device_id === params[0]);
-        if (row) row.apns_token = null;
-        return { rows: [], rowCount: row ? 1 : 0 };
+        return blankedResult;
       }
       const recorded = answerNotificationInsert(notificationState, text, params);
       if (recorded) return recorded;
-      if (text.startsWith('DELETE FROM notification_state')) return { rows: [], rowCount: 0 };
+      const pruned = answerNotificationPrune(notificationState, text, params);
+      if (pruned) return pruned;
       throw new Error(`fake db: unexpected query: ${text}`);
     },
   };
@@ -329,6 +329,20 @@ for (const pass of ['digest', 'detector']) {
     assert.equal(stats.sends, 10);
     assert.equal(stats.failed, 0);
     assert.equal(lines.error.filter((l) => l.includes('stale-token breaker')).length, 1);
+  });
+}
+
+// "More than half" — exactly half stale is not a majority, so nothing stops.
+for (const pass of ['digest', 'detector']) {
+  test(`${pass}: exactly half of 6 sends stale does not trip the breaker`, async () => {
+    const rows = Array.from({ length: 6 }, (_, i) => device(`d${i}`));
+    const db = makeDb(rows);
+    const sendPush = async (token) => { if (Number(token.slice(1, 2)) % 2 === 1) throw new StaleTokenError('gone'); };
+    const jobs = makeJobs({ db, getWeather: weatherSpy().getWeather, sendPush });
+    const { result: stats, lines } = await quietly(() => (pass === 'digest' ? jobs.digest.runDigestPass() : jobs.detector.runDetectorPass()));
+    assert.deepStrictEqual(db.blanked, ['d1', 'd3', 'd5'], 'the sixth send is stale and still blanked');
+    assert.equal(stats.staleBlanked, 3);
+    assert.equal(lines.error.filter((l) => l.includes('stale-token breaker')).length, 0);
   });
 }
 

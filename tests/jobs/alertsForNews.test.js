@@ -18,7 +18,7 @@ const { evaluateAll } = require('../../src/decision/evaluateAll');
 const { StaleTokenError } = require('../../src/notifications/apns');
 const { tagLocalDays, localDay, localHour } = require('../../src/weather/timeBoundary');
 const {
-  answerDevicesSelect, answerTokenOk, answerDigestMarker, answerNotificationInsert,
+  answerDevicesSelect, answerTokenOk, answerDigestMarker, answerNotificationInsert, answerTokenBlank, answerNotificationPrune,
 } = require('./fakeDevicesSelect');
 const { apnsResponseError, requestTimeoutError } = require('./fakeApnsErrors');
 
@@ -56,14 +56,10 @@ function makeSharedDb(rows) {
       const answered = answerDevicesSelect(rows, text, params)
         ?? answerDigestMarker(rows, text, params)
         ?? answerTokenOk(rows, text, params, () => clock.nowMs)
-        ?? answerNotificationInsert(state, text, params);
+        ?? answerNotificationInsert(state, text, params)
+        ?? answerTokenBlank(rows, text, params)
+        ?? answerNotificationPrune(state, text, params);
       if (answered) return answered;
-      if (text.startsWith('UPDATE devices SET apns_token = NULL')) {
-        const row = rows.find((r) => r.device_id === params[0]);
-        if (row) row.apns_token = null;
-        return { rows: [], rowCount: row ? 1 : 0 };
-      }
-      if (text.startsWith('DELETE FROM notification_state')) return { rows: [], rowCount: 0 };
       throw new Error(`fake db: unexpected query: ${text}`);
     },
   };

@@ -10,7 +10,7 @@ const { startJobs } = require('../../src/jobs');
 const { createDailyDigestJob } = require('../../src/jobs/dailyDigest');
 const { StaleTokenError } = require('../../src/notifications/apns');
 const { withConsoleCaptured } = require('./fakeApnsErrors');
-const { answerDevicesSelect, answerTokenOk, answerDigestMarker } = require('./fakeDevicesSelect');
+const { answerDevicesSelect, answerTokenOk, answerDigestMarker, answerTokenBlank } = require('./fakeDevicesSelect');
 
 const HEARTBEAT_URL = 'https://heartbeat.example.test/ping/secret-check-id';
 
@@ -117,6 +117,10 @@ const HEALTHY_TICKS = [
   // 4 failures out of 10 weather reads.
   ['just under half the attempted operations failed',
     async () => healthyStats({ fetched: 10, cacheHits: 0, sends: 0, pushed: 0, failed: 4 }), async () => zeroStats()],
+  // 4 weather reads and 10 sends are 14 operations; 5 failures are under half
+  // of those, though not under half of the reads alone.
+  ['failures are under half of reads plus sends',
+    async () => healthyStats({ fetched: 2, cacheHits: 2, sends: 10, pushed: 5, failed: 5 }), async () => zeroStats()],
   ['neither pass attempted anything', async () => zeroStats(), async () => zeroStats()],
 ];
 for (const [name, digestPass, detectorPass] of HEALTHY_TICKS) {
@@ -142,10 +146,10 @@ test('a heartbeat when every send of the real digest pass came back stale', asyn
         ?? answerDigestMarker(rows, text, params)
         ?? answerTokenOk(rows, text, params, Date.now);
       if (answered) return answered;
-      if (text.startsWith('UPDATE devices SET apns_token = NULL')) {
+      const blankedResult = answerTokenBlank(rows, text, params);
+      if (blankedResult) {
         blankedDeviceIds.push(params[0]);
-        rows.find((row) => row.device_id === params[0]).apns_token = null;
-        return { rows: [], rowCount: 1 };
+        return blankedResult;
       }
       throw new Error(`fake db: unexpected query: ${text}`);
     },

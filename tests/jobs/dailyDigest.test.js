@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { createDailyDigestJob } = require('../../src/jobs/dailyDigest');
 const { StaleTokenError } = require('../../src/notifications/apns');
 const { bucketDate, dateOnlyString } = require('../../src/weather/timeBoundary');
-const { answerDevicesSelect, answerTokenOk, answerDigestMarker, answerNotificationInsert, NOTIFICATION_INSERT_TEXT } = require('./fakeDevicesSelect');
+const { answerDevicesSelect, answerTokenOk, answerDigestMarker, answerNotificationInsert, answerTokenBlank, NOTIFICATION_INSERT_TEXT } = require('./fakeDevicesSelect');
 const { RECORD_NOTIFICATION_SQL } = require('../../src/jobs/notificationState');
 const { apnsResponseError, requestTimeoutError, withConsoleCaptured } = require('./fakeApnsErrors');
 
@@ -32,11 +32,10 @@ function makeJobDb(rows) {
       // missing the token filter would throw, not see blank-token rows.
       const selected = answerDevicesSelect(rows, text, params);
       if (selected) return selected;
-      if (text.startsWith('UPDATE devices SET apns_token = NULL')) {
+      const blanked = answerTokenBlank(rows, text, params); // token blanked, row kept (ADR-0010)
+      if (blanked) {
         deactivated.push(params[0]);
-        const row = rows.find((r) => r.device_id === params[0]);
-        if (row) row.apns_token = null; // token blanked, row kept (ADR-0010)
-        return { rows: [], rowCount: row ? 1 : 0 };
+        return blanked;
       }
       // `markers` lists the digest dates still claimed: a claim that updated a
       // row adds one, a restore that updated a row removes it.
@@ -276,6 +275,20 @@ test('recorded dates are exactly the named Perfect ones: Perfect today + the day
   const { db, stats } = await runPass({ rows: [makeDevice()], results: cyclingWith(['perfect', null, 'good', 'perfect']), nowIso: '2026-08-01T02:30:00Z' });
   assert.deepStrictEqual([...db.state].sort(), ['device-1|cycling|2026-08-01', 'device-1|cycling|2026-08-04']);
   assert.equal(stats.recorded, 2);
+});
+
+test('recorded counts only the rows actually inserted: a date the detector already holds is not counted', async () => {
+  const rows = [makeDevice()];
+  const db = makeJobDb(rows);
+  db.state.add('device-1|cycling|2026-08-01'); // an earlier alert already named today
+  const log = makeSentLog();
+  const job = createDailyDigestJob({
+    db, getWeather: fakeWeather(), evaluateAll: cannedResults(cyclingWith(['perfect', 'perfect'])),
+    sendPush: log.sendPush, now: () => Date.parse('2026-08-01T02:30:00Z'),
+  });
+  const stats = await job.runDigestPass();
+  assert.deepStrictEqual([...db.state].sort(), ['device-1|cycling|2026-08-01', 'device-1|cycling|2026-08-02']);
+  assert.equal(stats.recorded, 1);
 });
 
 test('a Good today line is not recorded; Perfect tomorrow is', async () => {
