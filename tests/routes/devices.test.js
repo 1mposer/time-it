@@ -237,11 +237,13 @@ test('missing/non-hex apnsToken → 400 with path apnsToken', async () => {
 test('out-of-range home coords → 400 with home.lat / home.lon paths', async () => {
   const { app } = makeApp();
   const body = validBody();
-  body.home = { lat: 999, lon: -999 };
-  const res = await put(app, body);
-  assert.equal(res.status, 400);
-  assert.ok(res.body.errors.some((e) => e.path === 'home.lat'));
-  assert.ok(res.body.errors.some((e) => e.path === 'home.lon'));
+  for (const home of [{ lat: 999, lon: -999 }, { lat: -91, lon: 181 }, { lat: 91, lon: -181 }]) {
+    body.home = home;
+    const res = await put(app, body);
+    assert.equal(res.status, 400);
+    assert.ok(res.body.errors.some((e) => e.path === 'home.lat'), JSON.stringify(home));
+    assert.ok(res.body.errors.some((e) => e.path === 'home.lon'), JSON.stringify(home));
+  }
 });
 
 test('missing home → 400; non-array activities → 400', async () => {

@@ -179,13 +179,14 @@ test('a stray timezone field in the body is ignored — getWeather gets (lat, lo
 test('the route asks the cache for { allowStale: true, clientKey: req.ip }', async () => {
   let receivedArgs = null;
   const spyGetWeather = async (...args) => { receivedArgs = args; return happyFixture; };
-  const res = await post(makeApp({ getWeather: spyGetWeather }), validBody());
+  const app = makeApp({ getWeather: spyGetWeather });
+  app.set('trust proxy', 1); // as in production: req.ip is the forwarded client address
+  const res = await supertest(app).post('/api/v1/rating').set('X-Forwarded-For', '203.0.113.7').send(validBody());
   assert.equal(res.status, 200);
   assert.equal(receivedArgs[0], 25.1627);
   assert.equal(receivedArgs[1], 55.2077);
   assert.equal(receivedArgs[2].allowStale, true);
-  assert.equal(typeof receivedArgs[2].clientKey, 'string');
-  assert.ok(receivedArgs[2].clientKey.length > 0);
+  assert.equal(receivedArgs[2].clientKey, '203.0.113.7', 'the key is the caller address, not a constant');
 });
 
 // --- null-day wire convention ---
