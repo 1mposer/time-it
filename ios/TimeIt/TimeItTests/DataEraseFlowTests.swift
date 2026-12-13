@@ -445,8 +445,12 @@ final class DataEraseFlowTests: XCTestCase {
         flow.askToErase()
         flow.cancelErase()
         await registration.awaitPendingOperations()
+        // An erase wrongly started from Cancel in its own Task is not tracked
+        // by the registration, so give it time to finish before asserting.
+        try await Task.sleep(nanoseconds: 100_000_000)
 
         XCTAssertFalse(flow.isSuccessPresented)
+        XCTAssertTrue(api.erases.isEmpty, "Cancel never reaches the erase route")
     }
 
     // MARK: failure — nothing deleted, push state restored, no retry
