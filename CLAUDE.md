@@ -411,7 +411,7 @@ npm test
 ## Running the server
 
 ```
-npm run dev        # nodemon — auto-restarts on file save (development)
+npm run dev        # node --watch — auto-restarts on file save (development)
 npm start          # node app.js (production)
 ```
 
