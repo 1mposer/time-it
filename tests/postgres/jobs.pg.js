@@ -285,10 +285,9 @@ test('the restore changes nothing once the row no longer holds this pass\'s clai
   assert.equal(await readMarker(deviceId), '2026-08-02');
 });
 
-test('two digest passes racing for one device: exactly one claims the marker and sends', async () => {
+async function raceTwoDigestPasses(numberOfRounds) {
   const deviceId = 'raced-device';
   await insertDeviceRow({ deviceId, lastDigestDate: '2026-07-31' });
-  const numberOfRounds = 10;
 
   for (let roundNumber = 1; roundNumber <= numberOfRounds; roundNumber += 1) {
     await db.query("UPDATE devices SET last_digest_date = '2026-07-31' WHERE device_id = $1", [deviceId]);
@@ -321,5 +320,29 @@ test('two digest passes racing for one device: exactly one claims the marker and
     assert.equal(firstStats.pushed + secondStats.pushed, 1);
     assert.equal(firstStats.failed + secondStats.failed, 0);
     assert.equal(await readMarker(deviceId), TODAY_IN_DUBAI);
+  }
+}
+
+test('two digest passes racing for one device: exactly one claims the marker and sends', async () => {
+  await raceTwoDigestPasses(10);
+});
+
+test('two racing digest passes still send one digest when each update is slow', async () => {
+  // A test-only trigger holds every devices update for 300 ms, so the second
+  // claim certainly arrives while the first is still in progress.
+  await db.query(`
+    CREATE FUNCTION test_slow_device_update() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+      PERFORM pg_sleep(0.3);
+      RETURN NEW;
+    END $$`);
+  await db.query(`
+    CREATE TRIGGER test_slow_device_update BEFORE UPDATE ON devices
+      FOR EACH ROW EXECUTE FUNCTION test_slow_device_update()`);
+  try {
+    await raceTwoDigestPasses(3);
+  } finally {
+    await db.query('DROP TRIGGER test_slow_device_update ON devices');
+    await db.query('DROP FUNCTION test_slow_device_update()');
   }
 });
