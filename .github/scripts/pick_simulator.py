@@ -11,11 +11,14 @@ import subprocess
 import sys
 
 IOS_RUNTIME_PREFIX = "com.apple.CoreSimulator.SimRuntime.iOS-"
+# A general iOS runtime ends in its version only ("iOS-27-2"). Runtimes built
+# for one device model carry a suffix ("iOS-27-2-iPhone19-4") and are skipped.
+GENERAL_IOS_RUNTIME_PATTERN = re.compile(re.escape(IOS_RUNTIME_PREFIX) + r"\d+(-\d+)*")
 
 
 def runtime_version_key(runtime_identifier):
     version_text = runtime_identifier[len(IOS_RUNTIME_PREFIX):]
-    return tuple(int(version_part) for version_part in version_text.split("-") if version_part.isdigit())
+    return tuple(int(version_part) for version_part in version_text.split("-"))
 
 
 def main():
@@ -28,7 +31,7 @@ def main():
     ios_runtimes_with_iphones = {
         runtime_identifier: [device for device in devices if device["name"].startswith("iPhone")]
         for runtime_identifier, devices in devices_by_runtime.items()
-        if runtime_identifier.startswith(IOS_RUNTIME_PREFIX)
+        if GENERAL_IOS_RUNTIME_PATTERN.fullmatch(runtime_identifier)
     }
     ios_runtimes_with_iphones = {
         runtime_identifier: iphones for runtime_identifier, iphones in ios_runtimes_with_iphones.items() if iphones
