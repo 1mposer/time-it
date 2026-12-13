@@ -13,6 +13,15 @@ if (!process.env.DATABASE_URL) {
   throw new Error('tests/postgres needs DATABASE_URL pointing at a disposable PostgreSQL database (npm run test:pg)');
 }
 
+// These tests drop the project's tables. A database on this machine is taken
+// to be disposable; any other host is refused, so a DATABASE_URL copied from
+// the hosting dashboard can never have its tables dropped by a test run.
+const HOSTS_ON_THIS_MACHINE = ['localhost', '127.0.0.1', '[::1]'];
+const databaseHostName = new URL(process.env.DATABASE_URL).hostname;
+if (!HOSTS_ON_THIS_MACHINE.includes(databaseHostName)) {
+  throw new Error(`tests/postgres drops tables, so it only runs against a database on this machine (localhost, 127.0.0.1 or [::1]); DATABASE_URL names the host "${databaseHostName}"`);
+}
+
 // src/db.js keeps one pool open for the life of the process, which is what the
 // server wants. A test process should exit as soon as its tests finish, so the
 // pool is built with allowExitOnIdle: idle connections no longer hold the
