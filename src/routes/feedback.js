@@ -9,7 +9,7 @@
 const express = require('express');
 const defaultDb = require('../db');
 const { isNonEmptyString } = require('./validateActivities');
-const { errorBody, sendRouteError } = require('./errorEnvelope');
+const { errorBody, sendRouteError, sendValidationError } = require('./errorEnvelope');
 
 const MAX_MESSAGE_CHARS = 1000;
 const MAX_FIELD_CHARS = 64;
@@ -60,7 +60,7 @@ function createFeedbackRouter({ db = defaultDb } = {}) {
     const body = req.body || {};
 
     const errors = validateFeedback(body);
-    if (errors.length > 0) return res.status(400).json({ errors });
+    if (errors.length > 0) return sendValidationError(res, errors);
 
     try {
       // The ceiling check rides in the insert itself: the row is written only

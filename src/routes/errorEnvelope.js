@@ -19,4 +19,21 @@ function sendRouteError(res, err) {
   return res.status(500).json(errorBody('Internal server error'));
 }
 
-module.exports = { errorBody, sendRouteError };
+// A validation 400 lists at most this many errors; validation itself still
+// collects every failure and rejects the whole request (ADR-0005 §6) — only
+// the response is cut, so a body with hundreds of faults cannot produce an
+// equally large reply.
+const MAX_VALIDATION_ERRORS_IN_RESPONSE = 20;
+
+// Shared validation-400 sender for the rating, devices and feedback routes.
+// Past the cap, one final path-less element reports how many were left out.
+function sendValidationError(res, validationErrors) {
+  const shownErrors = validationErrors.slice(0, MAX_VALIDATION_ERRORS_IN_RESPONSE);
+  const notShownCount = validationErrors.length - shownErrors.length;
+  if (notShownCount > 0) {
+    shownErrors.push({ message: `${notShownCount} more errors not shown` });
+  }
+  return res.status(400).json({ errors: shownErrors });
+}
+
+module.exports = { errorBody, sendRouteError, sendValidationError, MAX_VALIDATION_ERRORS_IN_RESPONSE };
