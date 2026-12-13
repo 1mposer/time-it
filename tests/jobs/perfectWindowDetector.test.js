@@ -512,3 +512,30 @@ test('a held alert is not queued: quiet pass sends nothing, and the 07:00 pass a
   const morning = await runPass({ rows, results: TOMORROW_PERFECT, nowIso: '2026-08-02T03:00:00Z', db: quiet.db });
   assert.equal(morning.sent.length, 1);
 });
+
+test('the stale-token warning names only the first 8 characters of the install id', async () => {
+  const fullInstallId = '9f3a0c1e-5b7d-4e2a-8c61-aa11bb22cc33';
+  const rows = [makeDevice({ device_id: fullInstallId, apns_token: 'dead' })];
+  const results = [{ activityId: 'cycling', label: 'Cycling', displayMetrics: ['temp'],
+    days: [perfectDay(0, 1, 4), perfectDay(1, 25, 28)] }];
+  const job = createPerfectWindowDetectorJob({
+    db: makeDetectorDb(rows),
+    getWeather: fakeWeather(),
+    evaluateAll: cannedResults(results),
+    sendPush: async () => { throw new StaleTokenError('gone'); },
+    now: () => Date.parse('2026-08-01T03:30:00Z'),
+  });
+  const warnings = [];
+  const originalWarn = console.warn;
+  console.warn = (...args) => warnings.push(args.join(' '));
+  try {
+    await job.runDetectorPass();
+  } finally {
+    console.warn = originalWarn;
+  }
+  const staleWarnings = warnings.filter((w) => w.includes('token blanked, row kept'));
+  assert.equal(staleWarnings.length, 1);
+  assert.ok(staleWarnings[0].includes('device 9f3a0c1e…'), `expected the 8-character prefix, got: ${staleWarnings[0]}`);
+  assert.ok(!staleWarnings[0].includes(fullInstallId), 'the full install id must not be logged');
+  assert.ok(!staleWarnings[0].includes('9f3a0c1e-5b7d'), 'nothing beyond the first 8 characters');
+});

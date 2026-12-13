@@ -208,7 +208,7 @@ function createDailyDigestJob({
               [device.device_id]
             );
             stats.staleBlanked += 1;
-            console.warn(`daily digest: device ${device.device_id} token rejected by APNs (stale) — token blanked, row kept`);
+            console.warn(`daily digest: device ${String(device.device_id).slice(0, 8)}… token rejected by APNs (stale) — token blanked, row kept`);
             continue;
           }
           // The send error carries the token and the copy: log only the APNs
