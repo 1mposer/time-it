@@ -84,6 +84,13 @@ test('zonedWallTimeToUtcIso converts a local wall-time to UTC-Z via the zone', (
   assert.equal(zonedWallTimeToUtcIso('2026-06-22T11:00:00', 'Asia/Dubai'), '2026-06-22T07:00:00Z');
 });
 
+test('zonedWallTimeToUtcIso corrects for a DST shift between the provisional and the true instant', () => {
+  // New York springs forward 2026-03-08 at 02:00 local (07:00Z). 03:30 local is
+  // already EDT (-4), so the instant is 07:30Z; the offset read at the
+  // provisional 03:30Z is still EST (-5) and would give 08:30Z.
+  assert.equal(zonedWallTimeToUtcIso('2026-03-08T03:30:00', 'America/New_York'), '2026-03-08T07:30:00Z');
+});
+
 test('zonedWallTimeToUtcIso emits no milliseconds (matches the forecastStart contract)', () => {
   assert.match(zonedWallTimeToUtcIso('2026-06-22T11:00:00', 'Asia/Dubai'), /T\d{2}:\d{2}:\d{2}Z$/);
 });
