@@ -54,6 +54,24 @@
           "required": false
         }
       }
+    },
+    {
+      "id": "dry-air",
+      "label": "Dry Air",
+      "displayMetrics": [
+        "temp",
+        "humidity"
+      ],
+      "thresholds": {
+        "temp": {
+          "max": 45,
+          "required": true
+        },
+        "humidity": {
+          "max": 20,
+          "required": false
+        }
+      }
     }
   ]
 }
