@@ -84,7 +84,7 @@ jobs:
           retention-days: 7
 
   ios-ui-tests:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
     runs-on: xcode-27
     timeout-minutes: 90
     name: iOS UI tests
