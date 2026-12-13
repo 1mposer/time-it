@@ -2,8 +2,9 @@
 # (CODE_SIGNING_ALLOWED=NO), on an iOS simulator.
 # - iOS unit tests: builds the app and runs the TimeItTests target. Runs when
 #   a pull request or a push to main changes ios/** or this file, and by hand.
-# - iOS UI tests: the TimeItUITests target. Slow, so it runs only by hand
-#   (Actions tab -> iOS -> Run workflow).
+# - iOS UI tests: the TimeItUITests target. About 50 minutes on a hosted
+#   runner, so it runs only by hand (Actions tab -> iOS -> Run workflow; the
+#   button appears once this file is on main).
 name: iOS
 
 on:
@@ -83,7 +84,7 @@ jobs:
           retention-days: 7
 
   ios-ui-tests:
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
+    if: github.event_name == 'workflow_dispatch'
     runs-on: xcode-27
     timeout-minutes: 90
     name: iOS UI tests
