@@ -55,7 +55,11 @@ jobs:
           xcodebuild -showsdks | grep -i iphonesimulator
 
       - name: Pick an iPhone simulator on the newest installed iOS runtime
-        run: echo "SIMULATOR_ID=$(python3 .github/scripts/pick_simulator.py)" >> "$GITHUB_ENV"
+        # Two statements: inside `echo "...$(...)"` a failing picker would be
+        # swallowed and the job would carry on with an empty simulator id.
+        run: |
+          simulator_id="$(python3 .github/scripts/pick_simulator.py)"
+          echo "SIMULATOR_ID=${simulator_id}" >> "$GITHUB_ENV"
 
       - name: Build and run TimeItTests
         run: |
@@ -97,7 +101,11 @@ jobs:
           xcodebuild -version
 
       - name: Pick an iPhone simulator on the newest installed iOS runtime
-        run: echo "SIMULATOR_ID=$(python3 .github/scripts/pick_simulator.py)" >> "$GITHUB_ENV"
+        # Two statements: inside `echo "...$(...)"` a failing picker would be
+        # swallowed and the job would carry on with an empty simulator id.
+        run: |
+          simulator_id="$(python3 .github/scripts/pick_simulator.py)"
+          echo "SIMULATOR_ID=${simulator_id}" >> "$GITHUB_ENV"
 
       - name: Build and run TimeItUITests
         run: |

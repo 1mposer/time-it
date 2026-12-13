@@ -1,8 +1,9 @@
 """Print the test counts of an .xcresult bundle, and each failed test with its failure messages.
 
 Used by the iOS workflow after xcodebuild runs with -quiet, which leaves the
-counts and the failure reasons out of the log. Exits 0 either way: the
-xcodebuild step decides whether the job fails.
+counts and the failure reasons out of the log. Exits 0 for passing and failing
+runs alike (the xcodebuild step decides that), but exits 1 when the bundle
+reports zero tests, so a run that executed nothing cannot look green.
 """
 
 import json
@@ -44,6 +45,9 @@ def main():
             print(f"FAILED {test_case_name}")
             for failure_message in failure_messages:
                 print(f"    {failure_message}")
+
+    if summary.get("totalTestCount") == 0:
+        sys.exit("the result bundle reports zero tests: nothing was run")
 
 
 if __name__ == "__main__":
