@@ -67,12 +67,11 @@ jobs:
             -quiet \
             CODE_SIGNING_ALLOWED=NO
 
-      - name: Count the tests that ran
+      - name: Count the tests that ran, and list any failures
         if: always()
         run: |
           if [[ -d "${RUNNER_TEMP}/TimeItTests.xcresult" ]]; then
-            xcrun xcresulttool get test-results summary --path "${RUNNER_TEMP}/TimeItTests.xcresult" --compact \
-              | python3 -c 'import json, sys; summary = json.load(sys.stdin); print({key: summary.get(key) for key in ("result", "totalTestCount", "passedTests", "failedTests", "skippedTests", "expectedFailures")})'
+            python3 .github/scripts/summarize_xcresult.py "${RUNNER_TEMP}/TimeItTests.xcresult"
           fi
 
       - name: Upload the result bundle when the tests fail
@@ -110,12 +109,11 @@ jobs:
             -quiet \
             CODE_SIGNING_ALLOWED=NO
 
-      - name: Count the tests that ran
+      - name: Count the tests that ran, and list any failures
         if: always()
         run: |
           if [[ -d "${RUNNER_TEMP}/TimeItUITests.xcresult" ]]; then
-            xcrun xcresulttool get test-results summary --path "${RUNNER_TEMP}/TimeItUITests.xcresult" --compact \
-              | python3 -c 'import json, sys; summary = json.load(sys.stdin); print({key: summary.get(key) for key in ("result", "totalTestCount", "passedTests", "failedTests", "skippedTests", "expectedFailures")})'
+            python3 .github/scripts/summarize_xcresult.py "${RUNNER_TEMP}/TimeItUITests.xcresult"
           fi
 
       - name: Upload the result bundle when the tests fail
