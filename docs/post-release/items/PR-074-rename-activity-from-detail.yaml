@@ -2,7 +2,7 @@ id: PR-074
 title: Rename an Activity from its detail page
 type: Enhancement
 priority: Critical
-status: Backlog
+status: In progress
 area: Detail
 owner: Yaas
 effort: M
@@ -12,14 +12,18 @@ fixed_in: null
 issue: null
 source:
   - Owner note during the phone checks of build 13, 2026-12-03 ("make it so i can rename the activity from the detailed activity page")
+  - Owner, 2026-12-14: second-update design approved with changes; code being built on branch lane/second-update (not merged)
 summary: |
   An Activity's name cannot be changed from its detail page. The owner wanted to rename one there while testing and could not.
 proposal: |
   Let the Activity's name be edited directly on its detail page, and keep the new name everywhere it shows (the card, notifications, the stored record).
+  Approved design (owner, 2026-12-14): a third "Name" button in the edit row; it opens an iOS alert titled "Rename Activity" with no message line under the title; Save is disabled on an empty name; names stop at 40 characters.
 acceptance: |
   - the name can be changed from the detail page without going through the full edit steps
   - the card and later notifications show the new name
   - an empty name is refused
+  - Save is disabled while the name is empty
+  - names stop at 40 characters
 decision_needed: null
 links:
   - docs/issues/completed/ship-phase.md

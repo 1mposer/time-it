@@ -2,7 +2,8 @@ id: PR-050
 title: Rainfall and cloud-coverage map for rain and cloud hunters
 type: Enhancement
 priority: Low
-status: Needs decision
+status: Backlog
+triaged: yes
 area: Dashboard
 owner: Yaas
 effort: L
@@ -12,14 +13,15 @@ fixed_in: null
 issue: https://github.com/1mposer/time-it/issues/37
 source:
   - GitHub issue #37
+  - Owner, 2026-12-14: parked, not scheduled; the row stays. Comes back when a user asks for it or a map data source is chosen. Merged with the maps (PR-051) and hyper-local data (PR-052) ideas: they come back together.
 summary: |
   A user asked for a cloud-coverage map for people who hunt rain and cloud, hyper-local with future predictions.
 proposal: |
   Scope with the maps issue (#36) and hyper-local sources (#35).
+  Parked 2026-12-14 (owner). The rain and cloud map comes back when a user asks for it or a map data source is chosen. Merged with the maps (PR-051) and hyper-local data (PR-052) ideas: they come back together.
 acceptance: |
-  - owner decides schedule or close
-decision_needed: |
-  Schedule, merge with the maps and hyper-local ideas, or close?
+  - not scheduled; it comes back when a user asks for it or a map data source is chosen. Merged with the maps (PR-051) and hyper-local data (PR-052) ideas: they come back together.
+decision_needed: null
 links:
   - https://github.com/1mposer/time-it/issues/36
   - https://github.com/1mposer/time-it/issues/35

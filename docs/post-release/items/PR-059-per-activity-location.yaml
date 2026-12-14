@@ -2,7 +2,8 @@ id: PR-059
 title: Different locations for different activities
 type: Enhancement
 priority: Low
-status: Needs decision
+status: Backlog
+triaged: yes
 area: Location
 owner: Yaas
 effort: L
@@ -12,11 +13,12 @@ fixed_in: null
 issue: https://github.com/1mposer/time-it/issues/20
 source:
   - GitHub issue #20
+  - Owner, 2026-12-14: parked, not scheduled; the row stays. Comes back after the Location screen (PR-001) ships.
 summary: |
   Let an Activity carry its own location and show its city on the dashboard.
 proposal: |
   Owner decision; touches wire shape and push evaluation.
+  Parked 2026-12-14 (owner). A different location per Activity comes back after the Location screen (PR-001) ships.
 acceptance: |
-  - owner decides schedule or close
-decision_needed: |
-  Schedule, defer with a condition, or close?
+  - not scheduled; it comes back after the Location screen (PR-001) ships.
+decision_needed: null

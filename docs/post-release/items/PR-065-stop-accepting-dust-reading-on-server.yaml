@@ -2,7 +2,8 @@ id: PR-065
 title: Stop accepting the dust reading on the server
 type: Enhancement
 priority: Low
-status: Backlog
+status: In progress
+triaged: yes
 area: Server
 owner: Yaas
 effort: S
@@ -12,6 +13,7 @@ fixed_in: null
 issue: null
 source:
   - Release Captain ruling 2026-12-02 (needed so older test builds keep working; pick up once no build 12 or older is in use)
+  - Owner, 2026-12-14: approved to build on branch lane/server-batch-2 (merge needs his word afterwards); he confirmed nobody uses a test build older than build 13
 summary: |
   1.0 of the app no longer offers "Dust Alert", because the forecast data has no dust value. The server still accepts it so older test builds keep working.
 proposal: |
@@ -22,3 +24,4 @@ acceptance: |
 decision_needed: null
 links:
   - docs/issues/completed/ship-phase.md
+  - docs/issues/ROADMAP.md (item 27)

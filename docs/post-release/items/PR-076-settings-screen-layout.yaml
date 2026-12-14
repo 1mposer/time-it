@@ -2,7 +2,8 @@ id: PR-076
 title: Settings screen — tidy the layout
 type: Polish
 priority: High
-status: Needs decision
+status: In progress
+triaged: yes
 area: Settings
 owner: Yaas
 effort: M
@@ -12,15 +13,16 @@ fixed_in: null
 issue: null
 source:
   - Owner note while reviewing the light screens for the store, 2026-12-04 ("The settings view is a mess but this is for the product backlog. document it.")
+  - Owner, 2026-12-14: wants two new groupings of the current rows and will select one; in his words "I would like the setting screen to look like claude's phone setting page." He supplied a screenshot as inspiration. Being drawn in the design file
 summary: |
   The owner finds the Settings screen messy. He did not say which parts; the screen today stacks Home location, Notifications with its explanation line, Units, Appearance and About (version, the two feedback rows, the weather credit, Privacy Policy, the location note and "Delete my data").
 proposal: |
   Go through the Settings screen with the owner, write down what bothers him (grouping, spacing, wording, order), agree a cleaner arrangement in the design file, then rebuild the screen to match.
+  Ruled 2026-12-14: draw two new groupings of the current rows, in the style of his screenshot; he selects one. Every current row stays. Frames come first (ADR-0008); drawn together with PR-001 as one design pass.
 acceptance: |
   - the owner has pointed out what is wrong and approved a new arrangement
   - the rebuilt screen matches it in light and dark
   - every row that exists today still exists and still works (notifications switch, home location, units, appearance, feedback, privacy policy, delete my data)
-decision_needed: |
-  What exactly is wrong with the Settings screen, and what should it look like?
+decision_needed: null
 links:
   - docs/issues/completed/ship-phase.md

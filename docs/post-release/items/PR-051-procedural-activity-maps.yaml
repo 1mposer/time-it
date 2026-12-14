@@ -2,7 +2,8 @@ id: PR-051
 title: Generated maps on the Activity detail page
 type: Enhancement
 priority: Low
-status: Needs decision
+status: Backlog
+triaged: yes
 area: Detail
 owner: Yaas
 effort: L
@@ -12,11 +13,12 @@ fixed_in: null
 issue: https://github.com/1mposer/time-it/issues/36
 source:
   - GitHub issue #36
+  - Owner, 2026-12-14: parked, not scheduled; the row stays. Comes back when a user asks for them or a map data source is chosen (with PR-050 and PR-052).
 summary: |
   Maps (temperature, wind, sea temperature, rain cells and others) added per Activity.
 proposal: |
   Owner decision on scope and data sources.
+  Parked 2026-12-14 (owner). Generated maps come back when a user asks for them or a map data source is chosen (with PR-050 and PR-052).
 acceptance: |
-  - owner decides schedule or close
-decision_needed: |
-  Schedule, defer with a condition, or close?
+  - not scheduled; it comes back when a user asks for them or a map data source is chosen (with PR-050 and PR-052).
+decision_needed: null
