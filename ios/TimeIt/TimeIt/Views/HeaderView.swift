@@ -48,9 +48,14 @@ struct HeaderView: View {
     /// regular glass over the light band reads as a white disc (owner report
     /// 2026-11-05). Every other glass control stays `.regular`.
     static let gearGlassStyle: GlassStyle = .clear
-    /// The gear circle's reach in from the content edge (13 trailing + 44 −
-    /// the content's 20 inset) — the location label wraps inside it.
-    private static let gearClearance: CGFloat = gearDiameter + 13 - 20
+    /// A round button's reach in from the content edge (13 from the screen
+    /// edge + 44 wide − the content's 20 inset). The gear (right) and the
+    /// appearance toggle (left) are the same size and distance.
+    private static let circleReach: CGFloat = gearDiameter + 13 - 20
+    /// The location label's inset on both sides: clear of both circles by
+    /// the same 16pt the meta line leaves between its groups, so the text
+    /// (and its "…") never touches a button and stays centred.
+    static let locationSideInset: CGFloat = circleReach + Theme.Spacing.xl
 
     /// The top line stops at this many lines, tail ellipsis after.
     static let locationNameLineLimit = 2
@@ -128,8 +133,10 @@ struct HeaderView: View {
             .lineLimit(lineLimit)
             .truncationMode(.tail)
             .fixedSize(horizontal: false, vertical: true)
-            // A long or scaled name wraps clear of the gear circle.
-            .padding(.horizontal, Self.gearClearance)
+            // A long or scaled name wraps clear of both circles. The hidden
+            // measuring copies use this same text view, so they get the same
+            // width and the "is it cut" check matches what is drawn.
+            .padding(.horizontal, Self.locationSideInset)
     }
 
     @ViewBuilder
