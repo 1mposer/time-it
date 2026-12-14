@@ -1,10 +1,12 @@
 # Time it
 
-Time it is an iPhone Application (iOS 17 and later). Built with JS and swiftUI. In Time it, A user may create activities; football, tanning, fishing...etc. and specify weather metrics to watch for. Time it scores the activity from 1 to 100. A 1 of rating is a day where all of the metrics chosen are out of range to the preferred/chosen metric thresholds. 100 is a perfect score where the preferred weather conditions all align with the user's requirements. 
+Time it is an **iPhone Application** (iOS 17 and later). Built with JS and swiftUI. 
 
-The app was made to feel native to the iPhone environment and is only available on iPhone devices..
+In Time it, A user may create activities; football, tanning, fishing...etc. and specify weather metrics to watch for. 
 
-Find it in the app store.
+Time it scores the activity from 1 to 100. A 1 of rating is a day where all of the metrics chosen are out of range to the preferred/chosen metric thresholds. 100 is a perfect score where the preferred weather conditions all align with the user's requirements. 
+
+The app was made to feel native to the iPhone environment and is only available on iPhone devices. **Find it in the app store.**
 
 The privacy policy and support pages are at <https://1mposer.github.io/time-it-site/>.
 
