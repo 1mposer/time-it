@@ -11,7 +11,7 @@ final class HourAggregateTests: XCTestCase {
                       windSpeed: Double? = 10,
                       dust: Bool = false,
                       sea: Bool = false,
-                      moon: [String] = ["waxing crescent"]) -> HourlyWeather {
+                      moon: [String] = ["first quarter"]) -> HourlyWeather {
         HourlyWeather(index: index, temp: temp, humidity: 40, visibility: 10, uV: 3,
                       windSpeed: windSpeed, rainFall: 0, cloudCover: 15,
                       moon: moon, dustAlert: dust, seaWarning: sea,

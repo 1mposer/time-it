@@ -49,13 +49,17 @@ test('missing lat is rejected', () => {
   const b = validBody(); delete b.lat;
   assert.ok(paths(validateRatingRequest(b)).includes('lat'));
 });
-test('out-of-range lat is rejected', () => {
-  const b = validBody(); b.lat = 91;
-  assert.ok(paths(validateRatingRequest(b)).includes('lat'));
+test('out-of-range lat is rejected on both sides', () => {
+  for (const lat of [91, -91]) {
+    const b = validBody(); b.lat = lat;
+    assert.ok(paths(validateRatingRequest(b)).includes('lat'), `lat ${lat}`);
+  }
 });
-test('out-of-range lon is rejected', () => {
-  const b = validBody(); b.lon = 200;
-  assert.ok(paths(validateRatingRequest(b)).includes('lon'));
+test('out-of-range lon is rejected on both sides', () => {
+  for (const lon of [200, -200]) {
+    const b = validBody(); b.lon = lon;
+    assert.ok(paths(validateRatingRequest(b)).includes('lon'), `lon ${lon}`);
+  }
 });
 test('non-numeric lat is rejected', () => {
   const b = validBody(); b.lat = '25.1';
@@ -76,6 +80,9 @@ test('activities over the abuse ceiling (~50) is rejected', () => {
   const one = b.activities[0];
   b.activities = Array.from({ length: 51 }, (_, i) => ({ ...one, id: `a${i}` }));
   assert.ok(paths(validateRatingRequest(b)).includes('activities'));
+  // The ceiling itself is still allowed.
+  b.activities = b.activities.slice(0, 50);
+  assert.deepStrictEqual(validateRatingRequest(b), []);
 });
 
 // --- per-activity identity ---
@@ -118,11 +125,15 @@ test('threshold on a metric not in displayMetrics is rejected (subset invariant)
   b.activities[0].thresholds.cloudCover = { max: 20, required: true }; // not displayed
   assert.ok(validateRatingRequest(b).length > 0);
 });
-test('coming-soon metric in thresholds is rejected', () => {
+test('coming-soon metric in thresholds is rejected at the threshold itself', () => {
   const b = validBody();
   b.activities[0].displayMetrics.push('seaWarning');
   b.activities[0].thresholds.seaWarning = { type: 'flag', forbidTrue: true, required: true };
-  assert.ok(validateRatingRequest(b).length > 0);
+  // The displayMetrics entry is rejected too; the threshold must be flagged on
+  // its own path, or a threshold-side check could vanish unnoticed.
+  const thresholdErrors = validateRatingRequest(b).filter((e) => e.path === 'activities[0].thresholds.seaWarning');
+  assert.equal(thresholdErrors.length, 1);
+  assert.match(thresholdErrors[0].message, /coming-soon/);
 });
 test('numeric min > max is rejected', () => {
   const b = validBody(); b.activities[0].thresholds.temp = { min: 40, max: 10, required: true };

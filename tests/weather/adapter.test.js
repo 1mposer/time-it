@@ -95,6 +95,8 @@ test('uV is null when the day has no sun data, and follows polar day/night', () 
   assert.equal(meteosourceAdapter.uV({ date: '2026-11-16T03:00:00', uv_index: null }, undefined), null,
     'no astro for the day → unknown, never a passing 0');
   assert.equal(meteosourceAdapter.uV({ date: '2026-11-16T03:00:00' }, { rise: null, set: null, alwaysUp: true, alwaysDown: false }), null);
+  // Polar day wins over the rise/set times, so a night-looking hour is still unknown, not 0.
+  assert.equal(meteosourceAdapter.uV({ date: '2026-11-16T03:00:00' }, { ...dubaiSun, alwaysUp: true }), null);
   assert.equal(meteosourceAdapter.uV({ date: '2026-11-16T12:00:00' }, { rise: null, set: null, alwaysUp: false, alwaysDown: true }), 0);
 });
 
@@ -104,6 +106,14 @@ test('sunByDay reads daily astro.sun keyed on the local day', () => {
     { day: '2026-11-17', astro: { moon: { phase: 'new_moon' } } },
   ] } });
   assert.deepEqual(byDay, { '2026-11-16': dubaiSun });
+});
+
+// ---------- dustAlert ----------
+
+test('dustAlert is true only when the hour weather is a sandstorm', () => {
+  assert.equal(meteosourceAdapter.dustAlert({ weather: 'sandstorm' }), true);
+  assert.equal(meteosourceAdapter.dustAlert({ weather: 'clear' }), false);
+  assert.equal(meteosourceAdapter.dustAlert({}), false);
 });
 
 // ---------- timezone (ADR-0003 — location IANA zone) ----------

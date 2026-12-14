@@ -104,15 +104,20 @@ test('build 11 device snapshot (uppercase device id, two activities) → 204', a
 });
 
 test('build 11 dormant snapshot (activities: []) → 204', async () => {
-  const { app } = makeApp();
+  const { app, db } = makeApp();
   const res = await supertest(app).put(`/api/v1/devices/${dormant.deviceId}`).send(dormant.body);
   assert.equal(res.status, 204);
+  const upserts = db.queries.filter((q) => q.text.includes('INSERT INTO devices'));
+  assert.equal(upserts.length, 1, 'the snapshot was actually stored');
+  assert.equal(upserts[0].params[5], '[]');
 });
 
 test('build 11 opt-out (DELETE) → 204', async () => {
-  const { app } = makeApp();
+  const { app, db } = makeApp();
   const res = await supertest(app).delete(`/api/v1/devices/${snapshot.deviceId}`);
   assert.equal(res.status, 204);
+  assert.equal(db.queries.length, 1, 'the deactivating UPDATE was issued');
+  assert.deepStrictEqual(db.queries[0].params, [snapshot.deviceId]);
 });
 
 test('build 11 feedback with kind → 204', async () => {

@@ -25,7 +25,20 @@ final class FakeRatingService: RatingFetching {
         if let onFetch {
             await MainActor.run { onFetch() }
         }
-        return try result.get()
+        let forecast = try result.get()
+        // Like the real server, answer with one result per requested Activity,
+        // in request order. A forecast a test built with its own Activities is
+        // returned untouched, so tests can still inject a specific reply.
+        guard forecast.activities.isEmpty else { return forecast }
+        let echoedActivities = activities.map { requested in
+            Fixtures.makeActivity(id: requested.id,
+                                  label: requested.label,
+                                  days: [Fixtures.makeDay(dayIndex: 0)])
+        }
+        return ForecastResponse(forecastStart: forecast.forecastStart,
+                                timezone: forecast.timezone,
+                                activities: echoedActivities,
+                                hours: forecast.hours)
     }
 }
 

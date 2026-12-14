@@ -141,6 +141,11 @@ test("untagged hours are rejected, not silently collapsed", () => {
   assert.throws(() => evaluateAll(untagged, [VOLLEYBALL]), /tagLocalDays/);
 });
 
+test("hours carrying localDay but no localHour are rejected too", () => {
+  const halfTagged = Array.from({ length: 48 }, () => ({ ...baseHour(), localDay: '2026-06-20' }));
+  assert.throws(() => evaluateAll(halfTagged, [VOLLEYBALL]), /tagLocalDays/);
+});
+
 // ───────────────────────── time-of-day window + night-stitch ─────────────────────────
 // FORECAST_START 20:00Z = 00:00 Asia/Dubai, so global index === localHour within a day:
 //   day 0 = indices 0-23, day 1 = 24-47, day 2 = 48-71. Keeps window math hand-checkable.

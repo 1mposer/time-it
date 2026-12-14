@@ -17,12 +17,18 @@ final class PushRouterTests: XCTestCase {
         XCTAssertEqual(router.focusActivityId, "cycling")
     }
 
-    func testDigestPayloadWithoutTypeJustOpensTheDashboard() {
+    func testDigestPayloadJustOpensTheDashboard() {
         let router = PushRouter()
 
-        router.handle(userInfo: ["aps": ["alert": ["title": "Your Time it digest"]]])
+        // The shape the server's daily digest sends: its own type, no activityId.
+        router.handle(userInfo: ["aps": ["alert": ["title": "Daily Report"]],
+                                 "type": "dailyDigest"])
 
         XCTAssertNil(router.focusActivityId, "default open — no deeper routing in v1")
+
+        router.handle(userInfo: ["aps": ["alert": ["title": "Daily Report"]]])
+
+        XCTAssertNil(router.focusActivityId, "a payload with no type at all opens the same way")
     }
 
     func testUnknownTypeOrMissingActivityIdIsIgnored() {

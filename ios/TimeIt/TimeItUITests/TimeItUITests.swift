@@ -334,7 +334,12 @@ final class TimeItUITests: XCTestCase {
                       "the owner-approved wording (edited 2026-09-01, pre-archive)")
         XCTAssertEqual(cardCount(in: app), 0, "an empty store never rates — no request, no cards")
         attachScreenshot(app, named: "first-launch-glass")
-        XCTAssertFalse(app.staticTexts["Weather Unavailable"].exists, "and it is not an error — no request was made")
+        // The mock answers success, so "Weather Unavailable" could never show
+        // here; the rating-call probe is what proves no request was made.
+        let launchFetchCount = probe("uitest.fetchCount", in: app)
+        XCTAssertTrue(launchFetchCount.waitForExistence(timeout: 5))
+        XCTAssertTrue(valueStays(launchFetchCount, "0", for: 1.5), "an empty store makes no rating request")
+        XCTAssertFalse(app.staticTexts["Weather Unavailable"].exists, "and it is not an error")
         XCTAssertFalse(app.staticTexts["headerTemp"].exists,
                        "no fabricated or placeholder weather while nothing is live")
 
@@ -901,7 +906,8 @@ final class TimeItUITests: XCTestCase {
         attachScreenshot(app, named: "wizard-discard-dialog")
         discard.tap()
         XCTAssertTrue(cancel.waitForNonExistence(timeout: 5), "Discard closes the wizard")
-        XCTAssertFalse(app.staticTexts["Padel"].exists, "nothing was saved")
+        // A save would land as a card a moment after the sheet closes.
+        XCTAssertFalse(app.staticTexts["Padel"].waitForExistence(timeout: 2), "nothing was saved")
     }
 
     private func waitUntil(timeout: TimeInterval, _ condition: () -> Bool) -> Bool {
@@ -1451,8 +1457,7 @@ final class TimeItUITests: XCTestCase {
         XCTAssertTrue(waitForSwitchValue(probe("uitest.lastCoordinates", in: app), Self.gpsFixCoordinates),
                       "the GPS fix is what is rated")
         // Nothing else fetches while the dashboard rests.
-        Thread.sleep(forTimeInterval: 1)
-        XCTAssertEqual(fetchCount.value as? String, "1", "the count has settled before the pull")
+        XCTAssertTrue(valueStays(fetchCount, "1", for: 1), "the count has settled before the pull")
         let start = card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
         start.press(forDuration: 0.05,
                     thenDragTo: start.withOffset(CGVector(dx: 0, dy: 320)))
@@ -1924,7 +1929,7 @@ final class TimeItUITests: XCTestCase {
                        "dismissing the picker without a home abandons the opt-in")
         XCTAssertEqual(toggle.value as? String, "0", "the switch reads off")
         app.buttons["Done"].tap()
-        XCTAssertTrue(waitForSwitchValue(probe("uitest.pushPrompts", in: app), "0"),
+        XCTAssertTrue(valueStays(probe("uitest.pushPrompts", in: app), "0", for: 1.5),
                       "no permission prompt without a location")
     }
 

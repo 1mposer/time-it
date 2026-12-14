@@ -127,6 +127,10 @@ final class HourQualityInvariantTests: XCTestCase {
             "windSpeed": Threshold(max: 25, required: true),
             "cloudCover": Threshold(max: 80, required: false),
         ],
+        "dry-air": [
+            "temp": Threshold(max: 45, required: true),
+            "humidity": Threshold(max: 20, required: false),
+        ],
     ]
 
     func testGreenestRunCoincidesWithServerWindowOnEveryDay() throws {

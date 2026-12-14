@@ -53,6 +53,19 @@ test('getWeather requests timezone=auto so the provider exposes the location zon
   assert.ok(!url.includes('timezone=UTC'), `timezone=UTC must not be sent, got: ${url}`);
 });
 
+test('getWeather sends the coordinates, metric units, all sections and the API key', async (t) => {
+  t.after(restore);
+  process.env.API_KEY = 'test-key';
+  const getLastUrl = captureFetch();
+  await getWeather(25.16, 55.20);
+  const query = new URL(getLastUrl()).searchParams;
+  assert.equal(query.get('lat'), '25.16');
+  assert.equal(query.get('lon'), '55.2');
+  assert.equal(query.get('units'), 'metric');
+  assert.equal(query.get('sections'), 'all');
+  assert.equal(query.get('key'), 'test-key');
+});
+
 test('getWeather targets the standard 7-day endpoint, not /free/ (ADR-0003)', async (t) => {
   t.after(restore);
   process.env.API_KEY = 'test-key';

@@ -3,14 +3,15 @@ const assert = require('node:assert/strict');
 
 const { createPerfectWindowDetectorJob } = require('../../src/jobs/perfectWindowDetector');
 const { StaleTokenError } = require('../../src/notifications/apns');
-const { answerDevicesSelect, answerTokenOk, answerNotificationInsert } = require('./fakeDevicesSelect');
+const { answerDevicesSelect, answerTokenOk, answerNotificationInsert, answerTokenBlank, answerNotificationPrune } = require('./fakeDevicesSelect');
 const { apnsResponseError, requestTimeoutError, withConsoleCaptured } = require('./fakeApnsErrors');
 
 // ---------------------------------------------------------------------------
 // Fakes. The db fake keeps a STATEFUL notification_state set (keys
 // 'device|activity|date') so re-run tests exercise the real dedup semantics:
 // INSERT ... ON CONFLICT DO NOTHING reports rowCount 0 on a hit, and the pass's
-// prune deletes keys older than (today − 2 days) exactly as the SQL would.
+// prune deletes keys older than (today − 2 days) exactly as the SQL would
+// (both statements' text is pinned in fakeDevicesSelect.js).
 //
 // The fake enforces the dedup and the prune cut-off itself, in JavaScript. So
 // these tests prove the job's logic around those statements (insert first,
@@ -30,27 +31,15 @@ function makeDetectorDb(rows, seedKeys = []) {
       // fakeDevicesSelect.js), and the accepted-send bookkeeping.
       const answered = answerDevicesSelect(rows, text, params) ?? answerTokenOk(rows, text, params, Date.now);
       if (answered) return answered;
-      if (text.startsWith('UPDATE devices SET apns_token = NULL')) {
+      const blanked = answerTokenBlank(rows, text, params); // token blanked, row kept (ADR-0010)
+      if (blanked) {
         deactivatedDevices.push(params[0]);
-        const row = rows.find((r) => r.device_id === params[0]);
-        if (row) row.apns_token = null; // token blanked, row kept (ADR-0010)
-        return { rows: [], rowCount: row ? 1 : 0 };
+        return blanked;
       }
       const recorded = answerNotificationInsert(state, text, params);
       if (recorded) return recorded;
-      if (text.startsWith('DELETE FROM notification_state')) {
-        // Mirror `bucket_date < $1::date - 2`.
-        const cutoff = new Date(Date.parse(`${params[0]}T00:00:00Z`) - 2 * 86400000)
-          .toISOString().slice(0, 10);
-        let rowCount = 0;
-        for (const key of [...state]) {
-          if (key.split('|')[2] < cutoff) {
-            state.delete(key);
-            rowCount += 1;
-          }
-        }
-        return { rows: [], rowCount };
-      }
+      const pruned = answerNotificationPrune(state, text, params);
+      if (pruned) return pruned;
       throw new Error(`fake db: unexpected query: ${text}`);
     },
   };
@@ -442,8 +431,9 @@ test('a non-stale send error counts one failure and stops that device\'s remaini
   const twoPerfectBuckets = [{ activityId: 'cycling', label: 'Cycling', displayMetrics: ['temp'],
     days: [perfectDay(0, 1, 4), perfectDay(1, 25, 28)] }];
   const sendAttempts = [];
+  const refusedRow = makeDevice();
   const { result: { stats } } = await withConsoleCaptured(() => runPass({
-    rows: [makeDevice()],
+    rows: [refusedRow],
     results: twoPerfectBuckets,
     nowIso: '2026-08-01T03:30:00Z',
     sendPush: async (pushToken, message) => {
@@ -455,6 +445,42 @@ test('a non-stale send error counts one failure and stops that device\'s remaini
   assert.equal(stats.failed, 1);
   assert.equal(stats.pushed, 0);
 });
+
+test('a refused push does not prove the token (token_last_ok_at stays unset)', async () => {
+  const refusedRow = makeDevice();
+  await withConsoleCaptured(() => runPass({
+    rows: [refusedRow],
+    results: PERFECT_BUCKET0,
+    nowIso: '2026-08-01T03:30:00Z',
+    sendPush: async (pushToken, message) => { throw apnsResponseError(400, 'BadTopic', { token: pushToken, message }); },
+  }));
+  assert.equal(refusedRow.token_last_ok_at ?? null, null);
+});
+
+// The stop applies to the whole device, not just the activity whose send failed.
+for (const [failureName, makeFailure] of [
+  ['a refused send', (pushToken, message) => apnsResponseError(400, 'BadTopic', { token: pushToken, message })],
+  ['a stale token', () => new StaleTokenError('gone')],
+]) {
+  test(`${failureName} on one activity stops the device's alerts for its other activities this pass`, async () => {
+    const device = makeDevice({
+      activities: [
+        { id: 'cycling', label: 'Cycling', displayMetrics: ['temp'], thresholds: { temp: { min: 15, max: 35, required: true } } },
+        { id: 'run', label: 'Running', displayMetrics: ['temp'], thresholds: { temp: { min: 10, max: 30, required: true } } },
+      ],
+    });
+    const results = [
+      { activityId: 'cycling', label: 'Cycling', displayMetrics: ['temp'], days: [perfectDay(0, 1, 4)] },
+      { activityId: 'run', label: 'Running', displayMetrics: ['temp'], days: [perfectDay(0, 2, 5)] },
+    ];
+    const sendAttempts = [];
+    await withConsoleCaptured(() => runPass({
+      rows: [device], results, nowIso: '2026-08-01T03:30:00Z',
+      sendPush: async (pushToken, message) => { sendAttempts.push(message.payload.activityId); throw makeFailure(pushToken, message); },
+    }));
+    assert.deepStrictEqual(sendAttempts, ['cycling']);
+  });
+}
 
 // --- quiet hours: no alert from 22:00 until 07:00 in the device's stored zone ---
 

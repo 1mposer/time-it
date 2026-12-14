@@ -37,7 +37,12 @@ final class HourlyWeatherFormattedTests: XCTestCase {
                                     moon: ["new moon"], dustAlert: false, seaWarning: false,
                                     darkness: 0, douglasScale: 0, swellHeight: 0, swellLength: 0, tide: 0)
         XCTAssertEqual(newMoon.formatted(for: "moon"), "New moon")
-        XCTAssertEqual(Fixtures.makeHour(index: 0).formatted(for: "moon"), "Waxing crescent")
+        // The provider quantises to quarters: "first quarter" is a real wire label.
+        let firstQuarter = HourlyWeather(index: 0, temp: 24, humidity: 40, visibility: 10, uV: 0,
+                                         windSpeed: 10, rainFall: 0, cloudCover: 15,
+                                         moon: ["first quarter"], dustAlert: false, seaWarning: false,
+                                         darkness: 0, douglasScale: 0, swellHeight: 0, swellLength: 0, tide: 0)
+        XCTAssertEqual(firstQuarter.formatted(for: "moon"), "First quarter")
         let none = HourlyWeather(index: 0, temp: 24, humidity: 40, visibility: 10, uV: 0,
                                  windSpeed: 10, rainFall: 0, cloudCover: 15,
                                  moon: [], dustAlert: false, seaWarning: false,
