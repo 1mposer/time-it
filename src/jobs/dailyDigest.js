@@ -22,6 +22,7 @@
 const { localDay, localHour, bucketDate, dateOnlyString, weekdayLabel } = require('../weather/timeBoundary');
 const { StaleTokenError } = require('../notifications/apns');
 const { rangeLabel, pushLabel, boundedBody } = require('./labels');
+const { dropRetiredReadings } = require('../weather/metricCatalog');
 const { readLimit } = require('../middleware/rateLimit');
 const { RECORD_NOTIFICATION_SQL } = require('./notificationState');
 
@@ -147,6 +148,11 @@ function createDailyDigestJob({
 
     for (const device of rows) {
       try {
+        // Drop retired readings from the stored Activities first; a device
+        // left with nothing to evaluate costs no weather read.
+        const evaluableActivities = dropRetiredReadings(device.activities);
+        if (evaluableActivities.length === 0) continue;
+
         const nowMs = now();
         const hour = localHour(nowMs, device.timezone);
         if (hour < DIGEST_START_HOUR || hour >= DIGEST_END_HOUR) continue;
@@ -174,8 +180,8 @@ function createDailyDigestJob({
         }
 
         const { forecastStart, timezone, hours } = await getWeather(device.home_lat, device.home_lon);
-        const results = evaluateAll(hours, device.activities);
-        const composed = composeDigest(results, device.activities, forecastStart, timezone);
+        const results = evaluateAll(hours, evaluableActivities);
+        const composed = composeDigest(results, evaluableActivities, forecastStart, timezone);
         if (!composed) continue;
         const { message, namedPerfectDates } = composed;
 

@@ -222,6 +222,23 @@ test('the detector alerts once per activity and pass, with one ledger row per da
   assert.equal((await readNotificationDates(deviceId)).length, 2);
 });
 
+test('a stored snapshot with the retired dust limit still alerts on its temperature limit (the jobs drop the dust reading)', async () => {
+  const deviceId = 'stored-dust-device';
+  const withDust = {
+    ...CYCLING_ACTIVITY,
+    displayMetrics: ['temp', 'dustAlert'],
+    thresholds: { ...CYCLING_ACTIVITY.thresholds, dustAlert: { type: 'flag', forbidTrue: true, required: true } },
+  };
+  await insertDeviceRow({ deviceId, activitiesJson: JSON.stringify([withDust]) });
+  const { sendPush, sentPushes } = makeRecordingPush();
+
+  const stats = await makeDetectorJob({ sendPush }).runDetectorPass();
+  assert.equal(stats.pushed, 1);
+  assert.equal(sentPushes.length, 1);
+  const { rows } = await db.query('SELECT activities FROM devices WHERE device_id = $1', [deviceId]);
+  assert.deepEqual(rows[0].activities, [withDust], 'the stored row is not rewritten');
+});
+
 test('the detector prunes ledger rows dated before today minus two days', async () => {
   // A dormant device: never selected, so the pass only prunes.
   const deviceId = 'ledger-device';

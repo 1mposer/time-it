@@ -24,6 +24,7 @@
 const { localHour, bucketDate } = require('../weather/timeBoundary');
 const { StaleTokenError } = require('../notifications/apns');
 const { hourLabel, rangeLabel, pushLabel } = require('./labels');
+const { dropRetiredReadings } = require('../weather/metricCatalog');
 const { readLimit } = require('../middleware/rateLimit');
 const { RECORD_NOTIFICATION_SQL } = require('./notificationState');
 
@@ -91,6 +92,11 @@ function createPerfectWindowDetectorJob({
 
     for (const device of rows) {
       try {
+        // Drop retired readings from the stored Activities first; a device
+        // left with nothing to evaluate costs no weather read.
+        const evaluableActivities = dropRetiredReadings(device.activities);
+        if (evaluableActivities.length === 0) continue;
+
         // Quiet hours: skipped before the budget claim, the weather read and
         // any insert, so no dedup key is consumed.
         const deviceHour = localHour(now(), device.timezone);
@@ -118,8 +124,8 @@ function createPerfectWindowDetectorJob({
         }
 
         const { forecastStart, timezone, hours } = await getWeather(device.home_lat, device.home_lon);
-        const results = evaluateAll(hours, device.activities);
-        const windowById = new Map(device.activities.map((a) => [a.id, a.window]));
+        const results = evaluateAll(hours, evaluableActivities);
+        const windowById = new Map(evaluableActivities.map((a) => [a.id, a.window]));
         const startMsBase = Date.parse(forecastStart);
         const nowMs = now();
 
