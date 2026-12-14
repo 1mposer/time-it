@@ -71,7 +71,7 @@ run_boot() {
   feedback_status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
     --request POST "${BASE_URL}/api/v1/feedback" \
     --header 'Content-Type: application/json' \
-    --data "{\"deviceId\":\"${device_id}\",\"message\":\"boot smoke\",\"appVersion\":\"ci\",\"build\":\"0\",\"iosVersion\":\"0\"}")
+    --data "{\"deviceId\":\"${device_id}\",\"message\":\"boot smoke\",\"appVersion\":\"ci\",\"build\":\"0\",\"iosVersion\":\"0\",\"kind\":\"suggestion\"}")
   [[ "${feedback_status}" == "204" ]] || fail "${boot_name}: POST /api/v1/feedback answered ${feedback_status}, expected 204"
   [[ "$(count_suggestions_for "${device_id}")" == "1" ]] || fail "${boot_name}: the feedback row is not in the database"
   echo "${boot_name}: feedback stored (204, 1 row)"

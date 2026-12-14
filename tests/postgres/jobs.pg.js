@@ -46,7 +46,7 @@ function forecastAtTemperature(temperature) {
 function makeRecordingPush({ failWith } = {}) {
   const sentPushes = [];
   async function sendPush(apnsToken, message) {
-    sentPushes.push({ apnsToken, type: message.payload.type, payload: message.payload });
+    sentPushes.push({ apnsToken, type: message.payload.type, payload: message.payload, body: message.body });
     if (failWith) await failWith();
   }
   return { sentPushes, sendPush };
@@ -199,18 +199,26 @@ test('the digest claims its marker, records the Perfect dates it named, and a se
   assert.equal((await readNotificationDates(deviceId)).length, 2);
 });
 
-test('the detector alerts once per day and activity: the insert returns rowCount 1, then 0', async () => {
+test('the detector alerts once per activity and pass, with one ledger row per day: the insert returns rowCount 1, then 0', async () => {
   const deviceId = 'detector-device';
   await insertDeviceRow({ deviceId });
   const { sendPush, sentPushes } = makeRecordingPush();
 
+  // Today and tomorrow are both new Perfect: one combined message, carrying
+  // today's date, with a ledger row for each of the two days.
   const firstStats = await makeDetectorJob({ sendPush }).runDetectorPass();
-  assert.equal(firstStats.pushed, 2);
-  assert.deepEqual(sentPushes.map((push) => push.payload.bucketDate), [TODAY_IN_DUBAI, TOMORROW_IN_DUBAI]);
+  assert.equal(firstStats.pushed, 1);
+  assert.equal(sentPushes.length, 1);
+  assert.equal(sentPushes[0].payload.bucketDate, TODAY_IN_DUBAI);
+  assert.match(sentPushes[0].body, / · Tomorrow /);
+  assert.deepEqual(await readNotificationDates(deviceId), [
+    { activity_id: 'cycling', bucket_date: TODAY_IN_DUBAI },
+    { activity_id: 'cycling', bucket_date: TOMORROW_IN_DUBAI },
+  ]);
 
   const secondStats = await makeDetectorJob({ sendPush }).runDetectorPass();
   assert.equal(secondStats.pushed, 0);
-  assert.equal(sentPushes.length, 2);
+  assert.equal(sentPushes.length, 1);
   assert.equal((await readNotificationDates(deviceId)).length, 2);
 });
 
