@@ -15,6 +15,7 @@ source:
   - Owner's phone, 2026-12-04 (two alerts together at 8 PM, on the first hourly pass after notifications were turned on)
   - PR-077 (this part was left out of the 2026-12-09 ruling and split off when that item closed)
   - Owner, 2026-12-14: approved to build on branch lane/server-batch-2 (merge needs his word afterwards)
+  - 2026-12-14: built on the local branch lane/server-batch-2 and reviewed by a second agent (ROADMAP item 27 holds the status); awaiting the owner's word to push and merge
 summary: |
   When notifications are turned on for the first time and an Activity is Perfect both today and tomorrow, the first hourly pass can send two alerts together for that Activity: one for today's window and one for tomorrow's. Seen on the owner's phone on 2026-12-04. The alerts-for-news rule (ROADMAP item 24) does not change this, because the digest has not yet named either day for a phone that has only just registered. It happens once per phone each time notifications are turned on, and only outside the morning digest's hours and the quiet hours: in the morning the digest goes first and names both days.
 proposal: |

@@ -16,6 +16,7 @@ source:
   - fresh-eyes notes 2, 3, 5, 8 (build 8) and b9-03 / b9-08 (build 9)
   - fresh-eyes spec row 21 (glyph only shipped) and Map A
   - Owner, 2026-12-14 ruled the shape: "A Location screen that opens from the top line of the main screen." Being drawn in the design file
+  - 2026-12-14: drawn, judged and measured; awaiting the owner's picks (FIGMA.md §16 holds the gate state)
 summary: |
   The owner never knows where the app's location is set (current fix, a picked city,
   or nothing) or whether they need to act. Settings' Home row, "Use current location",
