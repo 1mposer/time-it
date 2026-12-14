@@ -19,16 +19,20 @@ source:
   - 2026-12-14: read-only groundwork done. In the code, Theme.swift holds 22 colours with a green tint and 3 greens for the Perfect rating; outside it are the two asset colours (accent, dark launch background) and two raw values; one test file (ThemeTokensTests.swift) pins the values
   - Owner, 2026-12-14 (afternoon), four answers. Which green goes: no option picked; "All the greens in the pills or the score or on the metrics do NOT change, those are greens that are playing a roll of informing the user about the weather. The green that I am referring too is the tint green theme that is on the containers, the symbols, the buttons. I do not want this app to have a tint green theme, it should be dark mode with shallow light to give depth to the app." Main buttons and selected controls: "The blue of iOS, as in the reference". Ground: "Pure black, as in the reference", note: "Pure black is fine, depth with some light in the background couldnt hurt." This supersedes his earlier design rule of no pure black in dark. Light appearance: "Keep light. Remove its green in the same way", note: "The light is great all over, only issue being the green tint that is still in the activity creation wizard and the settings. (green tiny symbols may be lurking around in the app, find them and include them in the rework)"
   - 2026-12-14: design round started
+  - Owner, 2026-12-14 (late afternoon), four answers. Depth light: "Option 3: light on the cards and a weak light behind them", with the note: "Option 3 for the main screen dashboard and for the activity page i choose option 2 but tone down the light in the background a touch." Dark screens: approved, "Yes, correct", with the note: "the activity creation's blue is too bright and loud, turn it down a down." Light screens: approved, "Yes, correct". Instruction: "for these new screens, please go to these two pages and remove the stale old UI and replace it with the new design." (the two Screens pages of the design file)
 summary: |
   The owner does not like the green used across the app. He pasted an older dark design with no green (including the Activity creation screen) at the bottom of the "Mess around" page of the design file.
 proposal: |
+  Approved 2026-12-14 with three edits (Location title, Activity page light, quieter blue in Activity creation); the edits are being drawn, then the screens go to the Screens pages of the design file; code work waits for that and for the second update.
   Scope narrowed by the owner's answers of 2026-12-14: only the tint green goes; the greens that inform about the weather stay. Change the tint green in the app to the pure dark look: symbols, icons, text, buttons, backgrounds, the whole lot, including the Activity creation screen. It gets its own design session first (frames precede code, ADR-0008), using the pasted design as the reference. Up next: the start condition (the first update, version 1.0.1, merged into main) was met on 2026-12-14.
 acceptance: |
   - the tint green is gone from containers, symbols and buttons, in dark and in light (the greens that carry weather meaning, in pills, score and metrics, stay); small green symbols found anywhere in the app are included
   - the owner approves the new frames
   - the Activity creation screen follows the same look
-decision_needed: |
-  Asked 2026-12-14: which depth light (on the cards only, behind the cards only, or both with a weaker light behind), and his check of the drawn dark and light screens (Figma section 969:25005 on "Mess around").
+  - depth light on every dark screen except the Activity page: light on the cards plus a weak light behind them
+  - depth light on the Activity page: flat cards over a background light, toned down a touch
+  - the blue of the dark Activity creation screens is quieter than the iOS blue on the main screen (his words: too bright and loud)
+decision_needed: null
 links:
   - docs/issues/ROADMAP.md (item 29)
   - docs/design/FIGMA.md
