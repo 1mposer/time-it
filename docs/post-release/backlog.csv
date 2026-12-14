@@ -78,3 +78,5 @@ PR-077,The same Perfect window is announced up to three times (alert and daily d
 PR-078,One main-screen test can crash the unit test run (its stand-in server is not safe for two requests at once),Backlog,Low,not done,Bug,Build,Yaas,S,2026-12-05,1.0 (13),,
 PR-079,A phone that has just turned notifications on can get two alerts at once,In progress,Low,done,Enhancement,Notifications,Yaas,S,2026-12-05,1.0 (13),,
 PR-080,Finish the Daily Report wording in the two places people still see the word digest,In progress,High,not done,Polish,Notifications,Yaas,S,2026-12-11,1.0 (13),,
+PR-081,Pure dark look: no green anywhere in the app,Scheduled,Critical,done,Enhancement,Dashboard,Yaas,L,2026-12-14,1.0 (13),,
+PR-082,"Main screen buttons share one glass style, and the information button moves into Settings",Backlog,Medium,done,Polish,Dashboard,Yaas,S,2026-12-14,1.0 (13),,

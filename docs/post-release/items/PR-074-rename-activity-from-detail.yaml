@@ -14,6 +14,7 @@ source:
   - Owner note during the phone checks of build 13, 2026-12-03 ("make it so i can rename the activity from the detailed activity page")
   - Owner, 2026-12-14: second-update design approved with changes; code being built on branch lane/second-update (not merged)
   - 2026-12-14: code built on the local branch lane/second-update (ROADMAP item 26 holds the status); awaiting the owner's check of the built screens
+  - Owner, 2026-12-14: "Yes, correct" to the built design; stays unmerged until 1.0.1 is uploaded
 summary: |
   An Activity's name cannot be changed from its detail page. The owner wanted to rename one there while testing and could not.
 proposal: |

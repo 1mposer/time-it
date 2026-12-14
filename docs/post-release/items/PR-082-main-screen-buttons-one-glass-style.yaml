@@ -1,0 +1,27 @@
+id: PR-082
+title: Main screen buttons share one glass style, and the information button moves into Settings
+type: Polish
+priority: Medium
+status: Backlog
+triaged: yes
+area: Dashboard
+owner: Yaas
+effort: S
+reported: 2026-12-14
+found_in: 1.0 (13)
+fixed_in: null
+issue: null
+source:
+  - Owner, 2026-12-14: "on the dark and dark mode view, the add button and the information button are different. The information button, and all buttons, should share the liquid glass theme like the add button."
+  - Owner, 2026-12-14: "The information icon should be in the settings and not here anyways."
+summary: |
+  On the main screen the add button and the information button look different. The owner wants every button to share the liquid glass look of the add button, and the information button does not belong on the main screen.
+proposal: |
+  Give every main-screen button the add button's glass style, and move the information button into Settings. The design edit is being drawn in the same Figma container as the round-2 edits ("Final v2 · round 2 · owner edits 14 Dec" on the "Mess around" page); the code follows with the Settings redesign (PR-076).
+acceptance: |
+  - all main-screen buttons share one glass style, in light and dark
+  - the information button is gone from the main screen and reachable from Settings
+decision_needed: null
+links:
+  - docs/post-release/items/PR-076-settings-screen-layout.yaml
+  - docs/design/FIGMA.md

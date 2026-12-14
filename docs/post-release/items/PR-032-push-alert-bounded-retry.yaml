@@ -15,6 +15,7 @@ source:
   - ship gate ruling R-10 (ACCEPT; one bounded retry post-1.0)
   - Owner, 2026-12-14: approved to build on branch lane/server-batch-2 (merge needs his word afterwards)
   - 2026-12-14: built on the local branch lane/server-batch-2 and reviewed by a second agent (ROADMAP item 27 holds the status); awaiting the owner's word to push and merge
+  - Owner, 2026-12-14: "Yes. Push, and merge when all checks pass" — pushed as pull request #77; ROADMAP item 27 holds the status
 summary: |
   The alert is recorded before it is sent so a crash causes a missed alert, never a duplicate. A transient send failure is the same class, so the alert is lost for that window.
 proposal: |

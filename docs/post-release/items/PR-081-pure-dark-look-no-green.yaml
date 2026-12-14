@@ -1,0 +1,29 @@
+id: PR-081
+title: Pure dark look: no green anywhere in the app
+type: Enhancement
+priority: Critical
+status: Scheduled
+triaged: yes
+area: Dashboard
+owner: Yaas
+effort: L
+reported: 2026-12-14
+found_in: 1.0 (13)
+fixed_in: null
+issue: null
+source:
+  - Owner, 2026-12-14: "I do not like the green that is used anywhere in the app, on figma/mess around page at the bottom, I have copied and pasted an old design we had where it was dark mode with no green (including the activity creation screen). This will need its own session after v1.0.1 is merged with main."
+  - Owner, 2026-12-14: "post merging, we are changing all the green to pure dark mode, this incudes symbols, icons, text, buttons, background... the whole lot."
+  - Owner, 2026-12-14: "I added a critical backlog item that needs to be triaged and addressed after we complete this pass and merge. Add it to the product backlog as up-next"
+summary: |
+  The owner does not like the green used across the app. He pasted an older dark design with no green (including the Activity creation screen) at the bottom of the "Mess around" page of the design file.
+proposal: |
+  Change every green in the app to the pure dark look: symbols, icons, text, buttons, backgrounds, the whole lot, including the Activity creation screen. It gets its own design session first (frames precede code, ADR-0008), using the pasted design as the reference. Up next: the start condition (the first update, version 1.0.1, merged into main) was met on 2026-12-14.
+acceptance: |
+  - the owner approves the new frames
+  - no green remains in the app, in any screen or state
+  - the Activity creation screen follows the same look
+decision_needed: null
+links:
+  - docs/issues/ROADMAP.md (item 29)
+  - docs/design/FIGMA.md
