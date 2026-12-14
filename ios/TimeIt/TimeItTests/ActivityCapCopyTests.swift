@@ -16,4 +16,12 @@ final class ActivityCapCopyTests: XCTestCase {
         // Deliberate value pin: owner ruling 49
         XCTAssertEqual(ActivityCapCopy.alertMessage, "Delete one to add another.")
     }
+
+    /// The words inside the main screen's add capsule below the cap (and the
+    /// first-launch capsule). The UI test
+    /// `testGhostAddCardIsVisibleAfterCardsAndOpensTheWizard` shows them on screen.
+    func testTheAddControlSaysAddActivity() {
+        // Deliberate value pin: owner ruling 59
+        XCTAssertEqual(AddActivityCopy.buttonTitle, "Add Activity")
+    }
 }

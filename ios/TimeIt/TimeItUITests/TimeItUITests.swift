@@ -370,10 +370,13 @@ final class TimeItUITests: XCTestCase {
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
         app.swipeUp()
         XCTAssertTrue(addCard.waitForExistence(timeout: 5), "ghost add-card renders after the card list")
-        // POLISH item 3: a single "+" — no words on screen, still named for
-        // VoiceOver, still the HIG 44pt target.
+        // Owner ruling 59: the "+" and the words "Add Activity" on one
+        // capsule — named the same for VoiceOver, still the HIG 44pt target.
         XCTAssertEqual(addCard.label, "Add Activity")
-        XCTAssertFalse(addCard.staticTexts["Add Activity"].exists, "the slot shows the glyph alone")
+        // The words make it a capsule well over twice as wide as it is tall;
+        // the old glyph-only round button was exactly as wide as tall.
+        XCTAssertGreaterThan(addCard.frame.width, 2 * addCard.frame.height,
+                             "the add button carries the words, not the glyph alone")
         XCTAssertGreaterThanOrEqual(addCard.frame.height, 44)
         XCTAssertGreaterThanOrEqual(addCard.frame.width, 44)
         addCard.tap()
@@ -1941,7 +1944,7 @@ final class TimeItUITests: XCTestCase {
                       "the one-time callout sits above the card list")
         // The hyphen is dropped in UI copy only — docs keep "Perfect-window
         // alert".
-        XCTAssertTrue(app.staticTexts["Get a morning digest + Perfect window alerts"].exists)
+        XCTAssertTrue(app.staticTexts["Get a morning report + Perfect window alerts"].exists)
 
         callout.tap()
 
@@ -1960,7 +1963,7 @@ final class TimeItUITests: XCTestCase {
                       "the ✕ folds the callout away")
         let bell = app.buttons["pushCallout.bell"]
         XCTAssertTrue(bell.waitForExistence(timeout: 2), "it rests as the glass bell")
-        XCTAssertEqual(bell.label, "Get a morning digest + Perfect window alerts",
+        XCTAssertEqual(bell.label, "Get a morning report + Perfect window alerts",
                        "VoiceOver hears the whole offer from the bell")
 
         // Relaunch WITHOUT UITEST_RESET: the resting state is remembered.

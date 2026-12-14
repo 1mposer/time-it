@@ -104,7 +104,7 @@ struct HoursOverRow: View {
             }
             .padding(RethinkLayout.inset)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.detailContainer, in: shape)
+            .background(Theme.detailSurface, in: shape)
             .overlay(shape.strokeBorder(Theme.perfectGreen, lineWidth: Layout.pressedBorder)
                 .opacity(pressed ? 1 : 0))
             .contentShape(shape)
@@ -167,7 +167,7 @@ struct ComingDaysCard: View {
         }
         .padding(RethinkLayout.inset)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.detailContainer, in: RethinkLayout.shape())
+        .background(Theme.detailSurface, in: RethinkLayout.shape())
         .cardLift(cornerRadius: RethinkLayout.outerRadius)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("detail.comingDays")

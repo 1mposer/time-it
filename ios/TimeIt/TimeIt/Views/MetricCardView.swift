@@ -91,9 +91,10 @@ struct MetricCardView: View {
         }
         .padding(.horizontal, Theme.Detail.metricInset)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        // The detail's container green (POLISH item 4) — this card only
-        // ever renders on the detail.
-        .background(Theme.detailContainer)
+        // The detail's container surface (`detailSurface`: the card white in
+        // light, the POLISH item 4 green in dark) — this card only ever
+        // renders on the detail.
+        .background(Theme.detailSurface)
         .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.lg, style: .continuous))
         .cardLift(cornerRadius: Theme.Radius.lg)
         .accessibilityElement(children: .ignore)
