@@ -18,6 +18,7 @@ Anything marked **(confirm against the hosting dashboard)** is a step whose exac
 - The service runs **one replica**. That is set in the dashboard, not in `railway.json`, and must stay at one: two copies would send duplicate pushes.
 - **"Wait for CI"** is a dashboard switch, not part of `railway.json`. It is **on** (as of 2026-12-02): Railway deploys a push only after the GitHub test run passes, and a push whose tests fail never deploys.
 - The server's Node version is pinned to 22.x in `package.json` (`engines`), so Railway builds on the same major version CI tests.
+- A stop signal (a deploy or restart) lets a job tick that is already running finish, for up to `SHUTDOWN_DRAIN_SECONDS` (default 30). Railway only waits as long as the service's draining time (`RAILWAY_DEPLOYMENT_DRAINING_SECONDS`, 0 by default), so that variable must be set to at least the same number of seconds in the dashboard for the wait to take effect; unset, the process is stopped at once, as before.
 - A deploy restarts the process. That empties the in-memory weather cache and resets the in-memory rate-limit counts. Both refill on their own.
 
 ## 2. Undo a bad deploy
