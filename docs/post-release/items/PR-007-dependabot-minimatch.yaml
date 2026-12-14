@@ -2,16 +2,18 @@ id: PR-007
 title: Dependabot alert — minimatch via nodemon (dev-only)
 type: Bug
 priority: Low
-status: Backlog
+status: Done
+triaged: yes
 area: Build
 owner: Yaas
 effort: S
 reported: 2026-11-11
 found_in: 1.0 (10)
-fixed_in: null
+fixed_in: server 2026-12-14
 issue: https://github.com/1mposer/time-it/issues/43
 source:
   - lane LOCKDOWN report; Dependabot alert #13
+  - Owner, 2026-12-14: merged to main (commit e0fb8d8)
 summary: |
   The one alert left after npm audit fix is minimatch reached through nodemon, a dev
   dependency; the fix is a breaking nodemon downgrade or a replacement.

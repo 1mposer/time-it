@@ -2,7 +2,8 @@ id: PR-001
 title: Location picker never tells you where you are set or what to do
 type: Enhancement
 priority: High
-status: Needs decision
+status: In progress
+triaged: yes
 area: Location
 owner: Yaas
 effort: M
@@ -14,6 +15,7 @@ source:
   - owner, 2026-11-12 ("has always confused me")
   - fresh-eyes notes 2, 3, 5, 8 (build 8) and b9-03 / b9-08 (build 9)
   - fresh-eyes spec row 21 (glyph only shipped) and Map A
+  - Owner, 2026-12-14 ruled the shape: "A Location screen that opens from the top line of the main screen." Being drawn in the design file
 summary: |
   The owner never knows where the app's location is set (current fix, a picked city,
   or nothing) or whether they need to act. Settings' Home row, "Use current location",
@@ -23,13 +25,12 @@ proposal: |
   current location — Dubai" / "Home set to Paris" / "No location: allow access or pick a
   city"), with the one action that changes it. The dashboard header's location line
   links to it. Map A in the spec is the state machine; every state gets a sentence.
+  Ruled 2026-12-14: a dedicated Location screen, opened from the top line of the main screen (not a redesign of the Settings Home section). Frames come first (ADR-0008); drawn together with PR-076 as one design pass.
 acceptance: |
   - every Map A state renders a sentence naming the source and the next action
   - "Use current location" cannot silently drop a picked city (shipped in FIXES, keep)
   - a UI test walks denied → picked → current and reads the sentence each time
-decision_needed: |
-  Owner to rule the shape: a redesigned Settings Home section, or a dedicated Location
-  screen reached from the header. Needs a frame (ADR-0008) or the mini-edits lane.
+decision_needed: null
 links:
   - docs/issues/current/implement-spec-fresh-eyes-ux.md
   - https://github.com/1mposer/time-it/issues/17

@@ -2,17 +2,19 @@ id: PR-008
 title: Rate limit on POST /api/v1/rating (lane THROTTLE)
 type: Enhancement
 priority: Medium
-status: Scheduled
+status: Done
+triaged: yes
 area: Server
 owner: Yaas
 effort: S
 reported: 2026-11-11
 found_in: 1.0 (10)
-fixed_in: null
+fixed_in: 1.0 (13)
 issue: null
 source:
   - build-10 lane plan, lane THROTTLE — owner: "later"
   - ship gate (owner rulings 2026-11-17/18) — promoted into 1.0, ROADMAP item 23
+  - Owner, 2026-12-14: confirmed shipped (limits live since 2026-11-18, enforcing since 2026-12-04); marked Done
 summary: |
   The rating route has no per-client ceiling; the feedback route's 20-per-24h pattern is
   the mold. 2026-11-18: this lane and the devices-route limit are both in 1.0 under
