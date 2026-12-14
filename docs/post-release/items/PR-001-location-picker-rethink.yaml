@@ -18,6 +18,7 @@ source:
   - Owner, 2026-12-14 ruled the shape: "A Location screen that opens from the top line of the main screen." Being drawn in the design file
   - 2026-12-14: drawn, judged and measured; awaiting the owner's picks (FIGMA.md §16 holds the gate state)
   - Owner, 2026-12-14: tap on the town name "Keep both. First tap shows the name, next tap opens Location"; Location screen "Approve with changes" (SF Symbols only, no new colours, words as cues beside the icon, e.g. "Location: Dubai"); edits being drawn
+  - 2026-12-14: owner's edits drawn in "Final v2 · round 2 · owner edits 14 Dec"; awaiting owner (asked 2026-12-14): his check of the drawn changes (FIGMA.md §16 holds the gate state)
 summary: |
   The owner never knows where the app's location is set (current fix, a picked city,
   or nothing) or whether they need to act. Settings' Home row, "Use current location",

@@ -21,7 +21,7 @@ proposal: |
   Look up the name of the place for the phone's location and show it at the top, the same way a hand-picked city is shown. Keep "CURRENT LOCATION" as the fallback while the name is unknown or the lookup fails.
   Approved design (owner, 2026-12-14): the town only, cut after two lines. In his words: "On tap, a long name reveals and then de-reveals after 5 seconds or if another tap happens."
   Tap behaviour (owner, 2026-12-14): the first tap shows the name, the next tap opens the Location screen (PR-001).
-  Privacy line approved by the owner on 2026-12-14 and recorded in ADR-0010; the published page is not changed until he says to publish.
+  Privacy line approved by the owner on 2026-12-14 and recorded in ADR-0010; the published page is not changed until he says to publish. The line sits on a branch of the policy site, not published. Awaiting owner (asked 2026-12-14): his word to publish, and whether the page's list of who else handles data should also name the town lookup under Apple.
 acceptance: |
   - with location allowed, the top of the main screen shows the town's name within a few seconds
   - while the name is unknown, or when the lookup fails, it still reads "CURRENT LOCATION"

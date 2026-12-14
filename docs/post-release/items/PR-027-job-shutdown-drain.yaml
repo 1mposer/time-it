@@ -17,6 +17,7 @@ source:
   - Owner, 2026-12-14: approved to build on branch lane/server-batch-2 (merge needs his word afterwards)
   - 2026-12-14: built on the local branch lane/server-batch-2 and reviewed by a second agent (ROADMAP item 27 holds the status); awaiting the owner's word to push and merge
   - Owner, 2026-12-14: "Yes. Push, and merge when all checks pass" — pushed as pull request #77; ROADMAP item 27 holds the status
+  - 2026-12-14: the code is live; its effect waits on the owner setting Railway's deploy drain time to 30 seconds (the default is 0)
 summary: |
   A restart during a push pass can cut it short. Claim-before-send already turns a cut into a missed send, never a duplicate.
 proposal: |

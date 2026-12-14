@@ -14,13 +14,15 @@ issue: null
 source:
   - Owner, 2026-12-14: "on the dark and dark mode view, the add button and the information button are different. The information button, and all buttons, should share the liquid glass theme like the add button."
   - Owner, 2026-12-14: "The information icon should be in the settings and not here anyways."
+  - 2026-12-14: owner's edits drawn; awaiting owner (asked 2026-12-14): his check of the drawn changes (FIGMA.md §16 holds the gate state)
+  - 2026-12-14: the information button he asked to move into Settings does not exist in the app: the code removed it on 2026-11-18 with the test-build menu, and its two feedback rows already live in Settings. The drawing was older than the app
 summary: |
   On the main screen the add button and the information button look different. The owner wants every button to share the liquid glass look of the add button, and the information button does not belong on the main screen.
 proposal: |
   Give every main-screen button the add button's glass style, and move the information button into Settings. The design edit is being drawn in the same Figma container as the round-2 edits ("Final v2 · round 2 · owner edits 14 Dec" on the "Mess around" page); the code follows with the Settings redesign (PR-076).
 acceptance: |
   - all main-screen buttons share one glass style, in light and dark
-  - the information button is gone from the main screen and reachable from Settings
+  - the information button is not on the main screen (already true: the code removed it on 2026-11-18)
 decision_needed: null
 links:
   - docs/post-release/items/PR-076-settings-screen-layout.yaml

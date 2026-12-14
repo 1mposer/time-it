@@ -15,6 +15,8 @@ source:
   - Owner, 2026-12-14: "I do not like the green that is used anywhere in the app, on figma/mess around page at the bottom, I have copied and pasted an old design we had where it was dark mode with no green (including the activity creation screen). This will need its own session after v1.0.1 is merged with main."
   - Owner, 2026-12-14: "post merging, we are changing all the green to pure dark mode, this incudes symbols, icons, text, buttons, background... the whole lot."
   - Owner, 2026-12-14: "I added a critical backlog item that needs to be triaged and addressed after we complete this pass and merge. Add it to the product backlog as up-next"
+  - Owner, 2026-12-14: named his reference, the frame 957:24202 on "Mess around": nine dark screens (main screen and Activity page), black page, neutral grey cards, iOS blue for main and selected controls, green kept for the Perfect rating; it holds no Activity creation screen and no light screen
+  - 2026-12-14: read-only groundwork done. In the code, Theme.swift holds 22 colours with a green tint and 3 greens for the Perfect rating; outside it are the two asset colours (accent, dark launch background) and two raw values; one test file (ThemeTokensTests.swift) pins the values
 summary: |
   The owner does not like the green used across the app. He pasted an older dark design with no green (including the Activity creation screen) at the bottom of the "Mess around" page of the design file.
 proposal: |
@@ -23,7 +25,13 @@ acceptance: |
   - the owner approves the new frames
   - no green remains in the app, in any screen or state
   - the Activity creation screen follows the same look
-decision_needed: null
+decision_needed: |
+  Awaiting owner (asked 2026-12-14), four questions:
+  - which green goes away: the tint only, or the Perfect rating's green too
+  - the colour of main buttons and selected controls
+  - pure black or a very dark grey (his earlier design rule said no pure black in dark)
+  - whether the light appearance stays
+  Drawing starts after his answers and after his check of design round 2 (FIGMA.md §16).
 links:
   - docs/issues/ROADMAP.md (item 29)
   - docs/design/FIGMA.md
