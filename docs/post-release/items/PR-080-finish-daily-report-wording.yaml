@@ -18,6 +18,7 @@ summary: |
   The daily notification is now called a report. The server's notification title reads "Daily Report" since 2026-12-11. Two places people see still use the old word. In the released app (1.0, build 13) the main screen's notification prompt reads "Get a morning digest + Perfect window alerts". On the App Store, the screenshot of the notification shows the old title "Daily Digest". The search found no other user-visible "digest" in the app, the store text or the site.
 proposal: |
   - Ship the prompt change with the first update (ROADMAP item 25, which holds its status). The change is already on that update's branch.
+  - In Settings, the line under the Notifications switch still says "A morning summary of your best hours…", while the main screen's prompt says "morning report". Make them agree when the Settings screen is rebuilt (PR-076).
   - Re-take the store screenshot of the notification so it shows "Daily Report", and upload it with the first update's submission.
   - Open the design file and check the main screen's notification prompt. If it still says "digest", change it to "morning report" (the design file holds design truth, ADR-0008).
   - Left as they are, on purpose: internal names. The job's file and function names, the push payload type `dailyDigest`, the `last_digest_date` column, log lines and the term "Digest" in CONTEXT.md stay. Old decision records and design notes keep the old word as history.

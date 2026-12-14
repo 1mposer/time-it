@@ -2,7 +2,7 @@ id: PR-081
 title: Pure dark look: no green anywhere in the app
 type: Enhancement
 priority: Critical
-status: Scheduled
+status: In progress
 triaged: yes
 area: Dashboard
 owner: Yaas
@@ -17,21 +17,17 @@ source:
   - Owner, 2026-12-14: "I added a critical backlog item that needs to be triaged and addressed after we complete this pass and merge. Add it to the product backlog as up-next"
   - Owner, 2026-12-14: named his reference, the frame 957:24202 on "Mess around": nine dark screens (main screen and Activity page), black page, neutral grey cards, iOS blue for main and selected controls, green kept for the Perfect rating; it holds no Activity creation screen and no light screen
   - 2026-12-14: read-only groundwork done. In the code, Theme.swift holds 22 colours with a green tint and 3 greens for the Perfect rating; outside it are the two asset colours (accent, dark launch background) and two raw values; one test file (ThemeTokensTests.swift) pins the values
+  - Owner, 2026-12-14 (afternoon), four answers. Which green goes: no option picked; "All the greens in the pills or the score or on the metrics do NOT change, those are greens that are playing a roll of informing the user about the weather. The green that I am referring too is the tint green theme that is on the containers, the symbols, the buttons. I do not want this app to have a tint green theme, it should be dark mode with shallow light to give depth to the app." Main buttons and selected controls: "The blue of iOS, as in the reference". Ground: "Pure black, as in the reference", note: "Pure black is fine, depth with some light in the background couldnt hurt." This supersedes his earlier design rule of no pure black in dark. Light appearance: "Keep light. Remove its green in the same way", note: "The light is great all over, only issue being the green tint that is still in the activity creation wizard and the settings. (green tiny symbols may be lurking around in the app, find them and include them in the rework)"
+  - 2026-12-14: design round started
 summary: |
   The owner does not like the green used across the app. He pasted an older dark design with no green (including the Activity creation screen) at the bottom of the "Mess around" page of the design file.
 proposal: |
-  Change every green in the app to the pure dark look: symbols, icons, text, buttons, backgrounds, the whole lot, including the Activity creation screen. It gets its own design session first (frames precede code, ADR-0008), using the pasted design as the reference. Up next: the start condition (the first update, version 1.0.1, merged into main) was met on 2026-12-14.
+  Scope narrowed by the owner's answers of 2026-12-14: only the tint green goes; the greens that inform about the weather stay. Change the tint green in the app to the pure dark look: symbols, icons, text, buttons, backgrounds, the whole lot, including the Activity creation screen. It gets its own design session first (frames precede code, ADR-0008), using the pasted design as the reference. Up next: the start condition (the first update, version 1.0.1, merged into main) was met on 2026-12-14.
 acceptance: |
+  - the tint green is gone from containers, symbols and buttons, in dark and in light (the greens that carry weather meaning, in pills, score and metrics, stay); small green symbols found anywhere in the app are included
   - the owner approves the new frames
-  - no green remains in the app, in any screen or state
   - the Activity creation screen follows the same look
-decision_needed: |
-  Awaiting owner (asked 2026-12-14), four questions:
-  - which green goes away: the tint only, or the Perfect rating's green too
-  - the colour of main buttons and selected controls
-  - pure black or a very dark grey (his earlier design rule said no pure black in dark)
-  - whether the light appearance stays
-  Drawing starts after his answers and after his check of design round 2 (FIGMA.md §16).
+decision_needed: null
 links:
   - docs/issues/ROADMAP.md (item 29)
   - docs/design/FIGMA.md
