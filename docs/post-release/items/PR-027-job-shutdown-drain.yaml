@@ -2,7 +2,8 @@ id: PR-027
 title: Let in-flight push passes finish on a service restart
 type: Enhancement
 priority: Low
-status: Backlog
+status: In progress
+triaged: yes
 area: Server
 owner: Yaas
 effort: S
@@ -13,6 +14,10 @@ issue: https://github.com/1mposer/time-it/issues/56
 source:
   - ship gate ruling R-08 (SIGTERM drain left for post-1.0)
   - ship gate S-12 remainder
+  - Owner, 2026-12-14: approved to build on branch lane/server-batch-2 (merge needs his word afterwards)
+  - 2026-12-14: built on the local branch lane/server-batch-2 and reviewed by a second agent (ROADMAP item 27 holds the status); awaiting the owner's word to push and merge
+  - Owner, 2026-12-14: "Yes. Push, and merge when all checks pass" — pushed as pull request #77; ROADMAP item 27 holds the status
+  - 2026-12-14: the code is live; its effect waits on the owner setting Railway's deploy drain time to 30 seconds (the default is 0)
 summary: |
   A restart during a push pass can cut it short. Claim-before-send already turns a cut into a missed send, never a duplicate.
 proposal: |
@@ -20,3 +25,5 @@ proposal: |
 acceptance: |
   - a restart during a pass lets it finish or stops cleanly with no duplicate sends
 decision_needed: null
+links:
+  - docs/issues/ROADMAP.md (item 27)

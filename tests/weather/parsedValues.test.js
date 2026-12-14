@@ -33,7 +33,6 @@ test('every hourly metric is parsed from its own provider field, value by value'
     visibility: 9.2,     // .visibility
     moon: ['last quarter'], // daily.data[0].astro.moon.phase for 2026-06-10
     uV: 7,               // .uv_index
-    dustAlert: false,
     ...PLACEHOLDERS,
   });
 
@@ -46,7 +45,6 @@ test('every hourly metric is parsed from its own provider field, value by value'
     visibility: 12.5,
     moon: ['last quarter'],
     uV: 0,               // uv_index null at 22:00, after the 19:06 sunset: night UV is 0
-    dustAlert: false,
     ...PLACEHOLDERS,
   });
 
@@ -59,7 +57,6 @@ test('every hourly metric is parsed from its own provider field, value by value'
     visibility: 14.8,
     moon: ['new moon'],  // daily.data[1] for 2026-06-11
     uV: null,            // uv_index absent at noon, in full daylight: unknown, not 0
-    dustAlert: false,
     ...PLACEHOLDERS,
   });
 });

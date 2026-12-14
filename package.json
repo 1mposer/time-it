@@ -10,7 +10,8 @@
     "start": "node app.js",
     "dev": "node --watch app.js",
     "test": "node --test",
-    "cli": "node cli.js"
+    "cli": "node cli.js",
+    "test:pg": "node --test --test-concurrency=1 tests/postgres/*.pg.js"
   },
   "dependencies": {
     "@typesafe-ai/sdk": "0.6.0",

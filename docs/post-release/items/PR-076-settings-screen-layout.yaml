@@ -2,7 +2,8 @@ id: PR-076
 title: Settings screen — tidy the layout
 type: Polish
 priority: High
-status: Needs decision
+status: In progress
+triaged: yes
 area: Settings
 owner: Yaas
 effort: M
@@ -12,15 +13,23 @@ fixed_in: null
 issue: null
 source:
   - Owner note while reviewing the light screens for the store, 2026-12-04 ("The settings view is a mess but this is for the product backlog. document it.")
+  - Owner, 2026-12-14: wants two new groupings of the current rows and will select one; in his words "I would like the setting screen to look like claude's phone setting page." He supplied a screenshot as inspiration. Being drawn in the design file
+  - 2026-12-14: drawn, judged and measured; awaiting the owner's picks (FIGMA.md §16 holds the gate state)
+  - Owner, 2026-12-14: "Option B: all settings on one page"; "Yes, one Home row" ("Contain modules in one home row rather than bombarding with information. 0 descriptive sentences should be present unless critically necessary."); edits being drawn
+  - 2026-12-14: owner's edits drawn in "Final v2 · round 2 · owner edits 14 Dec"
+  - Owner, 2026-12-14 (afternoon): Settings screen as drawn "Yes, correct": approved. He also asked: "Should we redeclare to apple where in the app are the policies and credits?" Answer: no new declaration (Apple holds the privacy policy as a web address, which does not change); the App Review notes name where "Delete my data" sits, so that sentence is updated in the update that ships this screen
+  - 2026-12-14 (evening): the approved Settings design is on the Screens pages (FIGMA.md §16); code pending
 summary: |
   The owner finds the Settings screen messy. He did not say which parts; the screen today stacks Home location, Notifications with its explanation line, Units, Appearance and About (version, the two feedback rows, the weather credit, Privacy Policy, the location note and "Delete my data").
 proposal: |
   Go through the Settings screen with the owner, write down what bothers him (grouping, spacing, wording, order), agree a cleaner arrangement in the design file, then rebuild the screen to match.
+  Ruled 2026-12-14: draw two new groupings of the current rows, in the style of his screenshot; he selects one. Every current row stays. Frames come first (ADR-0008); drawn together with PR-001 as one design pass.
+  Ruled 2026-12-14: Option B, all settings on one page, with one Home row and no descriptive sentences unless critically necessary. Edits: the location explanation paragraph becomes its own "Location Policy" row; no "About" title; the weather credit lives in its own "Credits" row; "Send a suggestion" and "What have you liked?" go together inside one row, placed with Version and Privacy Policy; only generic, familiar SF Symbols.
 acceptance: |
   - the owner has pointed out what is wrong and approved a new arrangement
   - the rebuilt screen matches it in light and dark
   - every row that exists today still exists and still works (notifications switch, home location, units, appearance, feedback, privacy policy, delete my data)
-decision_needed: |
-  What exactly is wrong with the Settings screen, and what should it look like?
+  - the App Review notes are updated in the same submission: the sentence saying where "Delete my data" sits names its new place
+decision_needed: null
 links:
   - docs/issues/completed/ship-phase.md

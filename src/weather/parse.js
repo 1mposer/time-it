@@ -33,7 +33,6 @@ function parseWeather(rawResponse, adapter) {
     visibility:   adapter.visibility(row),
     moon:         moonFor(row),
     uV:           adapter.uV(row, sunByDay[adapter.localDate(row)]),
-    dustAlert:    adapter.dustAlert(row),
     darkness:     0,
     douglasScale: 0,
     swellHeight:  0,

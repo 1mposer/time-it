@@ -15,7 +15,7 @@ const {
 test('live metrics are exactly the real-data fields parse.js emits', () => {
   assert.deepStrictEqual(
     [...LIVE_METRICS].sort(),
-    ['cloudCover', 'dustAlert', 'humidity', 'moon', 'rainFall', 'temp', 'uV', 'visibility', 'windSpeed'].sort(),
+    ['cloudCover', 'humidity', 'moon', 'rainFall', 'temp', 'uV', 'visibility', 'windSpeed'].sort(),
   );
 });
 
@@ -69,9 +69,23 @@ test('every known metric has a kind, and kinds are only numeric/flag/label', () 
   }
 });
 
-test('kindOf: moon is a label, dustAlert a flag, temp numeric, garbage undefined', () => {
+test('kindOf: moon is a label, seaWarning a flag, temp numeric, garbage undefined', () => {
   assert.equal(kindOf('moon'), 'label');
-  assert.equal(kindOf('dustAlert'), 'flag');
+  assert.equal(kindOf('seaWarning'), 'flag');
   assert.equal(kindOf('temp'), 'numeric');
   assert.equal(kindOf('notAMetric'), undefined);
+});
+
+// The dust reading was retired (the forecast data has no dust value): it is no
+// longer a known metric, and the server does not emit it on an hour.
+test('dustAlert is not a known metric, has no kind, and no parsed hour carries it', () => {
+  const { parseWeather } = require('../../src/weather/parse');
+  const { meteosourceAdapter } = require('../../src/weather/adapters/meteosource');
+  const providerSample = require('../fixtures/meteosource-point-sample.json');
+  assert.equal(isKnown('dustAlert'), false);
+  assert.equal(isAvailable('dustAlert'), false);
+  assert.equal(kindOf('dustAlert'), undefined);
+  assert.equal(meteosourceAdapter.dustAlert, undefined);
+  const { hours } = parseWeather(structuredClone(providerSample), meteosourceAdapter);
+  for (const hour of hours) assert.equal('dustAlert' in hour, false);
 });

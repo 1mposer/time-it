@@ -93,7 +93,6 @@ const meteosourceAdapter = {
     const fullDaylight = start >= rise && start + 3600_000 <= set;
     return fullDaylight ? null : 0;
   },
-  dustAlert:  (h) => typeof h.weather === "string" && h.weather.includes("sandstorm"),
 };
 
 module.exports = { meteosourceAdapter };

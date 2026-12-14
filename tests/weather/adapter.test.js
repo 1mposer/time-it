@@ -108,14 +108,6 @@ test('sunByDay reads daily astro.sun keyed on the local day', () => {
   assert.deepEqual(byDay, { '2026-11-16': dubaiSun });
 });
 
-// ---------- dustAlert ----------
-
-test('dustAlert is true only when the hour weather is a sandstorm', () => {
-  assert.equal(meteosourceAdapter.dustAlert({ weather: 'sandstorm' }), true);
-  assert.equal(meteosourceAdapter.dustAlert({ weather: 'clear' }), false);
-  assert.equal(meteosourceAdapter.dustAlert({}), false);
-});
-
 // ---------- timezone (ADR-0003 — location IANA zone) ----------
 
 test('timezone extracts the top-level forecast-location IANA zone', () => {

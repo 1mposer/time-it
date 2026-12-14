@@ -89,6 +89,97 @@ test('startServer still exits non-zero when the database init fails, and never l
   assert.equal(recordingLog.loggedErrorLines.length, 1);
 });
 
+// ---------- shutdown ----------
+
+function createFakeServer() {
+  return { closeCallCount: 0, close(callback) { this.closeCallCount += 1; this.closeCallback = callback; } };
+}
+
+function createRecordingFullLog() {
+  const lines = [];
+  return { lines, log: (...parts) => lines.push(parts.join(' ')), error: (...parts) => lines.push(parts.join(' ')) };
+}
+
+test('startServer registers SIGTERM and SIGINT handlers once it is listening, and only then', async () => {
+  const { startServer } = require(appEntryPath);
+  const fakeProcess = new EventEmitter();
+  const fakeServer = createFakeServer();
+  let listenCallback;
+  const fakeApp = { listen: (port, host, callback) => { listenCallback = callback; return fakeServer; } };
+
+  await startServer({
+    app: fakeApp, initDb: () => Promise.resolve(), startJobs: () => ({ stopAndDrain: async () => {} }),
+    port: 0, exit: () => {}, log: createRecordingFullLog(), processObject: fakeProcess,
+  });
+  assert.equal(fakeProcess.listenerCount('SIGTERM'), 0, 'nothing registered before listen');
+  listenCallback();
+  assert.equal(fakeProcess.listenerCount('SIGTERM'), 1);
+  assert.equal(fakeProcess.listenerCount('SIGINT'), 1);
+});
+
+async function startListeningServer({ jobs, shutdownDrainMs = 5000 }) {
+  const { startServer } = require(appEntryPath);
+  const fakeProcess = new EventEmitter();
+  const fakeServer = createFakeServer();
+  const requestedExitCodes = [];
+  const recordingLog = createRecordingFullLog();
+  await startServer({
+    app: { listen: (port, host, callback) => { setImmediate(callback); return fakeServer; } },
+    initDb: () => Promise.resolve(), startJobs: () => jobs, port: 0,
+    exit: (exitCode) => requestedExitCodes.push(exitCode), log: recordingLog,
+    processObject: fakeProcess, shutdownDrainMs,
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
+  return { fakeProcess, fakeServer, requestedExitCodes, recordingLog };
+}
+
+test('SIGTERM stops accepting requests, lets the running job tick finish, and only then exits 0', async () => {
+  let releaseTick;
+  let stopAndDrainCallCount = 0;
+  const jobs = {
+    stopAndDrain: () => { stopAndDrainCallCount += 1; return new Promise((resolve) => { releaseTick = resolve; }); },
+  };
+  const { fakeProcess, fakeServer, requestedExitCodes } = await startListeningServer({ jobs });
+
+  fakeProcess.emit('SIGTERM');
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(fakeServer.closeCallCount, 1, 'the listener is closed');
+  assert.equal(stopAndDrainCallCount, 1, 'the jobs are told to stop and drain');
+  assert.deepEqual(requestedExitCodes, [], 'no exit while the job tick is still running');
+
+  fakeServer.closeCallback();
+  releaseTick();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.deepEqual(requestedExitCodes, [0]);
+});
+
+test('a job tick that outlasts the drain bound is cut off: exit 0 after the bound, with an error line', async () => {
+  const jobs = { stopAndDrain: () => new Promise(() => {}) };
+  const { fakeProcess, requestedExitCodes, recordingLog } = await startListeningServer({ jobs, shutdownDrainMs: 30 });
+
+  fakeProcess.emit('SIGTERM');
+  await new Promise((resolve) => setTimeout(resolve, 15));
+  assert.deepEqual(requestedExitCodes, [], 'still waiting inside the bound');
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.deepEqual(requestedExitCodes, [0]);
+  assert.ok(recordingLog.lines.some((line) => /shutdown: .*still running/.test(line)), 'the cut-off is logged');
+});
+
+test('a second signal during shutdown does not start a second shutdown', async () => {
+  let stopAndDrainCallCount = 0;
+  const jobs = { stopAndDrain: () => { stopAndDrainCallCount += 1; return Promise.resolve(); } };
+  const { fakeProcess, fakeServer, requestedExitCodes } = await startListeningServer({ jobs });
+
+  fakeProcess.emit('SIGTERM');
+  fakeProcess.emit('SIGINT');
+  fakeServer.closeCallback?.();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(stopAndDrainCallCount, 1);
+  assert.equal(fakeServer.closeCallCount, 1);
+  assert.deepEqual(requestedExitCodes, [0]);
+});
+
 test('requiring app.js opens no listener, touches no database and installs no process handlers', () => {
   // Runs in a child process so a regression (the module booting on require)
   // cannot touch this test runner. The child gets an empty working directory

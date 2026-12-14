@@ -13,7 +13,6 @@ const LIVE_METRICS = new Set([
   'visibility',
   'uV',
   'moon',
-  'dustAlert',
 ]);
 
 // parse.js placeholders (0/false) pending real data sources.
@@ -39,7 +38,6 @@ const METRIC_KINDS = Object.freeze({
   visibility: 'numeric',
   uV: 'numeric',
   moon: 'label',
-  dustAlert: 'flag',
   darkness: 'numeric',
   douglasScale: 'numeric',
   swellHeight: 'numeric',
@@ -47,6 +45,11 @@ const METRIC_KINDS = Object.freeze({
   tide: 'numeric',
   seaWarning: 'flag',
 });
+
+// Readings the product retired. An older app build may still have one stored
+// in a device snapshot; the server no longer accepts it in a request and no
+// hour carries it any more (see dropRetiredReadings).
+const RETIRED_METRICS = new Set(['dustAlert']);
 
 // Known = live or coming-soon; anything else is rejected.
 function isKnown(metric) {
@@ -63,4 +66,35 @@ function kindOf(metric) {
   return METRIC_KINDS[metric];
 }
 
-module.exports = { LIVE_METRICS, COMING_SOON_METRICS, METRIC_KINDS, isKnown, isAvailable, kindOf };
+// The Activities a push job may evaluate from a stored snapshot. The jobs do
+// not re-validate stored snapshots, and a limit on a reading no hour carries
+// would fail every hour (never Perfect, or no line at all). Mirrors the app's
+// own launch-time step: each retired reading is removed from the Activity's
+// shown readings and limits, and an Activity left with no limits or no shown
+// readings is dropped from the result — an empty limit map would rate every
+// hour Perfect. An Activity that never had a retired reading is left as is,
+// and when none had one the very same array comes back. The stored row is not
+// rewritten.
+function dropRetiredReadings(activities) {
+  const hasRetiredReading = (activity) =>
+    activity.displayMetrics.some((metric) => RETIRED_METRICS.has(metric))
+    || Object.keys(activity.thresholds).some((metric) => RETIRED_METRICS.has(metric));
+  if (!activities.some(hasRetiredReading)) return activities;
+
+  const evaluable = [];
+  for (const activity of activities) {
+    if (!hasRetiredReading(activity)) {
+      evaluable.push(activity);
+      continue;
+    }
+    const displayMetrics = activity.displayMetrics.filter((metric) => !RETIRED_METRICS.has(metric));
+    const thresholds = Object.fromEntries(
+      Object.entries(activity.thresholds).filter(([metric]) => !RETIRED_METRICS.has(metric)),
+    );
+    if (displayMetrics.length === 0 || Object.keys(thresholds).length === 0) continue;
+    evaluable.push({ ...activity, displayMetrics, thresholds });
+  }
+  return evaluable;
+}
+
+module.exports = { RETIRED_METRICS, dropRetiredReadings, LIVE_METRICS, COMING_SOON_METRICS, METRIC_KINDS, isKnown, isAvailable, kindOf };

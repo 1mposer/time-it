@@ -26,6 +26,7 @@ const supertest = require('supertest');
 const createRatingRouter = require('../../src/routes/rating');
 const createDevicesRouter = require('../../src/routes/devices');
 const { getWeather } = require('../../src/weather');
+const { withoutDustReading } = require('../fixtures/build11-wire/withoutDustReading');
 
 const FIXTURES = path.join(__dirname, '..', 'fixtures');
 const ROUTE_RESPONSE_DIR = path.join(FIXTURES, 'server-route-response');
@@ -85,7 +86,7 @@ function makeWireApp() {
   const forecast = { forecastStart: '2026-06-19T20:00:00Z', timezone: 'Asia/Dubai', hours: [] };
   const hours = Array.from({ length: 48 }, () => ({
     temp: 25, humidity: 40, windSpeed: 10, rainFall: 0, cloudCover: 10, visibility: 10,
-    moon: ['full moon'], uV: 3, dustAlert: false, darkness: 0, douglasScale: 0,
+    moon: ['full moon'], uV: 3, darkness: 0, douglasScale: 0,
     swellHeight: 0, swellLength: 0, tide: 0, seaWarning: false,
   }));
   const { tagLocalDays } = require('../../src/weather/timeBoundary');
@@ -106,7 +107,10 @@ test('the iOS-encoded rating body is the build-11 rating body, rounded, and the 
   assert.deepStrictEqual(encoded, {
     ...handWritten, lat: roundedTo2dp(handWritten.lat), lon: roundedTo2dp(handWritten.lon),
   });
-  const res = await supertest(makeWireApp()).post('/api/v1/rating').send(encoded);
+  // The morning run's retired dust reading is refused; the rest of the body is accepted.
+  const refused = await supertest(makeWireApp()).post('/api/v1/rating').send(encoded);
+  assert.equal(refused.status, 400);
+  const res = await supertest(makeWireApp()).post('/api/v1/rating').send(withoutDustReading(encoded));
   assert.equal(res.status, 200);
 });
 
@@ -122,7 +126,11 @@ for (const [encodedName, handWrittenName] of [
       ...handWritten.body,
       home: { lat: roundedTo2dp(handWritten.body.home.lat), lon: roundedTo2dp(handWritten.body.home.lon) },
     });
-    const res = await supertest(makeWireApp()).put(`/api/v1/devices/${handWritten.deviceId}`).send(encoded);
+    // Only the morning run's retired dust reading is refused; a body without it is accepted.
+    const hasDust = JSON.stringify(encoded).includes('dustAlert');
+    const refused = await supertest(makeWireApp()).put(`/api/v1/devices/${handWritten.deviceId}`).send(encoded);
+    assert.equal(refused.status, hasDust ? 400 : 204);
+    const res = await supertest(makeWireApp()).put(`/api/v1/devices/${handWritten.deviceId}`).send(withoutDustReading(encoded));
     assert.equal(res.status, 204);
   });
 }

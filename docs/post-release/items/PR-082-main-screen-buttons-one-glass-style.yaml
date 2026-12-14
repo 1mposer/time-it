@@ -1,0 +1,30 @@
+id: PR-082
+title: Main screen buttons share one glass style
+type: Polish
+priority: Medium
+status: Backlog
+triaged: yes
+area: Dashboard
+owner: Yaas
+effort: S
+reported: 2026-12-14
+found_in: 1.0 (13)
+fixed_in: null
+issue: null
+source:
+  - Owner, 2026-12-14: "on the dark and dark mode view, the add button and the information button are different. The information button, and all buttons, should share the liquid glass theme like the add button."
+  - Owner, 2026-12-14: "The information icon should be in the settings and not here anyways."
+  - 2026-12-14: owner's edits drawn
+  - Owner, 2026-12-14 (afternoon): buttons as drawn (bell and gear share the add button's glass style, no green tint): "Yes, correct", approved
+  - 2026-12-14: the information button he asked to move into Settings does not exist in the app: the code removed it on 2026-11-18 with the test-build menu, and its two feedback rows already live in Settings. The drawing was older than the app
+  - 2026-12-14 (evening): the approved buttons are part of the screens on the Screens pages (FIGMA.md §16); design approved, code pending
+summary: |
+  On the main screen the round buttons do not look alike. The owner wants every button to share the liquid glass look of the add button.
+proposal: |
+  Give every round button of the main screen the add button's glass style. Drawn in "Final v2 · round 2 · owner edits 14 Dec" on the "Mess around" page; the code follows with the Settings redesign (PR-076).
+acceptance: |
+  - all main-screen buttons share one glass style, in light and dark
+decision_needed: null
+links:
+  - docs/post-release/items/PR-076-settings-screen-layout.yaml
+  - docs/design/FIGMA.md

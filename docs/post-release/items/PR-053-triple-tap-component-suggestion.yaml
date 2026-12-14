@@ -2,7 +2,8 @@ id: PR-053
 title: Triple-tap any component to suggest, linked to that component
 type: Enhancement
 priority: Low
-status: Needs decision
+status: Backlog
+triaged: yes
 area: Settings
 owner: Yaas
 effort: M
@@ -12,11 +13,12 @@ fixed_in: null
 issue: https://github.com/1mposer/time-it/issues/32
 source:
   - GitHub issue #32
+  - Owner, 2026-12-14: parked, not scheduled; the row stays. Comes back when a second test round starts.
 summary: |
   Open the suggestion sheet from a component with its tag attached.
 proposal: |
   See the issue; open question on App Store installs.
+  Parked 2026-12-14 (owner). Triple-tap to send a suggestion comes back when a second test round starts.
 acceptance: |
-  - owner decides schedule or close
-decision_needed: |
-  Schedule, defer with a condition, or close?
+  - not scheduled; it comes back when a second test round starts.
+decision_needed: null

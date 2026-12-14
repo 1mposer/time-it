@@ -1,0 +1,134 @@
+# iOS app checks on a GitHub-hosted macOS runner, unsigned
+# (CODE_SIGNING_ALLOWED=NO), on an iOS simulator.
+# - iOS unit tests: builds the app and runs the TimeItTests target. Runs when
+#   a pull request or a push to main changes ios/** or this file, and by hand.
+# - iOS UI tests: the TimeItUITests target. About 50 minutes on a hosted
+#   runner, so it runs only by hand (Actions tab -> iOS -> Run workflow; the
+#   button appears once this file is on main).
+name: iOS
+
+on:
+  pull_request:
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The Xcode the project is built with (27.2, build 27B52). The xcode-27
+  # runner image carries it beside other 27.x versions; it is selected
+  # explicitly because the image's default can change when the image updates.
+  # (The macos-26 and macos-15 images carry no Xcode 27.)
+  XCODE_APP: /Applications/Xcode_27.2.app
+  PROJECT_PATH: ios/TimeIt/TimeIt.xcodeproj
+  SCHEME: TimeIt
+
+jobs:
+  ios-unit-tests:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    name: iOS unit tests
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: List the Xcode versions and simulators this runner carries
+        run: |
+          ls /Applications | grep -i xcode
+          xcrun simctl list runtimes available
+
+      - name: Select Xcode
+        run: |
+          sudo xcode-select --switch "${XCODE_APP}"
+          xcodebuild -version
+          xcodebuild -showsdks | grep -i iphonesimulator
+
+      - name: Pick an iPhone simulator on the newest installed iOS runtime
+        # Two statements: inside `echo "...$(...)"` a failing picker would be
+        # swallowed and the job would carry on with an empty simulator id.
+        run: |
+          simulator_id="$(python3 .github/scripts/pick_simulator.py)"
+          echo "SIMULATOR_ID=${simulator_id}" >> "$GITHUB_ENV"
+
+      - name: Build and run TimeItTests
+        run: |
+          xcodebuild test \
+            -project "${PROJECT_PATH}" \
+            -scheme "${SCHEME}" \
+            -destination "id=${SIMULATOR_ID}" \
+            -only-testing:TimeItTests \
+            -resultBundlePath "${RUNNER_TEMP}/TimeItTests.xcresult" \
+            -quiet \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Count the tests that ran, and list any failures
+        if: always()
+        run: |
+          if [[ -d "${RUNNER_TEMP}/TimeItTests.xcresult" ]]; then
+            python3 .github/scripts/summarize_xcresult.py "${RUNNER_TEMP}/TimeItTests.xcresult"
+          fi
+
+      - name: Upload the result bundle when the tests fail
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: TimeItTests-xcresult
+          path: ${{ runner.temp }}/TimeItTests.xcresult
+          retention-days: 7
+
+  ios-ui-tests:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: xcode-27
+    timeout-minutes: 90
+    name: iOS UI tests
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Select Xcode
+        run: |
+          sudo xcode-select --switch "${XCODE_APP}"
+          xcodebuild -version
+
+      - name: Pick an iPhone simulator on the newest installed iOS runtime
+        # Two statements: inside `echo "...$(...)"` a failing picker would be
+        # swallowed and the job would carry on with an empty simulator id.
+        run: |
+          simulator_id="$(python3 .github/scripts/pick_simulator.py)"
+          echo "SIMULATOR_ID=${simulator_id}" >> "$GITHUB_ENV"
+
+      - name: Build and run TimeItUITests
+        run: |
+          xcodebuild test \
+            -project "${PROJECT_PATH}" \
+            -scheme "${SCHEME}" \
+            -destination "id=${SIMULATOR_ID}" \
+            -only-testing:TimeItUITests \
+            -resultBundlePath "${RUNNER_TEMP}/TimeItUITests.xcresult" \
+            -quiet \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Count the tests that ran, and list any failures
+        if: always()
+        run: |
+          if [[ -d "${RUNNER_TEMP}/TimeItUITests.xcresult" ]]; then
+            python3 .github/scripts/summarize_xcresult.py "${RUNNER_TEMP}/TimeItUITests.xcresult"
+          fi
+
+      - name: Upload the result bundle when the tests fail
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: TimeItUITests-xcresult
+          path: ${{ runner.temp }}/TimeItUITests.xcresult
+          retention-days: 7

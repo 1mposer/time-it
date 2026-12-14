@@ -2,7 +2,8 @@ id: PR-001
 title: Location picker never tells you where you are set or what to do
 type: Enhancement
 priority: High
-status: Needs decision
+status: In progress
+triaged: yes
 area: Location
 owner: Yaas
 effort: M
@@ -14,6 +15,13 @@ source:
   - owner, 2026-11-12 ("has always confused me")
   - fresh-eyes notes 2, 3, 5, 8 (build 8) and b9-03 / b9-08 (build 9)
   - fresh-eyes spec row 21 (glyph only shipped) and Map A
+  - Owner, 2026-12-14 ruled the shape: "A Location screen that opens from the top line of the main screen." Being drawn in the design file
+  - 2026-12-14: drawn, judged and measured; awaiting the owner's picks (FIGMA.md §16 holds the gate state)
+  - Owner, 2026-12-14: tap on the town name "Keep both. First tap shows the name, next tap opens Location"; Location screen "Approve with changes" (SF Symbols only, no new colours, words as cues beside the icon, e.g. "Location: Dubai"); edits being drawn
+  - 2026-12-14: owner's edits drawn in "Final v2 · round 2 · owner edits 14 Dec"
+  - Owner, 2026-12-14 (afternoon): Location screen as drawn, change asked: "you took \"location:...\" too literally. remove the semi colon and make it a proper title." The status row is being redrawn: no colon, "Location" as a row title in the style of the other row titles, the value (for example "Dubai") at the right of the row like the Home row in Settings. Then his check (FIGMA.md §16 holds the gate state)
+  - Owner, 2026-12-14 (late afternoon), the status row, change asked again: "where it says \"home\" \"Location\". remove those from the pill and make it a small grayed title to inform about the container underneath. Allign part of the information \"Dubai\", \"restricted\", \"finding\"  to the container." Being redrawn: the word leaves the card and becomes a small grey title above it; the value sits left-aligned inside the card after the icon. Then his check (FIGMA.md §16 holds the gate state)
+  - Owner, 2026-12-14 (16:55 UAE): Location card "Yes, correct", with the note "if these are native iOS sf symbols, then yes i approve. if not, they need to be." Design approved with that condition. The condition is met: a check of the screens on the Screens pages the same evening found every icon to be an SF Symbol (status bar, switches, rating dots and bars are system or data shapes, not icons); code pending
 summary: |
   The owner never knows where the app's location is set (current fix, a picked city,
   or nothing) or whether they need to act. Settings' Home row, "Use current location",
@@ -23,13 +31,13 @@ proposal: |
   current location — Dubai" / "Home set to Paris" / "No location: allow access or pick a
   city"), with the one action that changes it. The dashboard header's location line
   links to it. Map A in the spec is the state machine; every state gets a sentence.
+  Ruled 2026-12-14: a dedicated Location screen, opened from the top line of the main screen (not a redesign of the Settings Home section). Frames come first (ADR-0008); drawn together with PR-076 as one design pass.
+  Owner changes, 2026-12-14: SF Symbols only ("you need to be using either all sf symbols or none. since we are going for liquid glass, sf symbols are necessary."); only colours already in the project ("You used a new color orange, this is not approved"); words as cues instead of sentences, next to the icon, not on a new line ("it should be 'Location: Dubai'"). A tap on the town name: the first tap shows the full name, the next tap opens the Location screen.
 acceptance: |
   - every Map A state renders a sentence naming the source and the next action
   - "Use current location" cannot silently drop a picked city (shipped in FIXES, keep)
   - a UI test walks denied → picked → current and reads the sentence each time
-decision_needed: |
-  Owner to rule the shape: a redesigned Settings Home section, or a dedicated Location
-  screen reached from the header. Needs a frame (ADR-0008) or the mini-edits lane.
+decision_needed: null
 links:
   - docs/issues/current/implement-spec-fresh-eyes-ux.md
   - https://github.com/1mposer/time-it/issues/17

@@ -2,7 +2,8 @@ id: PR-054
 title: Migrate to Xcode 27 / iOS 27 SDK and update server dependencies
 type: Enhancement
 priority: High
-status: Backlog
+status: Scheduled
+triaged: yes
 area: Build
 owner: Yaas
 effort: M
@@ -12,6 +13,7 @@ fixed_in: null
 issue: https://github.com/1mposer/time-it/issues/30
 source:
   - GitHub issue #30
+  - Owner, 2026-12-14: approved to start after the 1.0.1 upload
 summary: |
   App Store uploads must use the iOS 27 SDK from about April 2027; server dependencies have drifted.
 proposal: |
@@ -20,3 +22,5 @@ acceptance: |
   - app builds and uploads with the new SDK
   - server dependencies updated with tests green
 decision_needed: null
+links:
+  - docs/issues/ROADMAP.md (item 28)

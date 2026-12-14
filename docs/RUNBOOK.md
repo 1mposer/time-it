@@ -9,15 +9,17 @@ Anything marked **(confirm against the hosting dashboard)** is a step whose exac
 ## 1. How a deploy happens
 
 - A push to `main` on GitHub triggers a new Railway deploy of the server, once the tests pass (see "Wait for CI" below) and only if the push changes a watched path. There is no manual deploy step.
-- GitHub Actions runs `npm test` on Node 22 for every push and pull request (`.github/workflows/ci.yml`).
+- GitHub Actions runs three server jobs on Node 22 for every push to `main` and every pull request (`.github/workflows/ci.yml`): `npm test` (fakes only), a **boot smoke** that starts `node app.js` twice against a throwaway PostgreSQL 18 and does a feedback-then-erase round trip through HTTP, and `npm run test:pg` (the server's SQL against that PostgreSQL). None of them uses a real key.
+- A separate iOS workflow (`.github/workflows/ios.yml`) builds the app and runs its unit tests on a GitHub macOS runner with Xcode 27.2, only when a push or pull request changes `ios/`. The UI tests run only when started by hand (GitHub → Actions → iOS → Run workflow).
 - The service's deploy settings live in `railway.json` at the repo root, and that file wins over the dashboard. It sets:
   - the start command `node app.js`;
   - **watch paths**: only a push that changes `src/`, `app.js`, `package.json`, `package-lock.json` or `railway.json` redeploys. A push that touches only docs or the iOS app does not;
   - a **health check** on `/health` with a 120-second limit. A new deploy that never answers it fails, and the previous deploy keeps serving;
   - **restart on failure**, up to 10 retries.
 - The service runs **one replica**. That is set in the dashboard, not in `railway.json`, and must stay at one: two copies would send duplicate pushes.
-- **"Wait for CI"** is a dashboard switch, not part of `railway.json`. It is **on** (as of 2026-12-02): Railway deploys a push only after the GitHub test run passes, and a push whose tests fail never deploys.
+- **"Wait for CI"** is a dashboard switch, not part of `railway.json`. It is **on** (as of 2026-12-02): Railway deploys a push only after the GitHub checks on that commit pass, and a push whose checks fail never deploys. That covers the three server jobs above, and the iOS job too when the same push also changes `ios/` **(confirm against the hosting dashboard)**.
 - The server's Node version is pinned to 22.x in `package.json` (`engines`), so Railway builds on the same major version CI tests.
+- A stop signal (a deploy or restart) lets a job tick that is already running finish, for up to `SHUTDOWN_DRAIN_SECONDS` (default 30). Railway only waits as long as the service's draining time (`RAILWAY_DEPLOYMENT_DRAINING_SECONDS`, 0 by default), so that variable must be set to at least the same number of seconds in the dashboard for the wait to take effect; unset, the process is stopped at once, as before.
 - A deploy restarts the process. That empties the in-memory weather cache and resets the in-memory rate-limit counts. Both refill on their own.
 
 ## 2. Undo a bad deploy

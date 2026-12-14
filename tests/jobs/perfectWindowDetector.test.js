@@ -2,7 +2,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { createPerfectWindowDetectorJob } = require('../../src/jobs/perfectWindowDetector');
-const { StaleTokenError } = require('../../src/notifications/apns');
+const { StaleTokenError, createPushSender } = require('../../src/notifications/apns');
+const { pushLabel } = require('../../src/jobs/labels');
 const { answerDevicesSelect, answerTokenOk, answerNotificationInsert, answerTokenBlank, answerNotificationPrune } = require('./fakeDevicesSelect');
 const { apnsResponseError, requestTimeoutError, withConsoleCaptured } = require('./fakeApnsErrors');
 
@@ -146,15 +147,141 @@ test('a Good-only bucket never alerts; its later upgrade to Perfect does', async
 
 // --- horizon ---
 
-test('buckets 0 and 1 both alert (the capped first-registration burst); bucket 2 never does', async () => {
+test('buckets 0 and 1 both Perfect and new: one combined alert for both; bucket 2 is never named', async () => {
   const results = [{ activityId: 'cycling', label: 'Cycling', displayMetrics: ['temp'],
     days: [perfectDay(0, 1, 4), perfectDay(1, 25, 28), perfectDay(2, 49, 52)] }];
   const { db, sent } = await runPass({ rows: [makeDevice()], results, nowIso: '2026-08-01T03:30:00Z' });
-  assert.equal(sent.length, 2, 'buckets 0–1 only — day 2+ belongs to the digest');
-  assert.equal(sent[0].message.body, 'Today 8–11am (3h)');
-  assert.equal(sent[1].message.body, 'Tomorrow 8–11am (3h)');
+  assert.equal(sent.length, 1, 'one message for the Activity, not one per day');
+  assert.equal(sent[0].message.body, 'Today 8–11am (3h) · Tomorrow 8–11am (3h)');
   assert.deepStrictEqual([...db.state].sort(),
-    ['device-1|cycling|2026-08-01', 'device-1|cycling|2026-08-02']);
+    ['device-1|cycling|2026-08-01', 'device-1|cycling|2026-08-02'], 'day 2+ belongs to the digest; each named day has its own row');
+});
+
+// --- one combined alert when today and tomorrow are both new Perfect (PR-079) ---
+
+const TODAY_AND_TOMORROW = [{ activityId: 'cycling', label: 'Cycling', displayMetrics: ['temp'],
+  days: [perfectDay(0, 1, 4), perfectDay(1, 25, 28), nullDay(2)] }];
+
+test('combined alert: title says windows, body joins each half with " · ", payload keeps its shape with today\'s bucketDate', async () => {
+  const { sent, stats } = await runPass({ rows: [makeDevice()], results: TODAY_AND_TOMORROW, nowIso: '2026-08-01T03:30:00Z' });
+  assert.equal(sent.length, 1);
+  assert.deepStrictEqual(sent[0].message, {
+    title: 'Perfect Cycling windows',
+    body: 'Today 8–11am (3h) · Tomorrow 8–11am (3h)',
+    payload: { type: 'perfectWindow', activityId: 'cycling', bucketDate: '2026-08-01' },
+  });
+  assert.equal(stats.pushed, 1);
+  assert.equal(stats.sends, 1);
+});
+
+test('combined alert: both days\' rows are in the ledger before the push is sent', async () => {
+  const rows = [makeDevice()];
+  const db = makeDetectorDb(rows);
+  let rowsWhenPushWasSent;
+  await runPass({
+    rows, results: TODAY_AND_TOMORROW, nowIso: '2026-08-01T03:30:00Z', db,
+    sendPush: async () => { rowsWhenPushWasSent ??= [...db.state].sort(); }, // the first push only
+  });
+  assert.deepStrictEqual(rowsWhenPushWasSent, ['device-1|cycling|2026-08-01', 'device-1|cycling|2026-08-02']);
+});
+
+test('combined alert: a later pass sends nothing more for either day', async () => {
+  const rows = [makeDevice()];
+  const first = await runPass({ rows, results: TODAY_AND_TOMORROW, nowIso: '2026-08-01T03:30:00Z' });
+  const second = await runPass({ rows, results: TODAY_AND_TOMORROW, nowIso: '2026-08-01T04:30:00Z', db: first.db });
+  assert.equal(second.sent.length, 0);
+});
+
+test('only one of the two days is new: a single alert in the single-alert wording (today named earlier; tomorrow new)', async () => {
+  const { sent } = await runPass({
+    rows: [makeDevice()], results: TODAY_AND_TOMORROW, nowIso: '2026-08-01T03:30:00Z',
+    db: makeDetectorDb([makeDevice()], ['device-1|cycling|2026-08-01']),
+  });
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].message.title, 'Perfect Cycling window');
+  assert.equal(sent[0].message.body, 'Tomorrow 8–11am (3h)');
+  assert.equal(sent[0].message.payload.bucketDate, '2026-08-02');
+});
+
+test('only one of the two days is new: today new, tomorrow already named → today\'s single alert', async () => {
+  const { sent } = await runPass({
+    rows: [makeDevice()], results: TODAY_AND_TOMORROW, nowIso: '2026-08-01T03:30:00Z',
+    db: makeDetectorDb([makeDevice()], ['device-1|cycling|2026-08-02']),
+  });
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].message.title, 'Perfect Cycling window');
+  assert.equal(sent[0].message.body, 'Today 8–11am (3h)');
+});
+
+test('today\'s window already ended: tomorrow\'s alert is the single wording, and no row is made for today', async () => {
+  // Today's window [1, 4) = 08:00–11:00 Dubai ended; it is 12:30 Dubai.
+  const { sent, db } = await runPass({ rows: [makeDevice()], results: TODAY_AND_TOMORROW, nowIso: '2026-08-01T08:30:00Z' });
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].message.title, 'Perfect Cycling window');
+  assert.equal(sent[0].message.body, 'Tomorrow 8–11am (3h)');
+  assert.deepStrictEqual([...db.state], ['device-1|cycling|2026-08-02']);
+});
+
+test('a day that turns Perfect on a later pass, after the other was alerted alone, is still its own single alert', async () => {
+  const rows = [makeDevice()];
+  const first = await runPass({ rows, results: PERFECT_BUCKET0, nowIso: '2026-08-01T03:30:00Z' });
+  const second = await runPass({ rows, results: TODAY_AND_TOMORROW, nowIso: '2026-08-01T04:30:00Z', db: first.db });
+  assert.equal(second.sent.length, 1);
+  assert.equal(second.sent[0].message.title, 'Perfect Cycling window');
+  assert.equal(second.sent[0].message.body, 'Tomorrow 8–11am (3h)');
+});
+
+test('combined alert, window already open today: "Now until …" is the first half', async () => {
+  // 08:30 Dubai: today's window [1, 4) started at 08:00.
+  const { sent } = await runPass({ rows: [makeDevice()], results: TODAY_AND_TOMORROW, nowIso: '2026-08-01T04:30:00Z' });
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].message.body, 'Now until 11am · Tomorrow 8–11am (3h)');
+});
+
+test('combined alert for a nocturnal Activity: "Tonight … · Tomorrow night …"', async () => {
+  const results = [{ activityId: 'star', label: 'Stargazing', displayMetrics: ['temp'],
+    days: [perfectDay(0, 16, 20), perfectDay(1, 40, 42)] }];
+  const { sent } = await runPass({
+    rows: [nocturnalDevice({ startHour: 22, endHour: 4 })], results, nowIso: '2026-08-01T03:30:00Z',
+  });
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].message.title, 'Perfect Stargazing windows');
+  assert.equal(sent[0].message.body, 'Tonight 11pm–3am (4h) · Tomorrow night 11pm–1am (2h)');
+  assert.equal(sent[0].message.payload.bucketDate, '2026-08-01');
+});
+
+test('combined alert: a long Activity label is cut by the same 40-character bound as a single alert', async () => {
+  const longLabel = 'Early morning beach run with the whole group '.repeat(6);
+  const results = [{ activityId: 'cycling', label: longLabel, displayMetrics: ['temp'], days: TODAY_AND_TOMORROW[0].days }];
+  const { sent } = await runPass({ rows: [makeDevice()], results, nowIso: '2026-08-01T03:30:00Z' });
+  assert.equal(sent[0].message.title, `Perfect ${pushLabel(longLabel)} windows`);
+  assert.ok([...sent[0].message.title].length <= 'Perfect '.length + 40 + ' windows'.length);
+});
+
+test('two Activities each Perfect both days: one combined alert per Activity', async () => {
+  const device = makeDevice({ activities: [
+    { id: 'cycling', label: 'Cycling', displayMetrics: ['temp'], thresholds: { temp: { min: 15, max: 35, required: true } } },
+    { id: 'running', label: 'Running', displayMetrics: ['temp'], thresholds: { temp: { min: 15, max: 35, required: true } } },
+  ] });
+  const results = ['cycling', 'running'].map((activityId) => ({
+    activityId, label: activityId === 'cycling' ? 'Cycling' : 'Running', displayMetrics: ['temp'], days: TODAY_AND_TOMORROW[0].days,
+  }));
+  const { sent, db } = await runPass({ rows: [device], results, nowIso: '2026-08-01T03:30:00Z' });
+  assert.deepStrictEqual(sent.map((s) => s.message.title), ['Perfect Cycling windows', 'Perfect Running windows']);
+  assert.equal(db.state.size, 4);
+});
+
+test('a combined push APNs refuses counts one failure; both days stay recorded, so nothing is re-sent next pass', async () => {
+  const rows = [makeDevice()];
+  const { result: first } = await withConsoleCaptured(() => runPass({
+    rows, results: TODAY_AND_TOMORROW, nowIso: '2026-08-01T03:30:00Z',
+    sendPush: async (pushToken, message) => { throw apnsResponseError(400, 'BadTopic', { token: pushToken, message }); },
+  }));
+  assert.equal(first.stats.failed, 1);
+  assert.equal(first.stats.sends, 1);
+  assert.equal(first.db.state.size, 2);
+  const second = await runPass({ rows, results: TODAY_AND_TOMORROW, nowIso: '2026-08-01T04:30:00Z', db: first.db });
+  assert.equal(second.sent.length, 0);
 });
 
 // --- ended vs ongoing (endIndex is EXCLUSIVE — [startIndex, endIndex)) ---
@@ -325,15 +452,19 @@ test('StaleTokenError blanks the token, KEEPS the row and its state rows, logs, 
     warnings.some((w) => w.includes('stale') && w.includes('token blanked, row kept')),
     'the deactivation is never silent (2026-08-19 debugging-session rule)'
   );
-  // Nothing was deleted, so nothing cascades: the bucket-0 key the stale
-  // device consumed before its push failed SURVIVES the deactivation.
+  // Nothing was deleted, so nothing cascades: both keys the stale device
+  // consumed before its push failed SURVIVE the deactivation.
   assert.deepStrictEqual([...db.state].sort(), [
     'alive|cycling|2026-08-01',
     'alive|cycling|2026-08-02',
     'stale|cycling|2026-08-01',
+    'stale|cycling|2026-08-02',
   ]);
-  assert.equal(sent.length, 2, 'the healthy device still gets both bucket alerts');
-  assert.ok(sent.every((s) => s.token === 'live'), 'deactivation stops the stale device\'s remaining alerts');
+  // Both days went out as one combined message per device; the stale device's
+  // single send was refused, so only the healthy device's message was sent.
+  assert.equal(sent.length, 1, 'the healthy device still gets its combined alert');
+  assert.equal(sent[0].message.body, 'Today 8–11am (3h) · Tomorrow 8–11am (3h)');
+  assert.ok(sent.every((s) => s.token === 'live'), 'nothing is sent to the blanked token');
 });
 
 test('a deactivated (token-less) row is never selected: no weather call, no push, no key consumed', async () => {
@@ -427,14 +558,18 @@ test('a send with no APNs answer is logged with the error class name and code �
 });
 
 test('a non-stale send error counts one failure and stops that device\'s remaining alerts this pass', async () => {
-  // Two Perfect buckets for one device: the first send is refused (not stale).
-  const twoPerfectBuckets = [{ activityId: 'cycling', label: 'Cycling', displayMetrics: ['temp'],
-    days: [perfectDay(0, 1, 4), perfectDay(1, 25, 28)] }];
+  // Two Activities, each Perfect today: the first send is refused (not stale),
+  // so the second Activity gets no alert this pass.
+  const device = makeDevice({ activities: [
+    { id: 'cycling', label: 'Cycling', displayMetrics: ['temp'], thresholds: { temp: { min: 15, max: 35, required: true } } },
+    { id: 'running', label: 'Running', displayMetrics: ['temp'], thresholds: { temp: { min: 15, max: 35, required: true } } },
+  ] });
+  const twoActivitiesPerfectToday = ['cycling', 'running'].map((activityId) => ({
+    activityId, label: activityId, displayMetrics: ['temp'], days: [perfectDay(0, 1, 4), nullDay(1)] }));
   const sendAttempts = [];
-  const refusedRow = makeDevice();
   const { result: { stats } } = await withConsoleCaptured(() => runPass({
-    rows: [refusedRow],
-    results: twoPerfectBuckets,
+    rows: [device],
+    results: twoActivitiesPerfectToday,
     nowIso: '2026-08-01T03:30:00Z',
     sendPush: async (pushToken, message) => {
       sendAttempts.push(message.body);
@@ -564,4 +699,43 @@ test('the stale-token warning names only the first 8 characters of the install i
   assert.ok(staleWarnings[0].includes('device 9f3a0c1e…'), `expected the 8-character prefix, got: ${staleWarnings[0]}`);
   assert.ok(!staleWarnings[0].includes(fullInstallId), 'the full install id must not be logged');
   assert.ok(!staleWarnings[0].includes('9f3a0c1e-5b7d'), 'nothing beyond the first 8 characters');
+});
+
+// --- one retry on a passing APNs failure (PR-032), through the real seam ---
+
+test('a 503 on the first try is retried inside the same send: one alert, one dedup row, no failure counted', async () => {
+  const transportCalls = [];
+  const transport = {
+    send: async (token, message) => {
+      transportCalls.push({ token, message });
+      if (transportCalls.length === 1) throw apnsResponseError(503, 'ServiceUnavailable', { token, message });
+    },
+  };
+  const { sendPush } = createPushSender({ transport, sleep: async () => {} });
+  const { db, stats } = await runPass({ rows: [makeDevice()], results: PERFECT_BUCKET0, nowIso: '2026-08-01T03:30:00Z', sendPush });
+  assert.equal(transportCalls.length, 2, 'APNs was tried twice');
+  assert.deepStrictEqual(transportCalls[1], transportCalls[0], 'the same alert, not a second one');
+  assert.equal(stats.pushed, 1);
+  assert.equal(stats.sends, 1);
+  assert.equal(stats.failed, 0);
+  assert.deepStrictEqual([...db.state], ['device-1|cycling|2026-08-01']);
+});
+
+test('a 503 that persists fails the device for the pass after exactly two tries, and the next pass does not re-alert', async () => {
+  const transportCalls = [];
+  const transport = {
+    send: async (token, message) => {
+      transportCalls.push(token);
+      throw apnsResponseError(503, 'ServiceUnavailable', { token, message });
+    },
+  };
+  const { sendPush } = createPushSender({ transport, sleep: async () => {} });
+  const rows = [makeDevice()];
+  const { db, stats } = await withConsoleCaptured(() =>
+    runPass({ rows, results: PERFECT_BUCKET0, nowIso: '2026-08-01T03:30:00Z', sendPush })).then(({ result }) => result);
+  assert.equal(transportCalls.length, 2);
+  assert.equal(stats.failed, 1);
+  assert.equal(stats.pushed, 0);
+  const second = await runPass({ rows, results: PERFECT_BUCKET0, nowIso: '2026-08-01T04:30:00Z', db, sendPush });
+  assert.equal(second.stats.sends, 0, 'the dedup row was written before the push, so no second alert follows');
 });

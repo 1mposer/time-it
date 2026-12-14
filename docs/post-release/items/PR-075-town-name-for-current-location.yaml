@@ -2,7 +2,7 @@ id: PR-075
 title: Show the town's name when the app uses the phone's location
 type: Enhancement
 priority: High
-status: Backlog
+status: In progress
 area: Location
 owner: Yaas
 effort: M
@@ -12,10 +12,16 @@ fixed_in: null
 issue: null
 source:
   - Owner note during the phone checks of build 13, 2026-12-03 ("now it says current location rather than my location"), and his decision of 2026-12-04 to add this to the list as high priority
+  - Owner, 2026-12-14: second-update design approved with changes; code being built on branch lane/second-update (not merged)
+  - 2026-12-14: code built on the local branch lane/second-update (ROADMAP item 26 holds the status); the privacy-policy line about the town lookup (the phone's position, rounded to about 1 km, goes to Apple) was approved and published the same day
+  - Owner, 2026-12-14: "Yes, correct" to the built design; tap on the town name "Keep both. First tap shows the name, next tap opens Location" (see PR-001). Branch lane/second-update stays unmerged until 1.0.1 is uploaded and the owner says to merge
 summary: |
   When the app uses the phone's own location, the top of the main screen reads "CURRENT LOCATION". A place name appears only when a city is picked by hand. The owner expected to see his town's name.
 proposal: |
   Look up the name of the place for the phone's location and show it at the top, the same way a hand-picked city is shown. Keep "CURRENT LOCATION" as the fallback while the name is unknown or the lookup fails.
+  Approved design (owner, 2026-12-14): the town only, cut after two lines. In his words: "On tap, a long name reveals and then de-reveals after 5 seconds or if another tap happens."
+  Tap behaviour (owner, 2026-12-14): the first tap shows the name, the next tap opens the Location screen (PR-001).
+  Privacy line approved by the owner on 2026-12-14 and recorded in ADR-0010. He then said "Yes. Publish, and add the town name to the Apple entry". Done the same day: the policy page carries the line and its Apple entry names the town lookup; the published page was checked.
 acceptance: |
   - with location allowed, the top of the main screen shows the town's name within a few seconds
   - while the name is unknown, or when the lookup fails, it still reads "CURRENT LOCATION"

@@ -2,17 +2,19 @@ id: PR-003
 title: Detail for a day whose window has passed shows nothing useful
 type: Decision
 priority: High
-status: In progress
+status: Done
+triaged: yes
 area: Detail
 owner: Yaas
 effort: M
 reported: 2026-11-12
 found_in: 1.0 (10)
-fixed_in: null
+fixed_in: 1.0 (11)
 issue: null
 source:
   - build-9 addendum item 6 (red "No Window" on a passed day); spec row 6 (unruled)
   - owner, 2026-11-12: "I never want the user to see this screen, an empty screen with no valuable information does nothing for the user"
+  - Owner, 2026-12-14: confirmed shipped (builds 11 to 13); marked Done. ROADMAP row 22 holds the score and range rethink
 summary: |
   Once today's window has passed, the detail shows a red "No Window" and little else —
   a screen with no value. The owner wants that screen to never appear.
@@ -28,11 +30,7 @@ acceptance: |
   - no path reaches a detail whose only content is a verdict word for a passed window
   - the card and the detail show the same day
   - UI test with UITEST_NOW pinned past the window
-decision_needed: |
-  Owner to pick a, b or c (or a mix) — then it needs a frame or the mini-edits lane.
-  2026-11-15: owner ruled none; "a genuine re-thinking of the score, range and what we
-  present to the user is required" — folded into the score/range design loop
-  (ROADMAP row 22) with PR-010.
+decision_needed: null
 links:
   - docs/issues/current/implement-spec-fresh-eyes-ux.md
   - docs/research/fresh-eyes-2026-11-11/ADDENDUM-build9.md

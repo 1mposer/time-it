@@ -1,0 +1,26 @@
+id: PR-083
+title: The Figma file is stale: prune it and bring every page up to the app as of version 1.0.1
+type: Polish
+priority: Medium
+status: Scheduled
+triaged: yes
+area: Docs
+owner: Yaas
+effort: L
+reported: 2026-12-14
+found_in: 1.0 (13)
+fixed_in: null
+issue: null
+source:
+  - Owner, 2026-12-14: "add to product backlog: figma is stale and needs to be prunded and updated to the currect version of the all v1.0.1 (this will happen post merge and post completion of all critical product backlog items)"
+summary: |
+  Old rounds, superseded proposals and outdated screens sit beside current ones in the design file. Examples already seen on 2026-12-14: the Activity creation screens on the Screens pages are an older four-step design, some drawings show a round "+" where the app has "Add Activity", one shows a retired "Dust Alert" tile, and one shows an information button the app no longer has. Known examples left after the 2026-12-14 replacement of the Screens pages: the old Loading, Error, No Location, Push Callout and First Launch dashboard states; the old hour-by-hour Activity detail states; the card explorations; and the Activity creation states Metrics Empty, Range Overnight, Range Error and Review Night, which have no new drawing.
+proposal: |
+  When the open updates are merged and every Critical backlog item is done (his condition), go through every page of the design file. Remove old rounds and superseded proposals, and redraw outdated screens so each page matches the app as of version 1.0.1.
+acceptance: |
+  - no page holds a superseded round or an outdated screen beside a current one
+  - every screen on the Screens pages matches the app as of version 1.0.1
+  - FIGMA.md states what the file holds after the pass
+decision_needed: null
+links:
+  - docs/design/FIGMA.md

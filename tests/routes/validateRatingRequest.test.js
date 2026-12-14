@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { validateRatingRequest } = require('../../src/routes/validateRatingRequest');
+const { LIVE_METRICS } = require('../../src/weather/metricCatalog');
 
 // A minimal VALID body (ADR-0005). Helpers clone + mutate it so each test isolates
 // one rejection. validateRatingRequest returns a structured error array — empty = valid.
@@ -37,11 +38,37 @@ test('a valid wrapped (nocturnal) window passes', () => {
   assert.deepStrictEqual(validateRatingRequest(b), []);
 });
 
+// No metric with live data is a flag any more (the dust reading was retired),
+// so the flag-threshold rules are exercised by briefly making the coming-soon
+// flag metric seaWarning live, as it will be once its data source lands.
+function withSeaWarningLive(run) {
+  LIVE_METRICS.add('seaWarning');
+  try {
+    run();
+  } finally {
+    LIVE_METRICS.delete('seaWarning');
+  }
+}
+
 test('a valid flag threshold passes', () => {
+  withSeaWarningLive(() => {
+    const b = validBody();
+    b.activities[0].displayMetrics.push('seaWarning');
+    b.activities[0].thresholds.seaWarning = { type: 'flag', forbidTrue: true, required: true };
+    assert.deepStrictEqual(validateRatingRequest(b), []);
+  });
+});
+
+test('the retired dust reading is rejected in displayMetrics and in thresholds', () => {
   const b = validBody();
   b.activities[0].displayMetrics.push('dustAlert');
   b.activities[0].thresholds.dustAlert = { type: 'flag', forbidTrue: true, required: true };
-  assert.deepStrictEqual(validateRatingRequest(b), []);
+  const errs = validateRatingRequest(b);
+  assert.deepStrictEqual(paths(errs).sort(), [
+    'activities[0].displayMetrics',
+    'activities[0].thresholds.dustAlert',
+  ].sort());
+  assert.ok(errs.every((e) => /unknown/i.test(e.message)), 'reported as an unknown metric');
 });
 
 // --- lat / lon ---
@@ -148,10 +175,12 @@ test('missing required on a threshold is rejected', () => {
   assert.ok(paths(validateRatingRequest(b)).includes('activities[0].thresholds.temp'));
 });
 test('requireTrue is rejected in v1 (Issue #8 unbuilt)', () => {
-  const b = validBody();
-  b.activities[0].displayMetrics.push('dustAlert');
-  b.activities[0].thresholds.dustAlert = { type: 'flag', requireTrue: true, required: true };
-  assert.ok(paths(validateRatingRequest(b)).includes('activities[0].thresholds.dustAlert'));
+  withSeaWarningLive(() => {
+    const b = validBody();
+    b.activities[0].displayMetrics.push('seaWarning');
+    b.activities[0].thresholds.seaWarning = { type: 'flag', requireTrue: true, required: true };
+    assert.ok(paths(validateRatingRequest(b)).includes('activities[0].thresholds.seaWarning'));
+  });
 });
 
 // --- window ---
@@ -203,12 +232,14 @@ test('a flag threshold on the display-only moon metric is rejected', () => {
 });
 
 test('a min/max threshold on a flag metric is rejected', () => {
-  const b = validBody();
-  b.activities[0].displayMetrics.push('dustAlert');
-  b.activities[0].thresholds.dustAlert = { max: 0, required: true };
-  const errs = validateRatingRequest(b);
-  assert.deepStrictEqual(paths(errs), ['activities[0].thresholds.dustAlert']);
-  assert.match(errs[0].message, /is a flag/);
+  withSeaWarningLive(() => {
+    const b = validBody();
+    b.activities[0].displayMetrics.push('seaWarning');
+    b.activities[0].thresholds.seaWarning = { max: 0, required: true };
+    const errs = validateRatingRequest(b);
+    assert.deepStrictEqual(paths(errs), ['activities[0].thresholds.seaWarning']);
+    assert.match(errs[0].message, /is a flag/);
+  });
 });
 
 test('a flag threshold on a numeric metric is rejected', () => {
