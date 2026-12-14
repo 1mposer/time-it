@@ -53,11 +53,21 @@ function createApns2Transport() {
   };
 }
 
+// APNs status codes that say "not taken, try again later": too many requests,
+// internal error, service unavailable. A notification refused with one of
+// these was not delivered, so sending it once more cannot duplicate it.
+// An error with no APNs answer at all (a timeout) is NOT in this set: that
+// send may have been delivered, so repeating it could duplicate the alert.
+const RETRYABLE_STATUS_CODES = new Set([429, 500, 503]);
+const DEFAULT_RETRY_DELAY_MS = 500;
+const waitMilliseconds = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+
 // `host` defaults to the transport's own host; a transport without one is
-// treated as non-production.
-function createPushSender({ transport, host } = {}) {
-  async function sendPush(apnsToken, message) {
-    if (!transport) transport = createApns2Transport();
+// treated as non-production. A send APNs refused with a passing failure is
+// retried once after `retryDelayMs`; the second answer (success, stale token
+// or error) is the result.
+function createPushSender({ transport, host, retryDelayMs = DEFAULT_RETRY_DELAY_MS, sleep = waitMilliseconds } = {}) {
+  async function sendOnce(apnsToken, message) {
     try {
       await transport.send(apnsToken, message);
     } catch (err) {
@@ -65,6 +75,16 @@ function createPushSender({ transport, host } = {}) {
         throw new StaleTokenError(`APNs token is stale (${err.reason})`);
       }
       throw err;
+    }
+  }
+  async function sendPush(apnsToken, message) {
+    if (!transport) transport = createApns2Transport();
+    try {
+      await sendOnce(apnsToken, message);
+    } catch (firstError) {
+      if (!RETRYABLE_STATUS_CODES.has(firstError?.statusCode)) throw firstError;
+      await sleep(retryDelayMs);
+      await sendOnce(apnsToken, message);
     }
   }
   return { sendPush };

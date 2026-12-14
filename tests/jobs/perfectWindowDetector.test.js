@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { createPerfectWindowDetectorJob } = require('../../src/jobs/perfectWindowDetector');
-const { StaleTokenError } = require('../../src/notifications/apns');
+const { StaleTokenError, createPushSender } = require('../../src/notifications/apns');
 const { answerDevicesSelect, answerTokenOk, answerNotificationInsert, answerTokenBlank, answerNotificationPrune } = require('./fakeDevicesSelect');
 const { apnsResponseError, requestTimeoutError, withConsoleCaptured } = require('./fakeApnsErrors');
 
@@ -564,4 +564,43 @@ test('the stale-token warning names only the first 8 characters of the install i
   assert.ok(staleWarnings[0].includes('device 9f3a0c1e…'), `expected the 8-character prefix, got: ${staleWarnings[0]}`);
   assert.ok(!staleWarnings[0].includes(fullInstallId), 'the full install id must not be logged');
   assert.ok(!staleWarnings[0].includes('9f3a0c1e-5b7d'), 'nothing beyond the first 8 characters');
+});
+
+// --- one retry on a passing APNs failure (PR-032), through the real seam ---
+
+test('a 503 on the first try is retried inside the same send: one alert, one dedup row, no failure counted', async () => {
+  const transportCalls = [];
+  const transport = {
+    send: async (token, message) => {
+      transportCalls.push({ token, message });
+      if (transportCalls.length === 1) throw apnsResponseError(503, 'ServiceUnavailable', { token, message });
+    },
+  };
+  const { sendPush } = createPushSender({ transport, sleep: async () => {} });
+  const { db, stats } = await runPass({ rows: [makeDevice()], results: PERFECT_BUCKET0, nowIso: '2026-08-01T03:30:00Z', sendPush });
+  assert.equal(transportCalls.length, 2, 'APNs was tried twice');
+  assert.deepStrictEqual(transportCalls[1], transportCalls[0], 'the same alert, not a second one');
+  assert.equal(stats.pushed, 1);
+  assert.equal(stats.sends, 1);
+  assert.equal(stats.failed, 0);
+  assert.deepStrictEqual([...db.state], ['device-1|cycling|2026-08-01']);
+});
+
+test('a 503 that persists fails the device for the pass after exactly two tries, and the next pass does not re-alert', async () => {
+  const transportCalls = [];
+  const transport = {
+    send: async (token, message) => {
+      transportCalls.push(token);
+      throw apnsResponseError(503, 'ServiceUnavailable', { token, message });
+    },
+  };
+  const { sendPush } = createPushSender({ transport, sleep: async () => {} });
+  const rows = [makeDevice()];
+  const { db, stats } = await withConsoleCaptured(() =>
+    runPass({ rows, results: PERFECT_BUCKET0, nowIso: '2026-08-01T03:30:00Z', sendPush })).then(({ result }) => result);
+  assert.equal(transportCalls.length, 2);
+  assert.equal(stats.failed, 1);
+  assert.equal(stats.pushed, 0);
+  const second = await runPass({ rows, results: PERFECT_BUCKET0, nowIso: '2026-08-01T04:30:00Z', db, sendPush });
+  assert.equal(second.stats.sends, 0, 'the dedup row was written before the push, so no second alert follows');
 });
