@@ -353,14 +353,32 @@ test('stopAndDrain waits for the running tick: the digest pass in flight and the
   assert.deepStrictEqual(tickAndDrainDone, { drainResolved: true, detectorPassRan: true });
 });
 
-test('stopAndDrain also resolves when the running tick fails', async () => {
+test('stopAndDrain also resolves when the running tick itself rejects', async () => {
+  // A pass that throws is caught inside the tick, so the tick promise itself
+  // rejects only for a fault outside the passes. Here the digest pass, once
+  // released, returns stats that cannot be written as a log line (a circular
+  // object), which throws in the tick's own code. The drain is requested while
+  // the pass is still in flight, so it is waiting on the tick when it rejects.
+  const unloggableStats = zeroStats();
+  unloggableStats.self = unloggableStats;
+  let releaseDigestPass;
   const { jobs, tick } = startWithScheduledTask({
-    digestPass: async () => { throw new Error('database gone'); },
+    digestPass: () => new Promise((resolve) => { releaseDigestPass = () => resolve(unloggableStats); }),
     detectorPass: async () => zeroStats(),
   });
   await withConsoleCaptured(async () => {
-    const runningTick = tick();
-    await jobs.stopAndDrain();
+    let tickRejected = false;
+    const runningTick = tick().catch(() => { tickRejected = true; });
+    await new Promise((resolve) => setImmediate(resolve)); // the digest pass is in flight
+    let drainResolved = false;
+    jobs.stopAndDrain().then(() => { drainResolved = true; }, () => {});
+    releaseDigestPass();
+    // Bounded wait: a drain that never resolves fails the assertion below.
+    for (let attempt = 0; attempt < 50 && !drainResolved; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
     await runningTick;
+    assert.equal(tickRejected, true, 'the tick promise really rejected');
+    assert.equal(drainResolved, true, 'the drain resolves even though the tick failed');
   });
 });
