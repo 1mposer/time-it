@@ -2,7 +2,7 @@
 // (tests/fixtures/build11-wire/, derived from the app's encoders — uppercase
 // UUID ids and device id, free-text labels, a same-day and a wrapped window,
 // flag + numeric thresholds, full-precision coordinates, a 64-char lowercase
-// hex push token, the dormant [] snapshot, feedback with and without `kind`)
+// hex push token, the dormant [] snapshot, feedback with `kind`, and the old kind-less body, now refused)
 // go through the real routers behind the default (observe) request limiter,
 // with a fake provider under a real weather cache and a fake db.
 
@@ -127,11 +127,12 @@ test('build 11 feedback with kind → 204', async () => {
   assert.equal(db.queries[0].params[5], 'liked');
 });
 
-test('feedback without kind (older builds) → 204, stored as suggestion', async () => {
+test('feedback without kind (builds 7/8, no longer served) → 400 at kind, nothing stored', async () => {
   const { app, db } = makeApp();
   const res = await supertest(app).post('/api/v1/feedback').send(feedbackWithoutKind);
-  assert.equal(res.status, 204);
-  assert.equal(db.queries[0].params[5], 'suggestion');
+  assert.equal(res.status, 400);
+  assert.deepStrictEqual(res.body.errors.map((e) => e.path), ['kind']);
+  assert.equal(db.queries.length, 0);
 });
 
 test('erase by the build 11 device id (uppercase) → 204, matched on its exact and lowercase spellings', async () => {

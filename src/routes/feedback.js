@@ -2,9 +2,8 @@
 // into the suggestions table, read with SQL. No auth (accepted risk,
 // ADR-0001); abuse is bounded by the length caps and a per-device rolling-24h
 // ceiling. No FK to devices — feedback must not require push opt-in. 204 on
-// success. `kind` (suggestion | liked) is optional on the wire and defaults
-// to 'suggestion': builds 7/8 never send it and must keep working (making it
-// required is a ROADMAP deferred row).
+// success. `kind` (suggestion | liked) is required: which in-app sheet the
+// text came from.
 
 const express = require('express');
 const defaultDb = require('../db');
@@ -17,7 +16,6 @@ const MAX_PER_DEVICE_PER_DAY = 20;
 
 const META_FIELDS = ['deviceId', 'appVersion', 'build', 'iosVersion'];
 const KINDS = ['suggestion', 'liked'];
-const DEFAULT_KIND = 'suggestion';
 
 // Returns { path, message } errors; empty array = valid.
 function validateFeedback(body) {
@@ -46,7 +44,7 @@ function validateFeedback(body) {
     }
   }
 
-  if (body.kind !== undefined && !KINDS.includes(body.kind)) {
+  if (!KINDS.includes(body.kind)) {
     errors.push({ path: 'kind', message: `kind must be one of: ${KINDS.join(', ')}` });
   }
 
@@ -72,7 +70,7 @@ function createFeedbackRouter({ db = defaultDb } = {}) {
          WHERE (SELECT count(*) FROM suggestions
                 WHERE device_id = $1 AND created_at > now() - interval '24 hours') < $7`,
         [body.deviceId, body.message.trim(), body.appVersion, body.build, body.iosVersion,
-          body.kind ?? DEFAULT_KIND, MAX_PER_DEVICE_PER_DAY]
+          body.kind, MAX_PER_DEVICE_PER_DAY]
       );
       if (rowCount === 0) {
         return res.status(429).json(errorBody('Too many suggestions today — try again tomorrow'));
