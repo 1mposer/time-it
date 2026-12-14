@@ -20,7 +20,7 @@ extension ForecastResponse {
     /// forecast can carry a name the user has since changed; the stored name
     /// is the truth. An Activity not in `authoredActivities` keeps its name.
     func relabelled(from authoredActivities: [AuthoredActivity]) -> ForecastResponse {
-        let currentLabelById = Dictionary(authoredActivities.map { ($0.id, $0.label) },
+        let currentLabelById = Dictionary(authoredActivities.map { authoredActivity in (authoredActivity.id, authoredActivity.label) },
                                           uniquingKeysWith: { first, _ in first })
         let relabelledActivities = activities.map { rating in
             guard let currentLabel = currentLabelById[rating.activityId],

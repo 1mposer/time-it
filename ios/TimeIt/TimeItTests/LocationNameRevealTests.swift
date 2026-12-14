@@ -6,13 +6,13 @@ import XCTest
 @MainActor
 final class LocationNameRevealTests: XCTestCase {
 
-    /// Stands in for the clock: each `sleep` call parks until the test
+    /// Stands in for the clock: each `wait` call parks until the test
     /// lets it finish.
     private final class ManualTimer {
         private(set) var requestedSeconds: [Double] = []
         private var parked: [CheckedContinuation<Void, Never>] = []
 
-        func sleep(_ seconds: Double) async {
+        func wait(_ seconds: Double) async {
             requestedSeconds.append(seconds)
             await withCheckedContinuation { parked.append($0) }
         }
@@ -35,18 +35,18 @@ final class LocationNameRevealTests: XCTestCase {
     }
 
     func testTheDefaultHideDelayIsFiveSeconds() {
-        XCTAssertEqual(LocationNameReveal.hideDelaySeconds, 5)
+        XCTAssertEqual(LocationNameReveal.defaultHideDelayInSeconds, 5)
     }
 
     func testATapOnACutNameShowsItInFull() {
-        let reveal = LocationNameReveal(sleep: ManualTimer().sleep)
+        let reveal = LocationNameReveal(waitForSeconds: ManualTimer().wait)
         reveal.tapped(nameIsCut: true)
         XCTAssertTrue(reveal.isShowingFullName)
     }
 
     func testATapOnANameThatIsNotCutDoesNothing() async {
         let timer = ManualTimer()
-        let reveal = LocationNameReveal(sleep: timer.sleep)
+        let reveal = LocationNameReveal(waitForSeconds: timer.wait)
 
         reveal.tapped(nameIsCut: false)
         await settle()
@@ -57,7 +57,7 @@ final class LocationNameRevealTests: XCTestCase {
 
     func testTheFullNameFoldsBackAfterFiveSeconds() async {
         let timer = ManualTimer()
-        let reveal = LocationNameReveal(sleep: timer.sleep)
+        let reveal = LocationNameReveal(waitForSeconds: timer.wait)
 
         reveal.tapped(nameIsCut: true)
         await settle()
@@ -71,7 +71,7 @@ final class LocationNameRevealTests: XCTestCase {
     }
 
     func testAnotherTapFoldsItBackAtOnce() {
-        let reveal = LocationNameReveal(sleep: ManualTimer().sleep)
+        let reveal = LocationNameReveal(waitForSeconds: ManualTimer().wait)
         reveal.tapped(nameIsCut: true)
 
         reveal.tapped(nameIsCut: true)
@@ -81,7 +81,7 @@ final class LocationNameRevealTests: XCTestCase {
 
     func testTheOldTimerCannotFoldBackALaterReveal() async {
         let timer = ManualTimer()
-        let reveal = LocationNameReveal(sleep: timer.sleep)
+        let reveal = LocationNameReveal(waitForSeconds: timer.wait)
         reveal.tapped(nameIsCut: true)     // first reveal, its timer parks
         await settle()
         reveal.tapped(nameIsCut: true)     // folds back
@@ -99,7 +99,7 @@ final class LocationNameRevealTests: XCTestCase {
     }
 
     func testAChangedNameFoldsTheFullNameBack() {
-        let reveal = LocationNameReveal(sleep: ManualTimer().sleep)
+        let reveal = LocationNameReveal(waitForSeconds: ManualTimer().wait)
         reveal.tapped(nameIsCut: true)
 
         reveal.hide()

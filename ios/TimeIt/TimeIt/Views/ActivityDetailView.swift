@@ -94,7 +94,7 @@ struct ActivityDetailView: View {
     /// The detail's Delete is awaiting its confirmation.
     @State private var confirmingDelete = false
     /// The rename alert: whether it is up, and the text in its field.
-    @State private var renaming = false
+    @State private var isShowingRenameAlert = false
     @State private var renameDraft = ""
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -312,7 +312,7 @@ struct ActivityDetailView: View {
         .sensoryFeedback(.selection, trigger: selectionTick)
         .sensoryFeedback(.impact(weight: .light), trigger: homeTick)
         .sensoryFeedback(.impact(weight: .light), trigger: editTick)
-        .alert("Rename Activity", isPresented: $renaming) {
+        .alert("Rename Activity", isPresented: $isShowingRenameAlert) {
             TextField("Activity name", text: $renameDraft)
             Button("Cancel", role: .cancel) {}
             Button("Save") {
@@ -996,7 +996,7 @@ struct ActivityDetailView: View {
         guard let authored else { return }
         editTick += 1
         renameDraft = authored.label
-        renaming = true
+        isShowingRenameAlert = true
     }
 
     /// The light impact fires first, then the editor sheet opens on `step`.

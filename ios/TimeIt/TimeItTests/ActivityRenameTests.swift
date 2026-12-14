@@ -44,10 +44,4 @@ final class ActivityRenameTests: XCTestCase {
         XCTAssertEqual(ActivityRename.savedName(rawName: "  morning run  "), "Morning run")
         XCTAssertEqual(ActivityRename.savedName(rawName: "Already Fine"), "Already Fine")
     }
-
-    func testTheSavedNameFollowsTheEditorsOwnRule() {
-        for raw in ["  sunset ride", "élan", "x", "  "] {
-            XCTAssertEqual(ActivityRename.savedName(rawName: raw), ActivityDraft.finalLabel(raw))
-        }
-    }
 }

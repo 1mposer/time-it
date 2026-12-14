@@ -7,6 +7,8 @@ import CoreLocation
 /// lets it (a slow geocoder).
 final class FakePlaceNameLookup: PlaceNameLooking {
     private(set) var calls: [(latitude: Double, longitude: Double)] = []
+    /// Lookups that have run to their end (answered or failed).
+    private(set) var finishedCallCount = 0
     var answer: Result<String?, Error> = .success("Springfield")
     var holdsAnswers = false
     private var heldAnswers: [CheckedContinuation<Void, Never>] = []
@@ -15,6 +17,7 @@ final class FakePlaceNameLookup: PlaceNameLooking {
 
     func townName(latitude: Double, longitude: Double) async throws -> String? {
         calls.append((latitude, longitude))
+        defer { finishedCallCount += 1 }
         if holdsAnswers {
             await withCheckedContinuation { heldAnswers.append($0) }
         }
@@ -184,23 +187,40 @@ final class AppleReverseGeocoderTownTests: XCTestCase {
 @MainActor
 final class DashboardTownNameTests: XCTestCase {
 
-    private var defaults: UserDefaults!
-    private var suiteName: String!
-    private var cacheFile: URL!
+    /// One place the view model keeps its saved state: a settings suite and
+    /// a forecast-cache file.
+    private struct Storage {
+        let suiteName: String
+        let defaults: UserDefaults
+        let cacheFile: URL
+    }
+
+    private var sharedStorage: Storage!
+    private var allStorages: [Storage] = []
     private let dubai = CLLocation(latitude: 25.2048, longitude: 55.2708)
 
     override func setUp() {
         super.setUp()
-        suiteName = "DashboardTownNameTests-\(UUID().uuidString)"
-        defaults = UserDefaults(suiteName: suiteName)
-        cacheFile = FileManager.default.temporaryDirectory
-            .appendingPathComponent("DashboardTownNameTests-\(UUID().uuidString).json")
+        sharedStorage = makeStorage()
     }
 
     override func tearDown() {
-        defaults.removePersistentDomain(forName: suiteName)
-        try? FileManager.default.removeItem(at: cacheFile)
+        for storage in allStorages {
+            storage.defaults.removePersistentDomain(forName: storage.suiteName)
+            try? FileManager.default.removeItem(at: storage.cacheFile)
+        }
         super.tearDown()
+    }
+
+    /// A fresh, empty settings suite and cache file, removed in tearDown.
+    private func makeStorage() -> Storage {
+        let suiteName = "DashboardTownNameTests-\(UUID().uuidString)"
+        let storage = Storage(suiteName: suiteName,
+                              defaults: UserDefaults(suiteName: suiteName)!,
+                              cacheFile: FileManager.default.temporaryDirectory
+                                  .appendingPathComponent("DashboardTownNameTests-\(UUID().uuidString).json"))
+        allStorages.append(storage)
+        return storage
     }
 
     private struct Rig {
@@ -214,7 +234,10 @@ final class DashboardTownNameTests: XCTestCase {
     private func makeRig(location: CLLocation? = nil,
                          lookup: FakePlaceNameLookup = FakePlaceNameLookup(),
                          home: SavedLocation? = nil,
+                         storage: Storage? = nil,
                          withResolver: Bool = true) -> Rig {
+        let storage = storage ?? sharedStorage!
+        let defaults = storage.defaults
         let api = EchoRatingService()
         let preferences = PreferencesStore(defaults: defaults)
         preferences.homeLocation = home
@@ -223,7 +246,7 @@ final class DashboardTownNameTests: XCTestCase {
                                            locationProvider: FakeLocationProvider(location: location ?? dubai),
                                            store: ActivityStore(defaults: defaults, seeds: Fixtures.liveSeeds),
                                            preferences: preferences,
-                                           cache: ForecastCache(fileURL: cacheFile),
+                                           cache: ForecastCache(fileURL: storage.cacheFile),
                                            townNames: withResolver ? resolver : nil,
                                            deviceTimeZone: TimeZone(identifier: "Asia/Dubai")!)
         return Rig(viewModel: viewModel, api: api, preferences: preferences, lookup: lookup, resolver: resolver)
@@ -253,10 +276,11 @@ final class DashboardTownNameTests: XCTestCase {
         let rig = makeRig(lookup: lookup)
 
         await rig.viewModel.loadForecast()
-        await waitUntil { lookup.calls.count == 1 }
-        await Task.yield()
+        await waitUntil { lookup.finishedCallCount == 1 }
+        for _ in 0..<20 { await Task.yield() }
 
-        XCTAssertEqual(rig.viewModel.activeLocationName, "Current location")
+        XCTAssertEqual(rig.viewModel.activeLocationName, "Current location",
+                       "the lookup has finished and failed; nothing may replace the fallback")
     }
 
     func testASlowLookupShowsCurrentLocationFirstThenTheTown() async {
@@ -319,10 +343,10 @@ final class DashboardTownNameTests: XCTestCase {
     /// position and Activities, and the remembered last position stays
     /// nameless as before.
     func testTheForecastRequestAndTheRememberedPositionAreUnchanged() async {
-        let withTown = makeRig()
+        let withTown = makeRig(storage: makeStorage())
         await withTown.viewModel.loadForecast()
         await waitUntil { withTown.viewModel.activeLocationName == "Springfield" }
-        let withoutTown = makeRig(withResolver: false)
+        let withoutTown = makeRig(storage: makeStorage(), withResolver: false)
         await withoutTown.viewModel.loadForecast()
 
         XCTAssertEqual(withTown.api.requests, withoutTown.api.requests,

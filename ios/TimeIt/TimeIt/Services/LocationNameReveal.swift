@@ -7,23 +7,25 @@ import Foundation
 /// so tests never wait for real.
 @MainActor
 final class LocationNameReveal: ObservableObject {
-    static let hideDelaySeconds: Double = 5
+    static let defaultHideDelayInSeconds: Double = 5
 
     @Published private(set) var isShowingFullName = false
 
-    private let hideDelaySeconds: Double
-    private let sleep: (Double) async -> Void
+    private let hideDelayInSeconds: Double
+    /// Waits for the given number of seconds; the clock in the app, a
+    /// test-controlled stand-in in tests.
+    private let waitForSeconds: (Double) async -> Void
     /// Bumped on every reveal and hide, so a waiting timer that has been
     /// overtaken (the person tapped again) does nothing when it wakes.
     private var revealGeneration = 0
     private var hideTimer: Task<Void, Never>?
 
-    init(hideDelaySeconds: Double = LocationNameReveal.hideDelaySeconds,
-         sleep: @escaping (Double) async -> Void = { seconds in
+    init(hideDelayInSeconds: Double = LocationNameReveal.defaultHideDelayInSeconds,
+         waitForSeconds: @escaping (Double) async -> Void = { seconds in
              try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
          }) {
-        self.hideDelaySeconds = hideDelaySeconds
-        self.sleep = sleep
+        self.hideDelayInSeconds = hideDelayInSeconds
+        self.waitForSeconds = waitForSeconds
     }
 
     /// A tap on the name. `nameIsCut`: whether the two-line limit hides
@@ -39,7 +41,7 @@ final class LocationNameReveal: ObservableObject {
         let generation = revealGeneration
         hideTimer = Task { [weak self] in
             guard let self else { return }
-            await self.sleep(self.hideDelaySeconds)
+            await self.waitForSeconds(self.hideDelayInSeconds)
             if self.revealGeneration == generation { self.hide() }
         }
     }
