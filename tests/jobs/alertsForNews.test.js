@@ -207,8 +207,12 @@ for (const [failureName, makeError] of Object.entries(DIGEST_FAILURES)) {
 
     await world.runTicks(dubaiLocal('2026-08-01', 7), dubaiLocal('2026-08-01', 7));
     const alerts = ofType(world, 'perfectWindow');
-    assert.deepStrictEqual(alerts.map((a) => a.payload.bucketDate), ['2026-08-01', '2026-08-02'],
-      'today and tomorrow were never named, so both alert');
+    // Today and tomorrow were never named, so both alert — together, as one
+    // combined message carrying today's bucketDate, with a ledger row per day.
+    assert.equal(alerts.length, 1);
+    assert.equal(alerts[0].payload.bucketDate, '2026-08-01');
+    assert.match(alerts[0].body, /^Today .* · Tomorrow /);
+    assert.equal(world.db.state.size, 2);
   });
 }
 

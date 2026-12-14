@@ -158,7 +158,7 @@ test('DELETE deactivates: the token is blanked, the row stays, and a later PUT r
 async function seedInstallRows(storedDeviceId, apnsToken) {
   assert.equal((await putDevice(storedDeviceId, { apnsToken, activities: [CYCLING_ACTIVITY] })).status, 204);
   const feedbackResponse = await supertest(app).post('/api/v1/feedback').send({
-    deviceId: storedDeviceId, message: 'hello', appVersion: '1.0.1', build: '14', iosVersion: '18.5',
+    deviceId: storedDeviceId, message: 'hello', appVersion: '1.0.1', build: '14', iosVersion: '18.5', kind: 'suggestion',
   });
   assert.equal(feedbackResponse.status, 204);
   await db.query(

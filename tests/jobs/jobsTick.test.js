@@ -302,3 +302,83 @@ test('a heartbeat answering non-OK or rejecting never rejects the tick', async (
     assert.ok(!lines.join('\n').includes('secret-check-id'));
   }
 });
+
+// ---------- shutdown drain ----------
+// startJobs hands back stopAndDrain(): stop scheduling new ticks, then wait for
+// the tick that is running (if any) to finish. app.js bounds the wait.
+
+function startWithScheduledTask({ digestPass, detectorPass }) {
+  const scheduledTask = { stopCallCount: 0, stop() { this.stopCallCount += 1; } };
+  let tick;
+  const jobs = startJobs({
+    schedule: (expression, scheduledTick) => { tick = scheduledTick; return scheduledTask; },
+    weatherCache: async () => ({}),
+    jobFactories: {
+      createDailyDigestJob: () => ({ runDigestPass: digestPass }),
+      createPerfectWindowDetectorJob: () => ({ runDetectorPass: detectorPass }),
+    },
+    env: {},
+    fetchHeartbeat: async () => ({ ok: true, status: 200 }),
+  });
+  return { jobs, tick, scheduledTask };
+}
+
+test('stopAndDrain stops the schedule and resolves at once when no tick is running', async () => {
+  const { jobs, scheduledTask } = startWithScheduledTask({ digestPass: async () => zeroStats(), detectorPass: async () => zeroStats() });
+  await jobs.stopAndDrain();
+  assert.equal(scheduledTask.stopCallCount, 1);
+});
+
+test('stopAndDrain waits for the running tick: the digest pass in flight and the detector pass after it both finish', async () => {
+  let releaseDigestPass;
+  let detectorPassRan = false;
+  const { jobs, tick, scheduledTask } = startWithScheduledTask({
+    digestPass: () => new Promise((resolve) => { releaseDigestPass = () => resolve(zeroStats()); }),
+    detectorPass: async () => { detectorPassRan = true; return zeroStats(); },
+  });
+
+  const { result: tickAndDrainDone } = await withConsoleCaptured(async () => {
+    const runningTick = tick();
+    await new Promise((resolve) => setImmediate(resolve)); // the digest pass is now in flight
+    let drainResolved = false;
+    const draining = jobs.stopAndDrain().then(() => { drainResolved = true; });
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(scheduledTask.stopCallCount, 1, 'no new tick is scheduled once stopping');
+    assert.equal(drainResolved, false, 'the drain does not resolve while the pass is still running');
+    releaseDigestPass();
+    await draining;
+    await runningTick;
+    return { drainResolved, detectorPassRan };
+  });
+  assert.deepStrictEqual(tickAndDrainDone, { drainResolved: true, detectorPassRan: true });
+});
+
+test('stopAndDrain also resolves when the running tick itself rejects', async () => {
+  // A pass that throws is caught inside the tick, so the tick promise itself
+  // rejects only for a fault outside the passes. Here the digest pass, once
+  // released, returns stats that cannot be written as a log line (a circular
+  // object), which throws in the tick's own code. The drain is requested while
+  // the pass is still in flight, so it is waiting on the tick when it rejects.
+  const unloggableStats = zeroStats();
+  unloggableStats.self = unloggableStats;
+  let releaseDigestPass;
+  const { jobs, tick } = startWithScheduledTask({
+    digestPass: () => new Promise((resolve) => { releaseDigestPass = () => resolve(unloggableStats); }),
+    detectorPass: async () => zeroStats(),
+  });
+  await withConsoleCaptured(async () => {
+    let tickRejected = false;
+    const runningTick = tick().catch(() => { tickRejected = true; });
+    await new Promise((resolve) => setImmediate(resolve)); // the digest pass is in flight
+    let drainResolved = false;
+    jobs.stopAndDrain().then(() => { drainResolved = true; }, () => {});
+    releaseDigestPass();
+    // Bounded wait: a drain that never resolves fails the assertion below.
+    for (let attempt = 0; attempt < 50 && !drainResolved; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    await runningTick;
+    assert.equal(tickRejected, true, 'the tick promise really rejected');
+    assert.equal(drainResolved, true, 'the drain resolves even though the tick failed');
+  });
+});

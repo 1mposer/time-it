@@ -64,6 +64,7 @@ function validBody(overrides = {}) {
     appVersion: '1.0',
     build: '7',
     iosVersion: '17.5',
+    kind: 'suggestion',
     ...overrides,
   };
 }
@@ -101,16 +102,19 @@ test('kind "suggestion" is stored as suggestion', async () => {
   assert.equal(db.inserted[0].kind, 'suggestion');
 });
 
-test('absent kind stores suggestion — builds 7/8 never send it and must keep working', async () => {
+test('a missing kind → 400 at path kind, nothing inserted', async () => {
   const { app, db } = makeApp();
   const body = validBody();
   delete body.kind;
   const res = await post(app, body);
-  assert.equal(res.status, 204);
-  assert.equal(db.inserted[0].kind, 'suggestion');
+  assert.equal(res.status, 400);
+  assert.deepStrictEqual(res.body.errors, [
+    { path: 'kind', message: 'kind must be one of: suggestion, liked' },
+  ]);
+  assert.equal(db.inserted.length, 0);
 });
 
-test('an unknown or non-string kind → 400 at path kind, nothing inserted', async () => {
+test('an unknown, empty or non-string kind → 400 at path kind, nothing inserted', async () => {
   const { app, db } = makeApp();
   for (const bad of ['bug', '', 'Liked', 42, null, ['liked']]) {
     const res = await post(app, validBody({ kind: bad }));

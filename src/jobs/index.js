@@ -4,7 +4,7 @@
 // never starts while the previous one runs (noOverlap). Each pass logs its
 // stats as one line; after a healthy tick the optional HEARTBEAT_URL is called.
 // Single-replica only — more would duplicate pushes. Started by app.js after
-// listen.
+// listen; startJobs returns stopAndDrain() for the shutdown handler.
 
 const cron = require('node-cron');
 const db = require('../db');
@@ -127,9 +127,9 @@ function startJobs({
   const deps = { db, getWeather: jobWeather(weatherCache), evaluateAll, sendPush };
   const digest = jobFactories.createDailyDigestJob(deps);
   const detector = jobFactories.createPerfectWindowDetectorJob(deps);
-  // noOverlap: a tick still running when the next hour arrives makes node-cron
-  // skip that hour instead of starting a second tick beside it.
-  schedule('0 * * * *', async () => {
+  // The tick currently running, if any — what a shutdown waits for.
+  let runningTick = null;
+  async function runTick() {
     const budget = createTickBudget();
     const digestStats = await runPassWithWatchdog('daily digest', () => digest.runDigestPass({ budget }));
     if (digestStats) logPassStats('daily digest', digestStats);
@@ -138,7 +138,25 @@ function startJobs({
     if (tickWasHealthy([digestStats, detectorStats])) {
       await sendHeartbeat(env.HEARTBEAT_URL, fetchHeartbeat);
     }
+  }
+  // noOverlap: a tick still running when the next hour arrives makes node-cron
+  // skip that hour instead of starting a second tick beside it.
+  const scheduledTask = schedule('0 * * * *', () => {
+    runningTick = runTick().finally(() => { runningTick = null; });
+    return runningTick;
   }, { noOverlap: true });
+
+  // For a shutdown: no new tick starts, and the tick already running is
+  // allowed to finish (a cut-off pass is only a missed send, never a
+  // duplicate, but finishing it loses nothing). Resolves when the tick is
+  // done; the caller bounds how long it will wait.
+  async function stopAndDrain() {
+    scheduledTask?.stop?.();
+    if (!runningTick) return;
+    await runningTick.catch(() => {});
+  }
+
+  return { stopAndDrain };
 }
 
 module.exports = { startJobs, jobWeather, createTickBudget };

@@ -17,7 +17,7 @@ A min/max constraint on a single weather metric, optionally marked `required`. F
 _Avoid_: the word "threshold" in on-screen copy — tester evidence says users don't understand it; screens use plain language (owner ruling 2026-08-22). "Threshold" stays the domain term in docs, code, and the wire contract.
 
 **Threshold type — `flag`**:
-A non-numeric **Threshold** for boolean fields. `{ type: "flag", forbidTrue: true }` fails the hour when the field is `true` (e.g. an active `dustAlert` or `seaWarning`). The inverse — `requireTrue`, passing only when the field is `true` — is planned for events the user wants to catch (meteor showers, solar eclipses); see Issue #8.
+A non-numeric **Threshold** for boolean fields. `{ type: "flag", forbidTrue: true }` fails the hour when the field is `true` (e.g. an active `seaWarning`, once that metric has a data source). The inverse — `requireTrue`, passing only when the field is `true` — is planned for events the user wants to catch (meteor showers, solar eclipses); see Issue #8.
 
 **Rating**:
 The verdict on a single forecast hour against an **Activity**'s thresholds. One of **Perfect**, **Good**, or **Bad**.

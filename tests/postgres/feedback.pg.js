@@ -24,6 +24,7 @@ function suggestionBody(deviceId, messageNumber) {
     appVersion: '1.0.1',
     build: '14',
     iosVersion: '18.5',
+    kind: 'suggestion',
   };
 }
 
@@ -44,7 +45,7 @@ beforeEach(async () => {
   await resetDatabase();
 });
 
-test('a suggestion is stored trimmed, with its build metadata and the default kind', async () => {
+test('a suggestion is stored trimmed, with its build metadata and its kind', async () => {
   const response = await postFeedback(suggestionBody(FIRST_DEVICE_ID, 1));
   assert.equal(response.status, 204);
 
@@ -57,6 +58,14 @@ test('a suggestion is stored trimmed, with its build metadata and the default ki
     ios_version: '18.5',
     kind: 'suggestion',
   }]);
+});
+
+test('a post without kind is refused with 400 and stores nothing', async () => {
+  const { kind, ...bodyWithoutKind } = suggestionBody(FIRST_DEVICE_ID, 1);
+  const response = await postFeedback(bodyWithoutKind);
+  assert.equal(response.status, 400);
+  assert.deepEqual(response.body.errors.map((error) => error.path), ['kind']);
+  assert.equal(await countRowsForDevice('suggestions', FIRST_DEVICE_ID), 0);
 });
 
 test('the 21st suggestion from one device in 24 hours is refused with 429, and another device still posts', async () => {
