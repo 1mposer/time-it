@@ -96,7 +96,7 @@ struct TimeItApp: App {
                                       now: pinnedNow.map { pinned in { pinned } } ?? Date.init)
         }
         #endif
-        return DashboardViewModel()
+        return DashboardViewModel(townNames: .live())
     }
 
     /// Mock runs get a fully-seamed registration; production uses .shared —

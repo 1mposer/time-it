@@ -34,6 +34,12 @@ struct HeaderView: View {
     /// The toggle glyph's accumulated turn — 180° per tap, so it always
     /// spins the same way.
     @State private var toggleTurn: Double = 0
+    /// The top line's tap-to-show-in-full state.
+    @StateObject private var nameReveal = LocationNameReveal()
+    /// The name's height held to the line limit, and free of it — measured
+    /// from hidden copies (see `locationLine`).
+    @State private var limitedNameHeight: CGFloat = 0
+    @State private var freeNameHeight: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The Settings gear's glass circle — the HIG 44pt target.
@@ -45,6 +51,9 @@ struct HeaderView: View {
     /// The gear circle's reach in from the content edge (13 trailing + 44 −
     /// the content's 20 inset) — the location label wraps inside it.
     private static let gearClearance: CGFloat = gearDiameter + 13 - 20
+
+    /// The top line stops at this many lines, tail ellipsis after.
+    static let locationNameLineLimit = 2
 
     /// The meta line's three readings (clock, wind, humidity) — grown from
     /// 13 → 17 → 22 to fill the dead space above the first card (owner, build 10
@@ -78,6 +87,51 @@ struct HeaderView: View {
                                        windUnit: windUnit)
     }
 
+    /// The top line: the location's name, cut after two lines with a tail
+    /// ellipsis. A tap on a cut name shows it in full for 5 seconds (or until
+    /// the next tap); a name that fits ignores taps. Whether it is cut is
+    /// measured: two hidden copies of the same text, one held to the limit
+    /// and one free, differ in height exactly when the limit hides something.
+    private var locationLine: some View {
+        let shownName = (locationName ?? "No location").uppercased()
+        return locationText(shownName,
+                            lineLimit: nameReveal.isShowingFullName ? nil : Self.locationNameLineLimit)
+            .background {
+                ZStack {
+                    locationText(shownName, lineLimit: Self.locationNameLineLimit)
+                        .readHeight { limitedHeight in
+                            limitedNameHeight = limitedHeight
+                        }
+                    locationText(shownName, lineLimit: nil)
+                        .readHeight { freeHeight in
+                            freeNameHeight = freeHeight
+                        }
+                }
+                .hidden()
+                .accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { nameReveal.tapped(nameIsCut: nameIsCut) }
+            .onChange(of: shownName) { _, _ in nameReveal.hide() }
+            .accessibilityIdentifier("headerLocation")
+    }
+
+    /// True when the line limit is hiding part of the name right now.
+    private var nameIsCut: Bool { freeNameHeight > limitedNameHeight + 0.5 }
+
+    private func locationText(_ shownName: String, lineLimit: Int?) -> some View {
+        Text(shownName)
+            .scaledFont(size: 11, weight: .medium)
+            .tracking(1.4)
+            .foregroundStyle(Theme.onGradient.opacity(0.85))
+            .multilineTextAlignment(.center)
+            .lineLimit(lineLimit)
+            .truncationMode(.tail)
+            .fixedSize(horizontal: false, vertical: true)
+            // A long or scaled name wraps clear of the gear circle.
+            .padding(.horizontal, Self.gearClearance)
+    }
+
     @ViewBuilder
     private func metaItem(_ segment: HeaderCopy.MetaSegment) -> some View {
         switch segment {
@@ -104,15 +158,7 @@ struct HeaderView: View {
     var body: some View {
         ZStack(alignment: .topTrailing) {
             VStack(spacing: 0) {
-                Text((locationName ?? "No location").uppercased())
-                    .scaledFont(size: 11, weight: .medium)
-                    .tracking(1.4)
-                    .foregroundStyle(Theme.onGradient.opacity(0.85))
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    // A long or scaled name wraps clear of the gear circle.
-                    .padding(.horizontal, Self.gearClearance)
-                    .accessibilityIdentifier("headerLocation")
+                locationLine
 
                 if showsWeather {
                     // The temperature numeral (rulings 7 / 6b / 8a): light,
@@ -229,6 +275,17 @@ struct HeaderView: View {
 }
 
 private extension View {
+    /// Reports this view's height as it is laid out.
+    func readHeight(_ report: @escaping (CGFloat) -> Void) -> some View {
+        background {
+            GeometryReader { proxy in
+                Color.clear
+                    .onAppear { report(proxy.size.height) }
+                    .onChange(of: proxy.size.height) { _, newHeight in report(newHeight) }
+            }
+        }
+    }
+
     /// Figma drop shadow on the temperature numeral (radius 6, y 2, black 30%).
     func numeralLegibility() -> some View {
         shadow(color: Theme.shadowInk.opacity(Theme.Fade.numeralShadowOpacity),

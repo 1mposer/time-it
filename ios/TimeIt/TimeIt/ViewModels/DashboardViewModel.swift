@@ -19,8 +19,9 @@ final class DashboardViewModel: ObservableObject {
     /// True when no location could be resolved — the dashboard shows the
     /// no-location empty state.
     @Published private(set) var hasNoLocation = false
-    /// Header label for the active location (city name, "Current location",
-    /// or the cached name); nil when none resolved.
+    /// Header label for the active location (city name, the town found for
+    /// the phone's position, "Current location" until that is known, or the
+    /// cached name); nil when none resolved.
     @Published private(set) var activeLocationName: String?
     /// The one-time "home runs on a different clock" alert body; nil = no
     /// alert. Set after a successful home-location fetch whose zone's wall
@@ -42,6 +43,10 @@ final class DashboardViewModel: ObservableObject {
 
     private let api: RatingFetching
     private let locationProvider: LocationProviding
+    /// Names the phone's own position (the town). Nil = never looked up: the
+    /// header keeps "Current location". Only the app passes a real one, so
+    /// no test ever reaches Apple's geocoder by accident.
+    private let townNames: CurrentTownNameResolver?
     /// The device's own zone (injected for tests) — the warning and the
     /// header clock compare against it; CoreLocation is never involved.
     private let deviceTimeZone: TimeZone
@@ -131,10 +136,12 @@ final class DashboardViewModel: ObservableObject {
          preferences: PreferencesStore? = nil,
          cache: ForecastCache? = nil,
          passedDays: PassedDayStore? = nil,
+         townNames: CurrentTownNameResolver? = nil,
          deviceTimeZone: TimeZone = .current,
          now: @escaping () -> Date = Date.init,
          locationRetryWait: @escaping () async -> Void = DashboardViewModel.tenSeconds) {
         self.api = api
+        self.townNames = townNames
         self.locationRetryWait = locationRetryWait
         self.cache = cache ?? ForecastCache.standard()
         self.deviceTimeZone = deviceTimeZone
@@ -205,7 +212,7 @@ final class DashboardViewModel: ObservableObject {
             }
             .store(in: &cancellables)
 
-        activeLocationName = resolveActiveLocation()?.displayName
+        publishHeaderName(for: resolveActiveLocation())
     }
 
     /// Bumps the generation before scheduling so an in-flight load can't
@@ -380,7 +387,7 @@ final class DashboardViewModel: ObservableObject {
             return
         }
         hasNoLocation = false
-        activeLocationName = active.displayName
+        publishHeaderName(for: active)
 
         let coordinate = active.coordinate
         lastFetchedCoordinate = coordinate
@@ -499,7 +506,44 @@ final class DashboardViewModel: ObservableObject {
     private func publishLocationWithoutFetch(fix: CLLocation? = nil) {
         let active = resolveActiveLocation(fix: fix)
         hasNoLocation = active == nil
-        activeLocationName = active?.displayName
+        publishHeaderName(for: active)
+    }
+
+    /// The header's name for `active`. A hand-picked city keeps its name; the
+    /// phone's own position shows the town found for it (known already, or
+    /// from an earlier launch), else "Current location". A last-known
+    /// position carries no name of its own, so it uses the saved town when
+    /// that town belongs to the same rounded position.
+    private func headerName(for active: ActiveLocation) -> String {
+        switch active {
+        case .gps(let coordinate):
+            return townNames?.knownName(latitude: coordinate.latitude, longitude: coordinate.longitude)
+                ?? active.displayName
+        case .cached(let saved) where saved.name.isEmpty:
+            return townNames?.knownName(latitude: saved.lat, longitude: saved.lon)
+                ?? active.displayName
+        case .home, .cached:
+            return active.displayName
+        }
+    }
+
+    /// Sets the header name for `active`, and when it is the phone's own
+    /// position with no town known yet, asks for the town once and updates
+    /// the header when the answer lands (a slow or failed lookup leaves
+    /// "Current location" in place). Never touches a forecast request.
+    private func publishHeaderName(for active: ActiveLocation?) {
+        activeLocationName = active.map(headerName(for:))
+        guard let townNames, case .gps(let coordinate)? = active,
+              townNames.knownName(latitude: coordinate.latitude,
+                                  longitude: coordinate.longitude) == nil else { return }
+        Task { [weak self] in
+            guard await townNames.townName(latitude: coordinate.latitude,
+                                           longitude: coordinate.longitude) != nil,
+                  let self else { return }
+            // The person may have picked a city or moved while this ran:
+            // re-read the current location rather than assuming it.
+            self.activeLocationName = self.resolveActiveLocation().map(self.headerName(for:))
+        }
     }
 
     /// Draws a cache entry: the forecast, its age, and the location side
