@@ -13,7 +13,6 @@ const LIVE_METRICS = new Set([
   'visibility',
   'uV',
   'moon',
-  'dustAlert',
 ]);
 
 // parse.js placeholders (0/false) pending real data sources.
@@ -39,7 +38,6 @@ const METRIC_KINDS = Object.freeze({
   visibility: 'numeric',
   uV: 'numeric',
   moon: 'label',
-  dustAlert: 'flag',
   darkness: 'numeric',
   douglasScale: 'numeric',
   swellHeight: 'numeric',

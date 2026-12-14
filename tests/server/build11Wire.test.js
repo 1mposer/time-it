@@ -19,6 +19,7 @@ const { createRateLimiter } = require('../../src/middleware/rateLimit');
 const { tagLocalDays } = require('../../src/weather/timeBoundary');
 
 const rating = require('../fixtures/build11-wire/rating.json');
+const { withoutDustReading } = require('../fixtures/build11-wire/withoutDustReading');
 const snapshot = require('../fixtures/build11-wire/device-snapshot.json');
 const dormant = require('../fixtures/build11-wire/device-snapshot-dormant.json');
 const feedbackWithKind = require('../fixtures/build11-wire/feedback-with-kind.json');
@@ -30,7 +31,7 @@ const TIMEZONE = 'Asia/Dubai';
 function makeForecast() {
   const hours = Array.from({ length: 72 }, () => ({
     temp: 25, humidity: 40, windSpeed: 10, rainFall: 0,
-    cloudCover: 10, visibility: 10, moon: ['full moon'], uV: 3, dustAlert: false,
+    cloudCover: 10, visibility: 10, moon: ['full moon'], uV: 3,
     darkness: 0, douglasScale: 0, swellHeight: 0, swellLength: 0,
     tide: 0, seaWarning: false,
   }));
@@ -74,7 +75,7 @@ test('fixture shapes match what the iOS encoders produce', () => {
   }
   assert.ok(rating.activities.some((a) => a.window.startHour < a.window.endHour), 'a same-day window');
   assert.ok(rating.activities.some((a) => a.window.startHour > a.window.endHour), 'a wrapped window');
-  assert.ok(rating.activities.some((a) => Object.values(a.thresholds).some((t) => t.type === 'flag')));
+  assert.ok(rating.activities.some((a) => 'dustAlert' in a.thresholds), 'the morning run still carries the retired dust reading');
   assert.notEqual(Math.round(rating.lat * 100) / 100, rating.lat, 'full-precision coordinates');
   assert.match(snapshot.deviceId, UPPER_UUID);
   assert.match(snapshot.body.apnsToken, /^[0-9a-f]{64}$/);
@@ -86,21 +87,43 @@ test('fixture shapes match what the iOS encoders produce', () => {
 
 test('build 11 /rating body → 200, every activity echoed', async () => {
   const { app, providerCalls } = makeApp();
-  const res = await supertest(app).post('/api/v1/rating').send(rating);
+  const res = await supertest(app).post('/api/v1/rating').send(withoutDustReading(rating));
   assert.equal(res.status, 200);
   assert.deepStrictEqual(res.body.activities.map((a) => a.activityId), rating.activities.map((a) => a.id));
   assert.deepStrictEqual(providerCalls, [[25.2, 55.27]]);
 });
 
+test('build 11 /rating body with its dust reading → 400 at exactly the two dust paths, no provider call', async () => {
+  const { app, providerCalls } = makeApp();
+  const res = await supertest(app).post('/api/v1/rating').send(rating);
+  assert.equal(res.status, 400);
+  assert.deepStrictEqual(res.body.errors.map((e) => e.path).sort(), [
+    'activities[0].displayMetrics',
+    'activities[0].thresholds.dustAlert',
+  ]);
+  assert.equal(providerCalls.length, 0);
+});
+
 test('build 11 device snapshot (uppercase device id, two activities) → 204', async () => {
   const { app, db, providerCalls } = makeApp();
-  const res = await supertest(app).put(`/api/v1/devices/${snapshot.deviceId}`).send(snapshot.body);
+  const res = await supertest(app).put(`/api/v1/devices/${snapshot.deviceId}`).send(withoutDustReading(snapshot.body));
   assert.equal(res.status, 204);
   const upserts = db.queries.filter((q) => q.text.includes('INSERT INTO devices'));
   assert.equal(upserts.length, 1);
   assert.equal(upserts[0].params[0], snapshot.deviceId);
   assert.equal(upserts[0].params[1], snapshot.body.apnsToken);
   assert.equal(providerCalls.length, 1, 'the timezone lookup went through the cache');
+});
+
+test('build 11 device snapshot with its dust reading → 400 at the dust paths, nothing stored', async () => {
+  const { app, db } = makeApp();
+  const res = await supertest(app).put(`/api/v1/devices/${snapshot.deviceId}`).send(snapshot.body);
+  assert.equal(res.status, 400);
+  assert.deepStrictEqual(res.body.errors.map((e) => e.path).sort(), [
+    'activities[0].displayMetrics',
+    'activities[0].thresholds.dustAlert',
+  ]);
+  assert.equal(db.queries.length, 0);
 });
 
 test('build 11 dormant snapshot (activities: []) → 204', async () => {

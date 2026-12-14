@@ -20,7 +20,7 @@ const TIMEZONE = 'Asia/Dubai';
 function makeTaggedHours(count = 48, overrides = {}) {
   const hours = Array.from({ length: count }, () => ({
     temp: 25, humidity: 40, windSpeed: 10, rainFall: 0,
-    cloudCover: 10, visibility: 10, moon: [], uV: 3, dustAlert: false,
+    cloudCover: 10, visibility: 10, moon: [], uV: 3,
     darkness: 0, douglasScale: 0, swellHeight: 0, swellLength: 0,
     tide: 0, seaWarning: false, ...overrides,
   }));
@@ -217,7 +217,7 @@ test('partial day-0: variable-length buckets with a non-24 global offset (ADR-00
   const partialHours = (() => {
     const hours = Array.from({ length: 37 }, () => ({
       temp: 25, humidity: 40, windSpeed: 10, rainFall: 0,
-      cloudCover: 10, visibility: 10, moon: [], uV: 3, dustAlert: false,
+      cloudCover: 10, visibility: 10, moon: [], uV: 3,
       darkness: 0, douglasScale: 0, swellHeight: 0, swellLength: 0,
       tide: 0, seaWarning: false,
     }));
@@ -242,7 +242,7 @@ test('a nocturnal (wrapped-window) activity buckets by night; days.length is per
   const hours = (() => {
     const raw = Array.from({ length: 60 }, () => ({
       temp: 25, humidity: 40, windSpeed: 10, rainFall: 0,
-      cloudCover: 10, visibility: 10, moon: [], uV: 3, dustAlert: false,
+      cloudCover: 10, visibility: 10, moon: [], uV: 3,
       darkness: 0, douglasScale: 0, swellHeight: 0, swellLength: 0,
       tide: 0, seaWarning: false,
     }));
@@ -315,7 +315,7 @@ test('golden: full response shape, key order, and global window indices', async 
   assert.equal(res.body.hours.length, 48);
   assert.deepStrictEqual(Object.keys(res.body.hours[0]), [
     'index', 'temp', 'humidity', 'windSpeed', 'rainFall', 'cloudCover',
-    'visibility', 'moon', 'uV', 'dustAlert',
+    'visibility', 'moon', 'uV',
     'darkness', 'douglasScale', 'swellHeight', 'swellLength', 'tide', 'seaWarning',
   ]);
 });

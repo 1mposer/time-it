@@ -21,7 +21,6 @@ function makeStubAdapter(overrides = {}) {
     cloudCover: (h) => h.cloudCover ?? 12,
     visibility: (h) => h.visibility ?? 9,
     uV:         (h) => h.uV ?? 3,
-    dustAlert:  (h) => h.dustAlert ?? false,
     ...overrides,
   };
 }
@@ -52,10 +51,10 @@ test('parseWeather surfaces the top-level timezone from the adapter', () => {
 
 test('each metric comes from its own adapter extractor', () => {
   const { hours } = parseWeather(makeRaw(), makeStubAdapter());
-  const { temp, humidity, windSpeed, rainFall, cloudCover, visibility, uV, dustAlert } = hours[0];
+  const { temp, humidity, windSpeed, rainFall, cloudCover, visibility, uV } = hours[0];
   assert.deepStrictEqual(
-    { temp, humidity, windSpeed, rainFall, cloudCover, visibility, uV, dustAlert },
-    { temp: 25, humidity: 40, windSpeed: 11, rainFall: 0.5, cloudCover: 12, visibility: 9, uV: 3, dustAlert: false },
+    { temp, humidity, windSpeed, rainFall, cloudCover, visibility, uV },
+    { temp: 25, humidity: 40, windSpeed: 11, rainFall: 0.5, cloudCover: 12, visibility: 9, uV: 3 },
   );
 });
 
@@ -128,7 +127,7 @@ test('hour object key order matches the documented contract (no `hour`)', () => 
   const { hours } = parseWeather(makeRaw(), makeStubAdapter());
   assert.deepStrictEqual(Object.keys(hours[0]), [
     'temp', 'humidity', 'windSpeed', 'rainFall', 'cloudCover',
-    'visibility', 'moon', 'uV', 'dustAlert',
+    'visibility', 'moon', 'uV',
     'darkness', 'douglasScale', 'swellHeight', 'swellLength', 'tide', 'seaWarning',
   ]);
 });

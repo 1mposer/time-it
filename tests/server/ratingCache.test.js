@@ -20,7 +20,7 @@ const TIMEZONE = 'Asia/Dubai';
 function makeFixture() {
   const hours = Array.from({ length: 48 }, () => ({
     temp: 25, humidity: 40, windSpeed: 10, rainFall: 0,
-    cloudCover: 10, visibility: 10, moon: [], uV: 3, dustAlert: false,
+    cloudCover: 10, visibility: 10, moon: [], uV: 3,
     darkness: 0, douglasScale: 0, swellHeight: 0, swellLength: 0,
     tide: 0, seaWarning: false,
   }));
