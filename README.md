@@ -1,12 +1,14 @@
 # Time it
 
-**Tell **time it** the hours and weather your hobby needs. It tells you which days of the coming week are worth going out.**
+Time it is an iPhone Application (iOS 17 and later). Built with JS and swiftUI. In Time it, A user may create activities; football, tanning, fishing...etc. and specify weather metrics to watch for. Time it scores the activity from 1 to 100. A 1 of rating is a day where all of the metrics chosen are out of range to the preferred/chosen metric thresholds. 100 is a perfect score where the preferred weather conditions all align with the user's requirements. 
 
-Every outdoor hobby wants different weather. A cyclist cares about wind at 6am, a stargazer about cloud at midnight. Time it is an iPhone app where you write that down once as an Activity, and it rates each day of the forecast against it. A small Node server does the rating.
+The app was made to feel native to the iPhone environment and is only available on iPhone devices..
 
-Time it is on the App Store for iPhone, iOS 17 and later. The privacy policy and support pages are at <https://1mposer.github.io/time-it-site/>.
+Find it in the app store.
 
-## What it does
+The privacy policy and support pages are at <https://1mposer.github.io/time-it-site/>.
+
+## Expanded description
 
 Time it checks hourly weather forecasts against the time **range** a user sets for each activity and rates each day's range Bad, Good, or Perfect. "Tomorrow, 7am-9am: perfect conditions for cycling."
 
@@ -105,9 +107,6 @@ The rating response, trimmed:
 
 Every error has the same body, `{ "errors": [ { "message" } ] }`. A validation 400 lists each invalid field and adds its `path`. A 502 means the weather provider failed, so retry. Per-client rate limits answer 429 with `Retry-After` only when `RATE_LIMIT_MODE=enforce`. The default, `observe`, logs and lets the request through.
 
-## Build the app
-
-Open `ios/TimeIt/TimeIt.xcodeproj` in Xcode and run the `TimeIt` scheme. The app is SwiftUI with no third-party packages. A Debug build calls `http://localhost:3000`, so start the server first and use the simulator. A Release build calls the hosted server. The UI tests swap in a mock rating service that exists only in Debug builds, so they need no network.
 
 ## Files
 
@@ -133,4 +132,4 @@ Weather data by [Meteosource](https://www.meteosource.com).
 
 ## License
 
-All rights reserved. The code is public for portfolio and review. See [LICENSE](LICENSE).
+All rights reserved. The code is only public for portfolio and review. See [LICENSE](LICENSE).
