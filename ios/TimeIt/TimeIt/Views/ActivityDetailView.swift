@@ -80,6 +80,7 @@ struct ActivityDetailView: View {
     @State private var scoredSpan: ScoredSpan?
     /// The edit circles' own lift ticks (one each, so only the tapped circle
     /// lifts) and their shared impact haptic.
+    @State private var nameLiftTick = 0
     @State private var rangeLiftTick = 0
     @State private var metricsLiftTick = 0
     @State private var editTick = 0
@@ -92,6 +93,9 @@ struct ActivityDetailView: View {
     @State private var hoursOverGone = false
     /// The detail's Delete is awaiting its confirmation.
     @State private var confirmingDelete = false
+    /// The rename alert: whether it is up, and the text in its field.
+    @State private var renaming = false
+    @State private var renameDraft = ""
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Accessibility sizes stack the hero and single-column the grid.
@@ -308,7 +312,20 @@ struct ActivityDetailView: View {
         .sensoryFeedback(.selection, trigger: selectionTick)
         .sensoryFeedback(.impact(weight: .light), trigger: homeTick)
         .sensoryFeedback(.impact(weight: .light), trigger: editTick)
-        .navigationTitle(current.label)
+        .alert("Rename Activity", isPresented: $renaming) {
+            TextField("Activity name", text: $renameDraft)
+            Button("Cancel", role: .cancel) {}
+            Button("Save") {
+                viewModel.store.rename(id: activity.activityId, to: renameDraft)
+            }
+            .disabled(!ActivityRename.canSave(rawName: renameDraft))
+        }
+        // The field stops at the limit: typing or pasting past it is cut.
+        .onChange(of: renameDraft) { _, typedName in
+            let limitedName = ActivityRename.limitedToMaxLength(typedName)
+            if limitedName != typedName { renameDraft = limitedName }
+        }
+        .navigationTitle(authored?.label ?? current.label)
         .navigationBarTitleDisplayMode(.inline)
         // The circles are the detail's edit doors; the editor keeps its
         // Delete too. A Activity deleted there pops the detail as the sheet
@@ -876,15 +893,23 @@ struct ActivityDetailView: View {
                                       threshold: authored?.thresholds[metric])
     }
 
-    // MARK: The edit circles — Edit range / Edit metrics (owner rulings
+    // MARK: The edit circles — Name / Range / Metrics (owner rulings
     // 2026-11-04: the list card became two captioned circles on the ground)
 
-    /// Two 44pt circles centred under the metric grid, 32pt apart, each with
+    /// Three 44pt circles centred under the metric grid, 32pt apart, each with
     /// its caption 6pt below. Liquid Glass under iOS 26 (one container, like
     /// the − / + pieces), thin material + hairline below it.
     private var editCircles: some View {
         GlassGroup(spacing: Layout.editCircleBlend) {
             HStack(alignment: .top, spacing: Layout.editCircleGap) {
+                editCircle(systemName: "pencil",
+                           caption: "Name",
+                           label: "Rename activity",
+                           identifier: "detail.editName",
+                           liftTick: nameLiftTick) {
+                    nameLiftTick += 1
+                    openRenameAlert()
+                }
                 editCircle(systemName: "clock",
                            caption: "Range",
                            label: "Edit range",
@@ -963,6 +988,15 @@ struct ActivityDetailView: View {
             }
             .accessibilityIdentifier("detail.confirmDelete")
         }
+    }
+
+    /// The light impact fires first, then the rename alert opens with the
+    /// current name in its field.
+    private func openRenameAlert() {
+        guard let authored else { return }
+        editTick += 1
+        renameDraft = authored.label
+        renaming = true
     }
 
     /// The light impact fires first, then the editor sheet opens on `step`.

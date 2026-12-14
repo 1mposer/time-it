@@ -505,7 +505,7 @@ final class DashboardViewModel: ObservableObject {
     /// Draws a cache entry: the forecast, its age, and the location side
     /// effects a successful fetch has always had.
     private func publish(_ entry: ForecastCacheEntry, for active: ActiveLocation) {
-        forecast = entry.response
+        forecast = entry.response.relabelled(from: store.activities)
         recordMorningResults()
         lastUpdated = entry.fetchedAt
         isLoading = false

@@ -153,6 +153,22 @@ final class ActivityStore: ObservableObject {
         persist()
     }
 
+    /// Renames one Activity (the Activity page's Name circle). Refuses, and
+    /// stores nothing, for an unknown id or a name that is empty once
+    /// trimmed. The saved name follows the editor's rule (trimmed, first
+    /// letter capitalised). Goes through `update`, so it persists and
+    /// publishes like any edit — and the push registration re-sends the
+    /// device snapshot off that same publish, so notifications use the new
+    /// name. Returns whether a rename was stored.
+    @discardableResult
+    func rename(id: String, to rawName: String) -> Bool {
+        guard ActivityRename.canSave(rawName: rawName),
+              var activity = activities.first(where: { $0.id == id }) else { return false }
+        activity.label = ActivityRename.savedName(rawName: rawName)
+        update(activity)
+        return true
+    }
+
     /// Deleting the last Activity lands the true-empty Add-CTA state — there
     /// is no showcase to re-seed. A no-op delete (unknown id) never persists.
     func delete(id: String) {

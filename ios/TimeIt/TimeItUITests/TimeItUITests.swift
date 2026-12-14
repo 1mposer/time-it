@@ -278,6 +278,54 @@ final class TimeItUITests: XCTestCase {
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5), "back returns to the dashboard")
     }
 
+    /// Rename from the detail page: the Name circle raises the alert with the
+    /// current name; Save stores the trimmed, capitalised name and the page
+    /// title and the card behind it show it.
+    func testRenamingAnActivityFromItsPageUpdatesTheTitleAndTheCard() {
+        let app = launchApp()
+        let card = app.buttons["card.cycling"]
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        tapCardBody(card)
+
+        let nameCircle = app.buttons["detail.editName"]
+        XCTAssertTrue(nameCircle.waitForExistence(timeout: 5), "the Name circle on the detail page")
+        nameCircle.tap()
+
+        let alert = app.alerts["Rename Activity"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        let field = alert.textFields.firstMatch
+        XCTAssertEqual(field.value as? String, "Cycling", "the field starts with the current name")
+        field.tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: "Cycling".count) + "  road bike ")
+        alert.buttons["Save"].tap()
+
+        XCTAssertTrue(app.navigationBars["Road bike"].waitForExistence(timeout: 5),
+                      "the page title shows the saved name at once")
+        app.navigationBars["Road bike"].buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["card.cycling"].label.contains("Road bike"), "the card shows the new name")
+    }
+
+    /// Save stays off while the name is empty, and cancelling keeps the name.
+    func testSaveIsOffForAnEmptyNameInTheRenameAlert() {
+        let app = launchApp()
+        let card = app.buttons["card.cycling"]
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        tapCardBody(card)
+        app.buttons["detail.editName"].tap()
+
+        let alert = app.alerts["Rename Activity"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        let field = alert.textFields.firstMatch
+        XCTAssertTrue(alert.buttons["Save"].isEnabled, "the current name can be saved")
+        field.tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: "Cycling".count))
+        XCTAssertFalse(alert.buttons["Save"].isEnabled, "an empty name cannot be saved")
+
+        alert.buttons["Cancel"].tap()
+        XCTAssertTrue(app.navigationBars["Cycling"].waitForExistence(timeout: 5), "Cancel keeps the name")
+    }
+
     /// Fresh-eyes note 16: a card's week dot opens the detail on THAT day,
     /// not today. Mock cycling day 2 is rating-null with score 1; day 0 is
     /// Perfect 86 — so the hero proves which day opened.
