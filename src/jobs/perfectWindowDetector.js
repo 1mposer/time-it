@@ -12,6 +12,8 @@
 // the tick's cell budget (never-proven rows only); an accepted push sets
 // token_last_ok_at; past a majority of stale answers (more than 5 sends) the
 // pass stops blanking.
+// When today and tomorrow are both new Perfect days for one Activity in a pass,
+// they go out as one combined message (each day still has its own dedup row).
 // An alert is only for news: the digest records the Perfect dates it named in
 // notification_state (dailyDigest.js), so an already-named day never alerts.
 // No alert is sent in the device's quiet hours (22:00–07:00 in its stored
@@ -32,6 +34,7 @@ const QUIET_START_HOUR = 22; // no alert from 22:00 local ...
 const QUIET_END_HOUR = 7; // ... until 07:00 local (a held alert is not queued)
 const DEFAULT_PASS_ROW_LIMIT = 2000;
 const STALE_BREAKER_MIN_SENDS = 5;
+const COMBINED_BODY_SEPARATOR = ' · '; // joins today's and tomorrow's half of a combined alert
 
 const SELECT_SQL = `SELECT device_id, apns_token, home_lat, home_lon, timezone, activities, token_last_ok_at
   FROM devices
@@ -47,7 +50,7 @@ const UNCAPPED = { claim: () => 'fetch' };
 const cellKey = (lat, lon) =>
   `${(Math.round(lat * 100) / 100).toFixed(2)},${(Math.round(lon * 100) / 100).toFixed(2)}`;
 
-// Builds the push title/body. endIndex is exclusive — the end label reads the
+// Builds the push title/body for one day's alert. endIndex is exclusive — the end label reads the
 // boundary hour, and a window has "ended" once that instant passes.
 function composeAlert({ label, nocturnal, dayIndex, day, forecastStart, timezone, nowMs }) {
   const startMs = Date.parse(forecastStart) + day.startIndex * MS_PER_HOUR;
@@ -127,6 +130,11 @@ function createPerfectWindowDetectorJob({
           const window = windowById.get(result.activityId);
           const nocturnal = Boolean(window && window.startHour > window.endHour);
 
+          // Each new Perfect day of this Activity (buckets 0–1) gets its dedup
+          // row now, before any push. Days whose row already exists (named
+          // earlier by the digest or an earlier alert) or whose window has
+          // ended are left out.
+          const newPerfectDays = [];
           for (const day of result.days.slice(0, HORIZON_BUCKETS)) {
             if (day.rating !== 'perfect') continue;
             if (startMsBase + day.endIndex * MS_PER_HOUR <= nowMs) continue;
@@ -137,51 +145,60 @@ function createPerfectWindowDetectorJob({
               [device.device_id, result.activityId, bucket]
             );
             if (inserted.rowCount !== 1) continue;
-
-            const { title, body } = composeAlert({
-              label: result.label, nocturnal, dayIndex: day.dayIndex, day, forecastStart, timezone, nowMs,
-            });
-            sends += 1;
-            try {
-              await sendPush(device.apns_token, {
-                title,
-                body,
-                payload: { type: 'perfectWindow', activityId: result.activityId, bucketDate: bucket },
-              });
-            } catch (err) {
-              if (err instanceof StaleTokenError) {
-                stale += 1;
-                stopDevice = true; // no more alerts to this token this pass
-                if (!breakerOpen && sends > STALE_BREAKER_MIN_SENDS && stale * 2 > sends) {
-                  breakerOpen = true;
-                  console.error(`perfect-window detector: stale-token breaker open — ${stale} of ${sends} sends stale; no more tokens blanked this pass`);
-                }
-                if (breakerOpen) break;
-                // Never-erase (ADR-0010): blank the dead push address, keep the
-                // row — its notification_state rows survive too.
-                await db.query(
-                  'UPDATE devices SET apns_token = NULL, updated_at = now() WHERE device_id = $1',
-                  [device.device_id]
-                );
-                stats.staleBlanked += 1;
-                console.warn(`perfect-window detector: device ${String(device.device_id).slice(0, 8)}… token rejected by APNs (stale) — token blanked, row kept`);
-                break;
-              }
-              // The send error carries the token and the copy: log only the
-              // APNs reason and status (or, with no APNs answer, the error's
-              // class name and code), and the first 8 characters of the
-              // device id. No more alerts to this device this pass.
-              console.error(`perfect-window detector: device ${String(device.device_id).slice(0, 8)}… push not accepted — `
-                + (typeof err?.statusCode === 'number'
-                  ? `reason ${err.reason ?? 'none'}, status ${err.statusCode}`
-                  : `no APNs answer, error ${err?.name ?? 'unknown'}, code ${err?.code ?? 'none'}`));
-              stats.failed += 1;
-              stopDevice = true;
-              break;
-            }
-            stats.pushed += 1;
-            accepted = true;
+            newPerfectDays.push({ day, bucket });
           }
+          if (newPerfectDays.length === 0) continue;
+
+          // One message per Activity: when today and tomorrow are both new
+          // Perfect (a phone that has just turned notifications on) they go
+          // out together, each half worded as its single alert would be.
+          const alertHalves = newPerfectDays.map(({ day }) => composeAlert({
+            label: result.label, nocturnal, dayIndex: day.dayIndex, day, forecastStart, timezone, nowMs,
+          }));
+          const isCombined = newPerfectDays.length > 1;
+          const title = isCombined ? `Perfect ${pushLabel(result.label)} windows` : alertHalves[0].title;
+          const body = alertHalves.map((half) => half.body).join(COMBINED_BODY_SEPARATOR);
+          // The payload keeps the shape the app reads (type + activityId); a
+          // combined alert carries the earliest day's bucketDate, the same
+          // value its first half would have carried alone.
+          const payload = { type: 'perfectWindow', activityId: result.activityId, bucketDate: newPerfectDays[0].bucket };
+
+          sends += 1;
+          try {
+            await sendPush(device.apns_token, { title, body, payload });
+          } catch (err) {
+            if (err instanceof StaleTokenError) {
+              stale += 1;
+              stopDevice = true; // no more alerts to this token this pass
+              if (!breakerOpen && sends > STALE_BREAKER_MIN_SENDS && stale * 2 > sends) {
+                breakerOpen = true;
+                console.error(`perfect-window detector: stale-token breaker open — ${stale} of ${sends} sends stale; no more tokens blanked this pass`);
+              }
+              if (breakerOpen) continue;
+              // Never-erase (ADR-0010): blank the dead push address, keep the
+              // row — its notification_state rows survive too.
+              await db.query(
+                'UPDATE devices SET apns_token = NULL, updated_at = now() WHERE device_id = $1',
+                [device.device_id]
+              );
+              stats.staleBlanked += 1;
+              console.warn(`perfect-window detector: device ${String(device.device_id).slice(0, 8)}… token rejected by APNs (stale) — token blanked, row kept`);
+              continue;
+            }
+            // The send error carries the token and the copy: log only the
+            // APNs reason and status (or, with no APNs answer, the error's
+            // class name and code), and the first 8 characters of the
+            // device id. No more alerts to this device this pass.
+            console.error(`perfect-window detector: device ${String(device.device_id).slice(0, 8)}… push not accepted — `
+              + (typeof err?.statusCode === 'number'
+                ? `reason ${err.reason ?? 'none'}, status ${err.statusCode}`
+                : `no APNs answer, error ${err?.name ?? 'unknown'}, code ${err?.code ?? 'none'}`));
+            stats.failed += 1;
+            stopDevice = true;
+            continue;
+          }
+          stats.pushed += 1;
+          accepted = true;
         }
 
         if (accepted) {
