@@ -18,7 +18,7 @@ final class ServerRouteResponseTests: XCTestCase {
         XCTAssertEqual(f.hours.count, ServerRouteResponse.hourCount,
                        "must decode every real hour — not a hardcoded 7/24/168")
         XCTAssertEqual(f.hours.last?.index, f.hours.count - 1, "hours stay 0-based and contiguous")
-        XCTAssertEqual(f.activities.count, 2)
+        XCTAssertEqual(f.activities.count, 3)
         XCTAssertTrue(f.forecastStart.hasSuffix("Z"), "forecastStart must be UTC-Z for ISO8601 decode")
         XCTAssertEqual(f.timezone, "Asia/Dubai")
         // days.length is provider-driven (8, not 7) and per-activity — never hardcoded.

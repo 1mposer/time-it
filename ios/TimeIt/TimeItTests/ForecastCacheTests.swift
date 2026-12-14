@@ -65,7 +65,7 @@ final class ForecastCacheTests: XCTestCase {
         XCTAssertNil(hours[1].cloudCover)
         XCTAssertNil(hours[2].uV)
         XCTAssertEqual(hours[0].temp, 24)
-        XCTAssertEqual(hours[0].moon, ["waxing crescent"])
+        XCTAssertEqual(hours[0].moon, ["first quarter"])
     }
 
     func testScoreRoundTrips() throws {

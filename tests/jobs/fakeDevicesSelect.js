@@ -142,4 +142,47 @@ function answerNotificationInsert(state, text, params) {
   return { rowCount: 1, rows: [] };
 }
 
-module.exports = { answerDevicesSelect, answerTokenOk, answerDigestMarker, answerNotificationInsert, NOTIFICATION_INSERT_TEXT };
+// The stale-token deactivation both jobs run (ADR-0010: blank the push address,
+// keep the row). The text is pinned — including its WHERE — because this fake
+// blanks only the row named in the parameter: a statement that lost its WHERE
+// would blank every device on a real database and still pass here.
+const BLANK_TOKEN_TEXT = 'UPDATE devices SET apns_token = NULL, updated_at = now() WHERE device_id = $1';
+
+// Returns a result for the deactivation, or null when `text` is not one.
+function answerTokenBlank(rows, text, params) {
+  const sql = squash(text);
+  if (!sql.startsWith('UPDATE devices SET apns_token')) return null;
+  assert.equal(sql, BLANK_TOKEN_TEXT);
+  assert.equal(params.length, 1);
+  const row = rows.find((r) => r.device_id === params[0]);
+  if (row) row.apns_token = null;
+  return { rows: [], rowCount: row ? 1 : 0 };
+}
+
+// The detector's end-of-pass prune. The cut-off the fake applies (today − 2
+// days, strictly earlier) is this file's own arithmetic, so the text is pinned:
+// a changed retention or comparison in the statement must fail here.
+const PRUNE_NOTIFICATION_TEXT = 'DELETE FROM notification_state WHERE bucket_date < $1::date - 2';
+
+// `state` is the Set of 'device|activity|date' keys. Returns null when `text`
+// is not the prune.
+function answerNotificationPrune(state, text, params) {
+  if (!text.startsWith('DELETE FROM notification_state')) return null;
+  assert.equal(squash(text), PRUNE_NOTIFICATION_TEXT);
+  assert.equal(params.length, 1);
+  assert.match(params[0], DATE_ONLY);
+  const cutoff = new Date(Date.parse(`${params[0]}T00:00:00Z`) - 2 * 86400000).toISOString().slice(0, 10);
+  let rowCount = 0;
+  for (const key of [...state]) {
+    if (key.split('|')[2] < cutoff) {
+      state.delete(key);
+      rowCount += 1;
+    }
+  }
+  return { rows: [], rowCount };
+}
+
+module.exports = {
+  answerDevicesSelect, answerTokenOk, answerDigestMarker, answerNotificationInsert, answerTokenBlank, answerNotificationPrune,
+  NOTIFICATION_INSERT_TEXT,
+};

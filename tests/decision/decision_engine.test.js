@@ -115,6 +115,20 @@ test("null metric value fails the threshold (B2)", () => {
 });
 
 // G2 — when two equal-length Perfect windows exist, the EARLIER one wins
+// The tail run is closed by a separate comparison after the loop, so the tie
+// rule needs its own case where the later equal-length run ends the array.
+test("tie-breaking: earlier window wins when the later equal-length run ends the array", () => {
+  const passes = Array(24).fill(false);
+  passes[2] = true;
+  passes[3] = true;
+  passes[22] = true;
+  passes[23] = true;
+  const result = evaluate(hoursFromPasses(passes), prefs);
+  assert.equal(result.startIndex, 2, "earlier window should win on tie");
+  assert.equal(result.endIndex, 4);
+  assert.equal(result.duration, 2);
+});
+
 test("tie-breaking: earlier of two equal-length Perfect windows wins (G2)", () => {
   // Two 2-hour perfect runs at [2,3] and [10,11], all other hours bad
   const passes = Array(24).fill(false);

@@ -167,6 +167,8 @@ final class MorningResultRecordingTests: XCTestCase {
         let (vm, passed) = makeVM(fishingDay0: Day(dayIndex: 0, rating: .perfect, startIndex: 0, endIndex: 2,
                                                    duration: 2, score: 90), now: fourPM)
         await vm.loadForecast()
+        XCTAssertNotNil(passed.entry(activityId: "fishing-lite", date: "2026-06-19").morning,
+                        "recording ran for the Range still under way, so the nil below is a real skip")
         XCTAssertNil(passed.entry(activityId: "cycling", date: "2026-06-19").morning,
                      "Cycling's 6 – 10am was over before this forecast was seen")
     }

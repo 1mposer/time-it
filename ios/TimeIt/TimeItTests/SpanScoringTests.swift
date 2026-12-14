@@ -266,9 +266,12 @@ final class SpanScoringTests: XCTestCase {
         let service = FakeRatingService(result: .success(dayForecast))
         let vm = await loadedViewModel(service: service)
         service.result = .failure(APIError.providerUnavailable)
+        let fetchesBefore = service.fetchCount
 
         let result = await vm.scoreSpan(for: Fixtures.liveSeeds[0], span: 3..<7)
 
+        // A nil from a guard that never reached the server would not exercise the failure path.
+        XCTAssertEqual(service.fetchCount, fetchesBefore + 1, "the call was made and failed")
         XCTAssertNil(result)
         XCTAssertNil(vm.errorMessage, "a failed span score never surfaces as the dashboard error")
         XCTAssertEqual(vm.forecast?.activities.first?.days.first?.score, 86)

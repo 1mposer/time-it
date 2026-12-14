@@ -20,7 +20,7 @@ const express = require('express');
 const { getCachedWeather } = require('../services/weatherCache');
 const defaultDb = require('../db');
 const { validateActivities, isFiniteNumber } = require('./validateActivities');
-const { sendRouteError } = require('./errorEnvelope');
+const { sendRouteError, sendValidationError } = require('./errorEnvelope');
 const { createRateLimiter, rateLimitMode, readLimit } = require('../middleware/rateLimit');
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -161,7 +161,7 @@ function createDevicesRouter({
     const body = req.body || {};
 
     const errors = validateDeviceUpsert(deviceId, body);
-    if (errors.length > 0) return res.status(400).json({ errors });
+    if (errors.length > 0) return sendValidationError(res, errors);
 
     try {
       const existing = await db.query('SELECT 1 FROM devices WHERE device_id = $1', [deviceId]);
