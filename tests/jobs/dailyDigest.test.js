@@ -616,3 +616,28 @@ test('a Perfect day the digest did not name stays unrecorded (only today and the
   assert.deepStrictEqual([...db.state], ['device-1|cycling|2026-08-02']);
   assert.ok(!db.state.has('device-1|cycling|2026-08-06'), 'the unnamed later Perfect day has no row');
 });
+
+test('the stale-token warning names only the first 8 characters of the install id', async () => {
+  const fullInstallId = '9f3a0c1e-5b7d-4e2a-8c61-aa11bb22cc33';
+  const rows = [makeDevice({ device_id: fullInstallId, apns_token: 'dead' })];
+  const job = createDailyDigestJob({
+    db: makeJobDb(rows),
+    getWeather: fakeWeather(),
+    evaluateAll: cannedResults(PERFECT_DAY0),
+    sendPush: async () => { throw new StaleTokenError('gone'); },
+    now: () => Date.parse('2026-08-01T02:30:00Z'),
+  });
+  const warnings = [];
+  const originalWarn = console.warn;
+  console.warn = (...args) => warnings.push(args.join(' '));
+  try {
+    await job.runDigestPass();
+  } finally {
+    console.warn = originalWarn;
+  }
+  const staleWarnings = warnings.filter((w) => w.includes('token blanked, row kept'));
+  assert.equal(staleWarnings.length, 1);
+  assert.ok(staleWarnings[0].includes('device 9f3a0c1e…'), `expected the 8-character prefix, got: ${staleWarnings[0]}`);
+  assert.ok(!staleWarnings[0].includes(fullInstallId), 'the full install id must not be logged');
+  assert.ok(!staleWarnings[0].includes('9f3a0c1e-5b7d'), 'nothing beyond the first 8 characters');
+});

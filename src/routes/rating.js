@@ -6,7 +6,7 @@ const express = require('express');
 const { getWeather: defaultGetWeather } = require('../weather');
 const { evaluateAll } = require('../decision/evaluateAll');
 const { validateRatingRequest } = require('./validateRatingRequest');
-const { sendRouteError } = require('./errorEnvelope');
+const { sendRouteError, sendValidationError } = require('./errorEnvelope');
 
 function createRatingRouter({ getWeather = defaultGetWeather } = {}) {
   const router = express.Router();
@@ -15,7 +15,7 @@ function createRatingRouter({ getWeather = defaultGetWeather } = {}) {
     const body = req.body || {};
 
     const errors = validateRatingRequest(body);
-    if (errors.length > 0) return res.status(400).json({ errors });
+    if (errors.length > 0) return sendValidationError(res, errors);
 
     const { lat, lon, activities } = body;
 
