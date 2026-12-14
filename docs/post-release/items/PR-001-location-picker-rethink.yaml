@@ -21,6 +21,7 @@ source:
   - 2026-12-14: owner's edits drawn in "Final v2 · round 2 · owner edits 14 Dec"
   - Owner, 2026-12-14 (afternoon): Location screen as drawn, change asked: "you took \"location:...\" too literally. remove the semi colon and make it a proper title." The status row is being redrawn: no colon, "Location" as a row title in the style of the other row titles, the value (for example "Dubai") at the right of the row like the Home row in Settings. Then his check (FIGMA.md §16 holds the gate state)
   - Owner, 2026-12-14 (late afternoon), the status row, change asked again: "where it says \"home\" \"Location\". remove those from the pill and make it a small grayed title to inform about the container underneath. Allign part of the information \"Dubai\", \"restricted\", \"finding\"  to the container." Being redrawn: the word leaves the card and becomes a small grey title above it; the value sits left-aligned inside the card after the icon. Then his check (FIGMA.md §16 holds the gate state)
+  - Owner, 2026-12-14 (16:55 UAE): Location card "Yes, correct", with the note "if these are native iOS sf symbols, then yes i approve. if not, they need to be." Design approved with that condition (an icon check of the new screens is running); code pending
 summary: |
   The owner never knows where the app's location is set (current fix, a picked city,
   or nothing) or whether they need to act. Settings' Home row, "Use current location",

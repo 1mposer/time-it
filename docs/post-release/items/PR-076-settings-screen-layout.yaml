@@ -18,6 +18,7 @@ source:
   - Owner, 2026-12-14: "Option B: all settings on one page"; "Yes, one Home row" ("Contain modules in one home row rather than bombarding with information. 0 descriptive sentences should be present unless critically necessary."); edits being drawn
   - 2026-12-14: owner's edits drawn in "Final v2 · round 2 · owner edits 14 Dec"
   - Owner, 2026-12-14 (afternoon): Settings screen as drawn "Yes, correct": approved. He also asked: "Should we redeclare to apple where in the app are the policies and credits?" Answer: no new declaration (Apple holds the privacy policy as a web address, which does not change); the App Review notes name where "Delete my data" sits, so that sentence is updated in the update that ships this screen
+  - 2026-12-14 (evening): the approved Settings design is on the Screens pages (FIGMA.md §16); code pending
 summary: |
   The owner finds the Settings screen messy. He did not say which parts; the screen today stacks Home location, Notifications with its explanation line, Units, Appearance and About (version, the two feedback rows, the weather credit, Privacy Policy, the location note and "Delete my data").
 proposal: |
