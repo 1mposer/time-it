@@ -27,7 +27,8 @@ acceptance: |
   - the tint green is gone from containers, symbols and buttons, in dark and in light (the greens that carry weather meaning, in pills, score and metrics, stay); small green symbols found anywhere in the app are included
   - the owner approves the new frames
   - the Activity creation screen follows the same look
-decision_needed: null
+decision_needed: |
+  Asked 2026-12-14: which depth light (on the cards only, behind the cards only, or both with a weaker light behind), and his check of the drawn dark and light screens (Figma section 969:25005 on "Mess around").
 links:
   - docs/issues/ROADMAP.md (item 29)
   - docs/design/FIGMA.md
