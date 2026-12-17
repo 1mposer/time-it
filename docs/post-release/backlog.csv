@@ -24,7 +24,7 @@ PR-023,"CI runs unit tests only: no Postgres, no boot smoke, not a deploy gate",
 PR-024,Feedback Send button may sit under the keyboard on small phones,Backlog,Low,not done,Bug,Settings,Yaas,S,2026-11-18,1.0 (11),,https://github.com/1mposer/time-it/issues/53
 PR-025,Recovery and error copy ignores Dynamic Type; VoiceOver reads raw symbol names,Backlog,Low,not done,Polish,Dashboard,Yaas,S,2026-11-18,1.0 (11),,https://github.com/1mposer/time-it/issues/54
 PR-026,Push home location can go stale: a launch-time refresh is dropped when no fix exists yet,Backlog,Low,not done,Bug,Notifications,Yaas,S,2026-11-18,1.0 (11),,https://github.com/1mposer/time-it/issues/55
-PR-027,Let in-flight push passes finish on a service restart,In progress,Low,done,Enhancement,Server,Yaas,S,2026-11-18,1.0 (11),,https://github.com/1mposer/time-it/issues/56
+PR-027,Let in-flight push passes finish on a service restart,Done,Low,done,Enhancement,Server,Yaas,S,2026-11-18,1.0 (11),server 2026-12-14 (drain time set 2026-12-17),https://github.com/1mposer/time-it/issues/56
 PR-028,Verify push addresses at registration and periodically,Backlog,Low,not done,Enhancement,Notifications,Yaas,M,2026-11-18,1.0 (11),,https://github.com/1mposer/time-it/issues/57
 PR-029,Page the device selection in the push jobs,Backlog,Medium,not done,Enhancement,Server,Yaas,M,2026-11-18,1.0 (11),,https://github.com/1mposer/time-it/issues/58
 PR-030,Retention and clean-up for stored feedback,Needs decision,Low,not done,Enhancement,Server,Yaas,S,2026-11-18,1.0 (11),,https://github.com/1mposer/time-it/issues/59
