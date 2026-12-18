@@ -68,15 +68,8 @@ enum Theme {
                 : cardBackground.resolvedColor(with: traits)
         }
         /// The outline round the highlighted "Your hours" row: full iOS blue
-        /// in dark (owner, 2026-12-18), clear in light (the wash carries it).
-        static let detailHighlightOutline = UIColor.dynamic(light: 0x007aff, dark: 0x0a84ff,
-                                                            lightAlpha: 0, darkAlpha: 1)
-        /// The wash behind the Activity detail's highlighted "Your hours" row.
-        /// Light is lighter than the shared `accentTint` (12% instead of
-        /// 18%, ruling 59); dark has no wash (the row takes an outline,
-        /// `detailHighlightOutline`).
-        static let detailHighlightBand = UIColor.dynamic(light: 0x007aff, dark: 0x0a84ff,
-                                                         lightAlpha: 0.12, darkAlpha: 0)
+        /// in both appearances, no wash (owner, 2026-12-18).
+        static let detailHighlightOutline = UIColor.dynamic(light: 0x007aff, dark: 0x0a84ff)
         static let primaryText = UIColor.dynamic(light: 0x1c1c1e, dark: 0xf2f2f7)          // text/primary
         /// text/secondary — 5.94:1 on the dark card; no secondary text sits
         /// on a well.
@@ -179,6 +172,10 @@ enum Theme {
                                                     lightAlpha: 0, darkAlpha: 0.06)
         static let cardEdgeBottom = UIColor.dynamic(light: 0xffffff, dark: 0xffffff,
                                                     lightAlpha: 0, darkAlpha: 0.04)
+        /// The card's inner shadow: white 6%, one point down, no blur — a
+        /// faint light line just inside the card's top edge.
+        static let cardInnerShadow = UIColor.dynamic(light: 0xffffff, dark: 0xffffff,
+                                                     lightAlpha: 0, darkAlpha: 0.06)
         /// Round glass buttons in dark: a raised #2C2C2E fill with a white
         /// 22% stroke. Clear in light, where the system glass draws alone.
         static let raisedControlFill = UIColor.dynamic(light: 0x2c2c2e, dark: 0x2c2c2e,
@@ -225,7 +222,6 @@ enum Theme {
     static let cardBackground = Color(uiColor: UIColors.cardBackground)
     static let detailContainer = Color(uiColor: UIColors.detailContainer)
     static let detailSurface = Color(uiColor: UIColors.detailSurface)
-    static let detailHighlightBand = Color(uiColor: UIColors.detailHighlightBand)
     static let primaryText = Color(uiColor: UIColors.primaryText)
     static let secondaryText = Color(uiColor: UIColors.secondaryText)
     /// Text and glyphs on the temperature band — white in both modes.
@@ -288,6 +284,9 @@ enum Theme {
     static let cardSheenEndLocation: CGFloat = 0.6
     /// The card edge's inside stroke width.
     static let cardEdgeWidth: CGFloat = 1
+    static let cardInnerShadow = Color(uiColor: UIColors.cardInnerShadow)
+    /// How far the inner shadow sits below the card's top edge (blur is 0).
+    static let cardInnerShadowOffsetY: CGFloat = 1
     static let raisedControlFill = Color(uiColor: UIColors.raisedControlFill)
     static let raisedControlStroke = Color(uiColor: UIColors.raisedControlStroke)
     static let raisedControlStrokeWidth: CGFloat = 1
@@ -558,7 +557,8 @@ enum Theme {
 
     /// Dark-mode card elevation: a drop shadow (black 40%, y4, Figma blur 12
     /// → SwiftUI radius 6), plus the card's light (`cardSheenTop` and the
-    /// `cardEdge…` stroke — see `CardLift`). No hairline in dark.
+    /// `cardEdge…` stroke and the `cardInnerShadow` line — see `CardLift`). No
+    /// hairline in dark.
     static let cardLiftShadowColor = shadowInk.opacity(0.40)
     static let cardLiftShadowRadius: CGFloat = 6
     static let cardLiftShadowY: CGFloat = 4
@@ -767,9 +767,10 @@ extension EnvironmentValues {
 
 /// Card elevation for both modes: light = the chosen light shadow + the
 /// 0.5pt hairline; dark = the black 40% drop shadow plus the card's light —
-/// a top sheen and a 1pt gradient edge — which `showsCardLight` can switch
-/// off. A card that carries the blue selected stroke leaves the edge off
-/// (`showsEdge`), so two outlines never stack. No hairline in dark.
+/// a top sheen and a 1pt gradient edge, which `showsCardLight` can switch
+/// off — and a faint inner shadow line under the top edge, which every dark
+/// card keeps. A card that carries the blue selected stroke leaves the edge
+/// off (`showsEdge`), so two outlines never stack. No hairline in dark.
 private struct CardLift: ViewModifier {
     let cornerRadius: CGFloat
     let light: CardLightElevation
@@ -786,6 +787,12 @@ private struct CardLift: ViewModifier {
                         cardLight(in: shape)
                     }
                 }
+                // The inner shadow line belongs to every dark card, also the
+                // Activity page's flat ones and the ones with the blue
+                // selected stroke (the approved frames draw it on all three).
+                .overlay {
+                    innerShadowLine(in: shape)
+                }
                 .shadow(color: Theme.cardLiftShadowColor, radius: Theme.cardLiftShadowRadius,
                         x: 0, y: Theme.cardLiftShadowY)
         } else {
@@ -801,6 +808,19 @@ private struct CardLift: ViewModifier {
                     .overlay(shape.stroke(Theme.cardHairline, lineWidth: Theme.cardHairlineWidth))
             }
         }
+    }
+
+    /// An inner shadow with no blur: the card's shape, minus the same shape
+    /// moved down by `cardInnerShadowOffsetY`. What is left is a thin crescent
+    /// along the top edge that follows the rounded corners and adds no size.
+    /// The subtraction is a path operation (iOS 17), so the result is exact
+    /// geometry, not a blended mask.
+    private func innerShadowLine(in shape: RoundedRectangle) -> some View {
+        let shapeMovedDown = shape.offset(y: Theme.cardInnerShadowOffsetY)
+        return shape
+            .subtracting(shapeMovedDown)
+            .fill(Theme.cardInnerShadow)
+            .allowsHitTesting(false)
     }
 
     /// The sheen fades white to white-at-0% (never through grey).
