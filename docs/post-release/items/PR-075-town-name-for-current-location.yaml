@@ -14,7 +14,7 @@ source:
   - Owner note during the phone checks of build 13, 2026-12-03 ("now it says current location rather than my location"), and his decision of 2026-12-04 to add this to the list as high priority
   - Owner, 2026-12-14: second-update design approved with changes; code being built on branch lane/second-update (not merged)
   - 2026-12-14: code built on the local branch lane/second-update (ROADMAP item 26 holds the status); the privacy-policy line about the town lookup (the phone's position, rounded to about 1 km, goes to Apple) was approved and published the same day
-  - Owner, 2026-12-14: "Yes, correct" to the built design; tap on the town name "Keep both. First tap shows the name, next tap opens Location" (see PR-001). Branch lane/second-update stays unmerged until 1.0.1 is uploaded and the owner says to merge
+  - Owner, 2026-12-14: "Yes, correct" to the built design; tap on the town name "Keep both. First tap shows the name, next tap opens Location" (see PR-001). Owner, 2026-12-18: version 1.0.1 ships as one update; the branch merges with the new look, on the owner's word (ROADMAP item 25)
 summary: |
   When the app uses the phone's own location, the top of the main screen reads "CURRENT LOCATION". A place name appears only when a city is picked by hand. The owner expected to see his town's name.
 proposal: |

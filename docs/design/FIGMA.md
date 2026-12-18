@@ -76,6 +76,7 @@ Four pinned idioms — **empty/error state**, **grouped list**, **sheet**, **car
 ## 6. Workflow rules
 
 - **Approval gate — frames precede code ([ADR-0008](../adr/0008-figma-first-ui-gate.md), the decision of record):** nothing user-visible is mirrored to code until the owner approves the frames. Scratch work lives on "mess around"; polished results graduate to the Screens pages.
+- **Spacing rule (owner, 2026-12-18):** every UI job, in Figma and in code, follows the owner's hierarchy spacing rule: a parent level gets about 1.4 times the spacing of its child level, snapped to 8-point steps, or 4-point steps when closer. His words: "the spacing is supposed to respect this, and always in implementing ui".
 - Load the `figma-use` skill before any `use_figma` call; ≤10 ops per call; return node IDs.
 - The `Theme colors` collection stays untouched (frozen `Theme.swift` mirror, §3). *(The old rule also covered the as-built page `74:4` — that page was deleted by the owner, found 2026-09-30.)*
 
@@ -266,6 +267,6 @@ Still on the Screens pages with no new version: the old Loading, Error, No Locat
 
 **Page "New look · to be built (18 Dec 2026)"** (`1009:1755`) of the main file ("Main - Time it"). Role: **build reference.** It holds clones of the screens the owner approved on 14 December (§16); the code is built from this page. Enumerate the page for what it holds; this doc does not count or place frames.
 
-The floating "+" button ([PR-084](../post-release/items/PR-084-floating-plus-button.yaml)) is not among the approved screens of 14 December. It is drawn first and approved by the owner before the first build part.
+The floating "+" button ([PR-084](../post-release/items/PR-084-floating-plus-button.yaml)) is not among the approved screens of 14 December. Gate state: its design was approved by the owner on 2026-12-18. The approved frames are in section `1023:1104`, named "Floating + · Final - Opus v1", on this page. Two earlier proposal sections on this page, `1015:912` and `1014:816`, are history.
 
 The owner's separate design file with simulator pictures of build 14 is the record of what runs today. It is not a design.
