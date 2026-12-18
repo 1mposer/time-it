@@ -13,7 +13,9 @@ import SwiftUI
 /// The view holds no rules of its own: sizes and spacing come from
 /// `FloatingPlusLayout`, what the buttons do comes from the closures.
 struct FloatingPlusButton: View {
-    @Binding var isOpen: Bool
+    let isOpen: Bool
+    /// The screen's one open-and-close animation.
+    let setOpen: (Bool) -> Void
     let showsBell: Bool
     /// The time of the last update — it replaces the visible "Updated" text.
     let refreshAccessibilityValue: String
@@ -54,6 +56,10 @@ struct FloatingPlusButton: View {
                 .accessibilityHidden(!isOpen)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+        // Its own accessibility container, so the sort priorities below order
+        // only "+", bell, Refresh among themselves. The container carries no
+        // identifier; the three buttons keep theirs.
+        .accessibilityElement(children: .contain)
     }
 
     /// The "+" in its closed or its open place. With motion it travels; under
@@ -75,13 +81,9 @@ struct FloatingPlusButton: View {
 
     // MARK: Open and close
 
-    private func open() {
-        withAnimation(Theme.Motion.reveal(reduceMotion: reduceMotion)) { isOpen = true }
-    }
+    private func open() { setOpen(true) }
 
-    private func close() {
-        withAnimation(Theme.Motion.reveal(reduceMotion: reduceMotion)) { isOpen = false }
-    }
+    private func close() { setOpen(false) }
 
     private func plusTapped() {
         if isOpen {
@@ -193,9 +195,10 @@ extension View {
 
     /// For the `ScrollView` itself: a tap on it while the button is open
     /// closes it. Card taps are off while open (above), so the tap lands here.
+    /// Closed: `.subviews` leaves every gesture of the list's own views running.
     func closesFloatingPlusOnTap(isOpen: Bool, onClose: @escaping () -> Void) -> some View {
         self.contentShape(Rectangle())
-            .gesture(TapGesture().onEnded { onClose() }, including: isOpen ? .all : .none)
+            .gesture(TapGesture().onEnded { onClose() }, including: isOpen ? .all : .subviews)
     }
 
     /// For a screen part that never scrolls (the header): while open, a tap

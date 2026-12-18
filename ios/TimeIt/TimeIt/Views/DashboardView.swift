@@ -114,7 +114,7 @@ struct DashboardView: View {
                 // words stop growing at xxxLarge — the cards below keep the
                 // full Dynamic Type range (owner, build 10 POLISH item 6).
                 .dynamicTypeSize(...Self.headerTypeCap)
-                .closesFloatingPlusOnTapAndBlocksTaps(isOpen: floatingPlusIsOpen, onClose: closeFloatingPlus)
+                .closesFloatingPlusOnTapAndBlocksTaps(isOpen: floatingPlusIsOpen, onClose: { setFloatingPlusOpen(false) })
                 // The header is pinned (outside every ScrollView) — its
                 // bottom edge is where each state's list begins.
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: {
@@ -327,9 +327,9 @@ struct DashboardView: View {
             .padding(.top, Theme.Spacing.listBelowHeader)
             .padding(.bottom, FloatingPlusLayout.listBottomInset)
             .padding(.horizontal, RethinkLayout.margin)
-            .closesFloatingPlusWhenScrolled(isOpen: floatingPlusIsOpen, onClose: closeFloatingPlus)
+            .closesFloatingPlusWhenScrolled(isOpen: floatingPlusIsOpen, onClose: { setFloatingPlusOpen(false) })
         }
-        .closesFloatingPlusOnTap(isOpen: floatingPlusIsOpen, onClose: closeFloatingPlus)
+        .closesFloatingPlusOnTap(isOpen: floatingPlusIsOpen, onClose: { setFloatingPlusOpen(false) })
     }
 
     /// A dormant Activity's card: no weather, no timeline — the Range door
@@ -405,9 +405,9 @@ struct DashboardView: View {
             .padding(14)
             // Room for the floating "+" at the largest text sizes.
             .padding(.bottom, FloatingPlusLayout.listBottomInset)
-            .closesFloatingPlusWhenScrolled(isOpen: floatingPlusIsOpen, onClose: closeFloatingPlus)
+            .closesFloatingPlusWhenScrolled(isOpen: floatingPlusIsOpen, onClose: { setFloatingPlusOpen(false) })
         }
-        .closesFloatingPlusOnTap(isOpen: floatingPlusIsOpen, onClose: closeFloatingPlus)
+        .closesFloatingPlusOnTap(isOpen: floatingPlusIsOpen, onClose: { setFloatingPlusOpen(false) })
     }
 
     /// The two location CTAs, shared by the no-location state and the
@@ -520,9 +520,9 @@ struct DashboardView: View {
             .padding(14)
             .padding(.bottom, FloatingPlusLayout.listBottomInset)
             .frame(maxWidth: .infinity)
-            .closesFloatingPlusWhenScrolled(isOpen: floatingPlusIsOpen, onClose: closeFloatingPlus)
+            .closesFloatingPlusWhenScrolled(isOpen: floatingPlusIsOpen, onClose: { setFloatingPlusOpen(false) })
         }
-        .closesFloatingPlusOnTap(isOpen: floatingPlusIsOpen, onClose: closeFloatingPlus)
+        .closesFloatingPlusOnTap(isOpen: floatingPlusIsOpen, onClose: { setFloatingPlusOpen(false) })
     }
 
     /// Iterates the store in store order (= request order): a live Activity
@@ -547,7 +547,7 @@ struct DashboardView: View {
                 .padding(.top, Theme.Spacing.listBelowHeader)
                 .padding(.bottom, FloatingPlusLayout.listBottomInset)
                 .padding(.horizontal, RethinkLayout.margin)
-                .closesFloatingPlusWhenScrolled(isOpen: floatingPlusIsOpen, onClose: closeFloatingPlus)
+                .closesFloatingPlusWhenScrolled(isOpen: floatingPlusIsOpen, onClose: { setFloatingPlusOpen(false) })
                 // The top overscroll: the padded content's top in the scroll
                 // view's space rests at 0 and goes positive when pulled past
                 // the top. Clamped and deduplicated, so normal scrolling never
@@ -558,7 +558,7 @@ struct DashboardView: View {
                     if value != pullOverscroll { pullOverscroll = value }
                 }
             }
-            .closesFloatingPlusOnTap(isOpen: floatingPlusIsOpen, onClose: closeFloatingPlus)
+            .closesFloatingPlusOnTap(isOpen: floatingPlusIsOpen, onClose: { setFloatingPlusOpen(false) })
             // Pull-to-refresh over the same overscroll the stagger reads,
             // firing only past `PullRefresh.threshold` (owner report
             // 2026-11-05: the system control fired too early); `refresh()`
@@ -629,7 +629,8 @@ struct DashboardView: View {
     /// The button over the whole screen: the bell is present exactly while
     /// notifications are off, whatever the old "Don't show again" value is.
     private var floatingPlus: some View {
-        FloatingPlusButton(isOpen: $floatingPlusIsOpen,
+        FloatingPlusButton(isOpen: floatingPlusIsOpen,
+                           setOpen: setFloatingPlusOpen,
                            showsBell: FloatingPlusLayout.showsBell(notificationsAreOn: registration.isEnabled),
                            refreshAccessibilityValue: viewModel.updatedLabel ?? "",
                            onAddActivity: addActivityOrShowLimit,
@@ -647,8 +648,9 @@ struct DashboardView: View {
         }
     }
 
-    private func closeFloatingPlus() {
-        withAnimation(Theme.Motion.reveal(reduceMotion: reduceMotion)) { floatingPlusIsOpen = false }
+    /// The one open-and-close animation of the floating "+".
+    private func setFloatingPlusOpen(_ isOpen: Bool) {
+        withAnimation(Theme.Motion.reveal(reduceMotion: reduceMotion)) { floatingPlusIsOpen = isOpen }
     }
 
     /// Refresh: a haptic on every press (the button gives it); the server is
