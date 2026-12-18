@@ -28,7 +28,7 @@ acceptance: |
   - the "Updated <time>" text, the bell on the dashboard and the small prompt card are gone
   - the open button's sizes and blue icons match ruling 4 and ruling 5 of the 2026-12-18 source
   - every Refresh press and every pull gives a haptic
-  - at most 2 Refresh or pull calls to the server per 60 minutes, counted from the first press; a call inside 60 seconds of the previous one is not made
+  - at most 2 calls to the server per 60 minutes from the Refresh button, counted from the first press; a pull on the list does not count for that limit; a press or a pull inside 60 seconds of the previous call makes no call
   - the first Activity card starts 24 points below the header
 decision_needed: null
 links:
