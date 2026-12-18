@@ -143,4 +143,10 @@ enum SettingsLayoutMetrics {
         if rowIsStacked { return RethinkLayout.inset }
         return RethinkLayout.inset + iconColumnWidth + RethinkLayout.Grid.x3
     }
+
+    // STUBS: wrong values, so the tests written first fail for the right
+    // reason. The real values follow.
+    static func firstCardTopPadding(barReachesBelowItsControls: Bool) -> CGFloat { 0 }
+    static let switchRowHeight: CGFloat = 0
+    static func cardVerticalInset(isDarkAppearance: Bool) -> CGFloat { 0 }
 }
