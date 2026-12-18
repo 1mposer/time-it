@@ -81,13 +81,14 @@ enum RethinkLayout {
         /// can never be taller than the card it covers.
         static let typeCap: DynamicTypeSize = .accessibility1
         static let minimumScale: CGFloat = 0.5
-        /// Raw tints — no Semantic token exists for light glass (FIGMA note);
-        /// the dark glass is the card colour at the same 62%.
-        static let lightFill = Color.white.opacity(0.62)
+        /// The overlay's glass tints, all read from `Theme`: the dark glass is
+        /// the card colour at 62%, and the dark rim is the raised-control
+        /// stroke (the same white 22%), so one token serves both.
+        static let lightFill = Theme.glassOverlayLightFill
         static let darkFill = Theme.cardBackground.opacity(0.62)
-        static let greyWash = Color(red: 142 / 255, green: 142 / 255, blue: 147 / 255).opacity(0.2)
-        static let lightRim = Color.white
-        static let darkRim = Color.white.opacity(0.22)
+        static let greyWash = Theme.glassOverlayGreyWash
+        static let lightRim = Theme.glassOverlayLightRim
+        static let darkRim = Theme.raisedControlStroke
     }
 
     // MARK: Detail hero (frames 2 / 4 / 6)
@@ -158,5 +159,16 @@ enum RethinkLayout {
         static let nameColumn = Grid.x12
         static let lineFont: CGFloat = 11
         static let averageFont: CGFloat = 11
+    }
+}
+
+extension View {
+    /// A card: the app's card colour in the 24-point superellipse, clipping
+    /// its content, with the shared light and edge (`cardLift`). The one
+    /// card of the Location screen and Set Location.
+    func rethinkCard() -> some View {
+        background(Theme.cardBackground, in: RethinkLayout.shape())
+            .clipShape(RethinkLayout.shape())
+            .cardLift(cornerRadius: RethinkLayout.outerRadius)
     }
 }

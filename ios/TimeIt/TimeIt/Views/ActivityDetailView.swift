@@ -547,6 +547,15 @@ struct ActivityDetailView: View {
                             .fill(Theme.detailHighlightBand)
                     }
                 }
+                // Dark: an outline in the full iOS blue instead of a wash
+                // (owner, 2026-12-18); the token is clear in light.
+                .overlay {
+                    if row.isHighlighted {
+                        RoundedRectangle(cornerRadius: RethinkLayout.innerRadius, style: .continuous)
+                            .strokeBorder(Theme.detailHighlightOutline,
+                                          lineWidth: Theme.detailHighlightOutlineWidth)
+                    }
+                }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(row.label), \(row.value), \(row.result)")
                 .accessibilityAddTraits(row.isHighlighted ? .isSelected : [])

@@ -19,3 +19,105 @@ enum HomeLocationStatus {
         authorization != .denied && authorization != .restricted
     }
 }
+
+// MARK: The Location screen's status card
+
+extension HomeLocationStatus {
+
+    /// Which of the six drawn states the Location screen is in.
+    enum State: Equatable {
+        case usingCurrentLocation, finding, homeSet, notAsked, denied, restricted
+    }
+
+    /// The one action the screen offers under the status card.
+    enum Action: Equatable {
+        /// The "Change location" row, which opens Set Location.
+        case changeLocation
+        /// The filled "Choose location" button, which also opens Set Location.
+        case chooseLocation
+    }
+
+    /// Everything the status card and its action draw.
+    struct Summary: Equatable {
+        let state: State
+        /// The small grey title above the card.
+        let title: String
+        /// The value inside the card, after the icon.
+        let value: String
+        /// An SF Symbol name.
+        let symbolName: String
+        let action: Action
+
+        /// What VoiceOver reads for the card.
+        var spokenDescription: String {
+            LocationScreenCopy.spokenStatus(title: title, value: value)
+        }
+    }
+
+    /// Which state the Location screen is in, and what its card shows.
+    ///
+    /// - A picked city wins over everything else, including a denied or
+    ///   restricted permission (the app uses that city) and a town lookup
+    ///   still running.
+    /// - Without a picked city the permission decides. A town name is only
+    ///   trusted while access is allowed, so a name left over from before a
+    ///   denial is never shown as "in use".
+    /// - Allowed with no town name: "Finding…" while the app is still waiting
+    ///   for a position or a name (`isFindingCurrentLocation`), otherwise
+    ///   "Current location" (the position is used, the name did not come).
+    static func summary(homeName: String?,
+                        authorization: CLAuthorizationStatus,
+                        currentTownName: String?,
+                        isFindingCurrentLocation: Bool) -> Summary {
+        if let pickedCity = trimmedNonEmpty(homeName) {
+            return Summary(state: .homeSet,
+                           title: LocationScreenCopy.homeGroupTitle,
+                           value: pickedCity,
+                           symbolName: LocationScreenCopy.homeSymbol,
+                           action: .changeLocation)
+        }
+        switch authorization {
+        case .denied:
+            return noLocationSummary(state: .denied, value: LocationScreenCopy.offValue)
+        case .restricted:
+            return noLocationSummary(state: .restricted, value: LocationScreenCopy.restrictedValue)
+        case .notDetermined:
+            return noLocationSummary(state: .notAsked, value: LocationScreenCopy.notSetValue)
+        default:
+            if let town = trimmedNonEmpty(currentTownName) {
+                return currentLocationSummary(value: town)
+            }
+            if isFindingCurrentLocation {
+                return Summary(state: .finding,
+                               title: LocationScreenCopy.locationGroupTitle,
+                               value: LocationScreenCopy.findingValue,
+                               symbolName: LocationScreenCopy.findingSymbol,
+                               action: .changeLocation)
+            }
+            return currentLocationSummary(value: LocationScreenCopy.currentLocationFallbackValue)
+        }
+    }
+
+    private static func currentLocationSummary(value: String) -> Summary {
+        Summary(state: .usingCurrentLocation,
+                title: LocationScreenCopy.locationGroupTitle,
+                value: value,
+                symbolName: LocationScreenCopy.usingCurrentLocationSymbol,
+                action: .changeLocation)
+    }
+
+    /// Not set, off and restricted: the grey slash icon and the filled button.
+    private static func noLocationSummary(state: State, value: String) -> Summary {
+        Summary(state: state,
+                title: LocationScreenCopy.locationGroupTitle,
+                value: value,
+                symbolName: LocationScreenCopy.noLocationSymbol,
+                action: .chooseLocation)
+    }
+
+    private static func trimmedNonEmpty(_ text: String?) -> String? {
+        guard let trimmed = text?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !trimmed.isEmpty else { return nil }
+        return trimmed
+    }
+}

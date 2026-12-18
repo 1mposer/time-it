@@ -29,6 +29,11 @@ struct HeaderView: View {
     var appearance: AppAppearance = .light
     /// The light/dark toggle's action; nil hides the toggle.
     var onAppearanceTap: (() -> Void)? = nil
+    /// Opens the Location screen. nil (the default) keeps the older tap:
+    /// show a cut name in full, fold it back on the next tap, nothing more.
+    /// Given: a name that fits opens it on the first tap, a cut name on the
+    /// second (`LocationNameReveal.tapped`).
+    var onLocationNameTap: (() -> Void)? = nil
     let onGearTap: () -> Void
 
     /// The toggle glyph's accumulated turn — 180° per tap, so it always
@@ -112,9 +117,12 @@ struct HeaderView: View {
                 .accessibilityHidden(true)
             }
             .contentShape(Rectangle())
-            .onTapGesture { nameReveal.tapped(nameIsCut: nameIsCut) }
+            .onTapGesture {
+                nameReveal.tapped(nameIsCut: nameIsCut, onOpenLocation: onLocationNameTap)
+            }
             .onChange(of: shownName) { _, _ in nameReveal.hide() }
             .accessibilityIdentifier("headerLocation")
+            .modifier(OpensLocationTrait(onOpenLocation: onLocationNameTap))
     }
 
     /// True when the line limit is hiding part of the name right now.
@@ -274,6 +282,25 @@ struct HeaderView: View {
     /// weather rows are hidden, so no fabricated band either.
     static func bandTemp(currentHour: HourlyWeather?, showsWeather: Bool) -> Double? {
         showsWeather ? currentHour?.temp : nil
+    }
+}
+
+/// With the Location screen connected, the top line is a button for
+/// VoiceOver; without it the line keeps its plain-text role.
+private struct OpensLocationTrait: ViewModifier {
+    let onOpenLocation: (() -> Void)?
+
+    func body(content: Content) -> some View {
+        if let onOpenLocation {
+            // A VoiceOver user with a cut name opens the screen directly
+            // instead of double-tapping twice (show in full, then open).
+            content
+                .accessibilityAddTraits(.isButton)
+                .accessibilityHint(LocationScreenCopy.headerLocationHint)
+                .accessibilityAction(named: LocationScreenCopy.headerOpenLocationAction, onOpenLocation)
+        } else {
+            content
+        }
     }
 }
 
