@@ -111,12 +111,18 @@ struct SettingsView: View {
             dismiss()
         } label: {
             Image(systemName: "xmark")
-                .foregroundStyle(Theme.primaryText)
+                .foregroundStyle(closeGlyphColor)
         }
         .accessibilityLabel("Done")
         .accessibilityIdentifier("settingsDone")
         // Mid-erase, closing would orphan the failure alert.
         .disabled(dataEraseFlow.isErasing)
+    }
+
+    /// The ✕ takes the app's disabled label colour while an erase runs: an
+    /// explicit colour hides the system's own disabled dimming.
+    private var closeGlyphColor: Color {
+        dataEraseFlow.isErasing ? Theme.disabledLabel : Theme.primaryText
     }
 
     /// Below iOS 26 the bar draws no glass: the app's own round disc, the
@@ -126,7 +132,7 @@ struct SettingsView: View {
                      action: { dismiss() }) {
             Image(systemName: "xmark")
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Theme.primaryText)
+                .foregroundStyle(closeGlyphColor)
                 .frame(width: SettingsSpacing.closeControlDiameter,
                        height: SettingsSpacing.closeControlDiameter)
                 .roundGlassSurface()
