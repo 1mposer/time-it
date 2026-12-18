@@ -1074,7 +1074,7 @@ final class TimeItUITests: XCTestCase {
                       "a previously successful location renders real data on a bare relaunch")
         XCTAssertTrue(waitForSwitchValue(probe("uitest.lastCoordinates", in: app), Self.pickedCityCoordinates),
                       "the cached location is what is rated")
-        XCTAssertTrue(app.staticTexts["DUBAI MARINA"].exists, "the cached name labels the header")
+        XCTAssertTrue(waitForHeaderName("DUBAI MARINA", in: app), "the cached name labels the header")
         XCTAssertFalse(app.buttons["enableLocationButton"].exists, "not the empty state")
     }
 
@@ -1114,6 +1114,21 @@ final class TimeItUITests: XCTestCase {
                                        timeout: TimeInterval = 5) -> Bool {
         let predicate = NSPredicate(format: "label == %@", expectedLabel)
         let expectation = XCTNSPredicateExpectation(predicate: predicate, object: locationStatusCard(in: app))
+        return XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed
+    }
+
+    /// The main screen's top line, whatever its element type: a button when
+    /// it opens the Location screen, plain text otherwise.
+    private func headerLocationLine(in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any)["headerLocation"]
+    }
+
+    /// Waits until the top line reads exactly `expectedName` (upper case, as
+    /// shown). Any other name, or a second "headerLocation" element, fails.
+    private func waitForHeaderName(_ expectedName: String, in app: XCUIApplication,
+                                   timeout: TimeInterval = 5) -> Bool {
+        let predicate = NSPredicate(format: "label == %@", expectedName)
+        let expectation = XCTNSPredicateExpectation(predicate: predicate, object: headerLocationLine(in: app))
         return XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed
     }
 
@@ -1232,6 +1247,9 @@ final class TimeItUITests: XCTestCase {
         let app = launchApp()
         let topLine = app.buttons["headerLocation"]
         XCTAssertTrue(topLine.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "headerLocation").count, 1,
+                       "VoiceOver meets the top line once: no hidden measuring copy carries its identifier")
+        XCTAssertEqual(topLine.label, "CURRENT LOCATION")
         topLine.tap()
         XCTAssertTrue(app.navigationBars["Location"].waitForExistence(timeout: 5))
         XCTAssertTrue(waitForLocationStatus("Location: Current location", in: app))
@@ -1247,7 +1265,7 @@ final class TimeItUITests: XCTestCase {
 
         XCTAssertTrue(app.buttons["enableLocationButton"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["placeLocationButton"].exists)
-        XCTAssertTrue(app.staticTexts["NO LOCATION"].exists, "the header is honest about the missing location")
+        XCTAssertTrue(waitForHeaderName("NO LOCATION", in: app), "the header is honest about the missing location")
         // Note 13: one grayed placeholder per authored activity, named — the
         // seed has two, so exactly two, each carrying its activity's name.
         XCTAssertTrue(app.otherElements["skeletonCard.cycling"].exists, "grayed skeleton cards render (spec §2)")
@@ -1270,7 +1288,7 @@ final class TimeItUITests: XCTestCase {
 
         XCTAssertTrue(app.buttons["enableLocationButton"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["placeLocationButton"].exists)
-        XCTAssertTrue(app.staticTexts["NO LOCATION"].exists)
+        XCTAssertTrue(waitForHeaderName("NO LOCATION", in: app))
         XCTAssertEqual(cardCount(in: app), 0, "no weather data shown")
         XCTAssertFalse(app.staticTexts["headerTemp"].exists)
     }
@@ -1286,7 +1304,7 @@ final class TimeItUITests: XCTestCase {
         XCTAssertTrue(app.buttons["enableLocationButton"].waitForExistence(timeout: 5),
                       "denied with no Activity → Enable Location under the hero")
         XCTAssertTrue(app.buttons["placeLocationButton"].exists, "and Place your own location")
-        XCTAssertTrue(app.staticTexts["NO LOCATION"].exists, "the header stays honest")
+        XCTAssertTrue(waitForHeaderName("NO LOCATION", in: app), "the header stays honest")
         attachScreenshot(app, named: "first-launch-denied")
     }
 
@@ -1298,7 +1316,7 @@ final class TimeItUITests: XCTestCase {
         place.tap()
         pickCity("Dubai Marina", in: app)
 
-        XCTAssertTrue(app.staticTexts["DUBAI MARINA"].waitForExistence(timeout: 5), "the picked city names the header")
+        XCTAssertTrue(waitForHeaderName("DUBAI MARINA", in: app), "the picked city names the header")
         XCTAssertFalse(app.buttons["placeLocationButton"].exists, "a resolved location retires the buttons")
         XCTAssertFalse(app.buttons["enableLocationButton"].exists)
         XCTAssertTrue(app.buttons["addActivitiesButton"].exists, "still the empty first screen")
@@ -1308,9 +1326,9 @@ final class TimeItUITests: XCTestCase {
         let app = launchApp(arguments: ["UITEST_MOCK_SUCCESS", "UITEST_RESET", "UITEST_LOCATION"])
 
         XCTAssertTrue(app.buttons["addActivitiesButton"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["CURRENT LOCATION"].waitForExistence(timeout: 5),
+        XCTAssertTrue(waitForHeaderName("CURRENT LOCATION", in: app),
                       "granted with a fix → the header names the location (#19)")
-        XCTAssertFalse(app.staticTexts["NO LOCATION"].exists)
+        XCTAssertNotEqual(headerLocationLine(in: app).label, "NO LOCATION")
         XCTAssertFalse(app.buttons["enableLocationButton"].exists, "no way forward needed")
         XCTAssertFalse(app.buttons["placeLocationButton"].exists)
         attachScreenshot(app, named: "first-launch-granted")
@@ -1326,7 +1344,7 @@ final class TimeItUITests: XCTestCase {
 
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5),
                       "picking a city rates immediately — the home-change sink refetches")
-        XCTAssertTrue(app.staticTexts["DUBAI MARINA"].exists, "the picked city names the header")
+        XCTAssertTrue(waitForHeaderName("DUBAI MARINA", in: app), "the picked city names the header")
         XCTAssertTrue(waitForSwitchValue(probe("uitest.lastCoordinates", in: app), Self.pickedCityCoordinates),
                       "the picked city's coordinates are what was rated")
     }
@@ -2544,7 +2562,7 @@ final class TimeItUITests: XCTestCase {
         app = launchApp(arguments: ["UITEST_MOCK_SUCCESS", "UITEST_LOCATION"])
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5), "the Activities survive a relaunch")
         XCTAssertTrue(app.buttons["card.fishing-lite"].exists)
-        XCTAssertTrue(app.staticTexts["DUBAI MARINA"].waitForExistence(timeout: 5), "and so does the home")
+        XCTAssertTrue(waitForHeaderName("DUBAI MARINA", in: app), "and so does the home")
     }
 
     /// A timeout may have reached the server, so the alert must not claim
