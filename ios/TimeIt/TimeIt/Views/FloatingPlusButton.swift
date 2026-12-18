@@ -17,6 +17,10 @@ struct FloatingPlusButton: View {
     /// The screen's one open-and-close animation.
     let setOpen: (Bool) -> Void
     let showsBell: Bool
+    /// True once the opening motion has ended, until the next open or close
+    /// starts (`FloatingPlusRestTracker`). The small discs are glass only
+    /// while open and at rest; they are solid while they move.
+    let smallDiscsAreAtRestOpen: Bool
     /// The time of the last update — it replaces the visible "Updated" text.
     let refreshAccessibilityValue: String
     let onAddActivity: () -> Void
@@ -30,6 +34,10 @@ struct FloatingPlusButton: View {
     /// Counts Refresh presses: every press gives a haptic, whether or not a
     /// call to the server follows.
     @State private var refreshPressCount = 0
+    /// The "+" press feel, as `GlassControl` gives its controls: the lift on
+    /// every release, the light tap only when the tap opens a sheet.
+    @State private var plusLiftTick = 0
+    @State private var plusHapticTick = 0
 
     private static let smallGlyphSize: CGFloat = 17
 
@@ -40,26 +48,34 @@ struct FloatingPlusButton: View {
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
             placedPlus
-            // What the small buttons look like. Always in the tree, so no
-            // glass surface is ever created in the middle of the motion (a
-            // newly created glass disc flashed as it came out from under the
-            // "+"). It only draws: it is never a tap target and never an
-            // accessibility element. Above the "+", as in the build whose
-            // opening showed no flash.
+            // The small discs' glass, at full size in the open place and
+            // never scaled: glass drawn small showed a cyan ring. Always in
+            // the tree, so no glass surface is created at the switch; it is
+            // switched on at once, and only while open and at rest, under
+            // the solid discs drawn above it.
+            smallGlassDiscs
+                .padding(.trailing, smallButtonsTrailingPadding)
+                .padding(.bottom, FloatingPlusLayout.bottomMargin)
+                .opacity(smallGlassDiscsAreShown ? 1 : 0)
+                .transaction { transaction in
+                    transaction.animation = nil
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            // What the small buttons look like while they move: solid discs
+            // with their glyphs. Always in the tree. It only draws: it is
+            // never a tap target and never an accessibility element.
             smallDiscsDrawing
+                .opacity(smallDiscsOpacity)
+                .transaction { transaction in
+                    if smallDiscsOpacityChangesAtOnce {
+                        transaction.animation = nil
+                    }
+                }
                 .padding(.trailing, smallButtonsTrailingPadding)
                 .padding(.bottom, FloatingPlusLayout.bottomMargin)
                 .scaleEffect(smallDiscsScale,
                              anchor: FloatingPlusLayout.closedPlusCentre(inSmallButtonsFrameWithBell: showsBell))
-                .opacity(smallDiscsOpacity)
-                .transaction { transaction in
-                    // Reduce Motion: closing takes the small discs away at
-                    // once, so they never fade inside the "+" that has just
-                    // arrived in its closed place.
-                    if reduceMotion && !isOpen {
-                        transaction.animation = nil
-                    }
-                }
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
             // What the small buttons do. Present only while open, so a closed
@@ -94,10 +110,9 @@ struct FloatingPlusButton: View {
     }
 
     /// With motion the small discs grow out of the closed "+" centre and
-    /// shrink back into it, a scale only: their glass is never faded (a
-    /// faded glass surface pops in late, the old bell's flaw). Closed, the
-    /// scale is exactly 0, so nothing of them is drawn. Under Reduce Motion
-    /// they keep their size and fade instead.
+    /// shrink back into it. Closed, the scale is exactly 0, so nothing of
+    /// them is drawn. Under Reduce Motion they keep their size and fade
+    /// instead.
     private var smallDiscsScale: CGFloat {
         if reduceMotion || isOpen {
             return 1
@@ -105,12 +120,38 @@ struct FloatingPlusButton: View {
         return 0
     }
 
+    /// Solid discs may fade (glass is never faded: a faded glass surface
+    /// pops in late, the old bell's flaw).
     private var smallDiscsOpacity: Double {
-        if reduceMotion && !isOpen {
-            return 0
-        }
-        return 1
+        isOpen ? 1 : 0
     }
+
+    /// With motion, opening shows the discs at once (the scale carries the
+    /// growth) and closing fades them on the same spring as the scale: the
+    /// spring's last frames leave them a point or two wide, and without the
+    /// fade the white of the solid fill showed as dots in light. Under
+    /// Reduce Motion, opening fades them in and closing takes them away at
+    /// once, so they never fade inside the "+" that has just arrived in its
+    /// closed place.
+    private var smallDiscsOpacityChangesAtOnce: Bool {
+        reduceMotion ? !isOpen : isOpen
+    }
+
+    private var smallGlassDiscsAreShown: Bool {
+        isOpen && smallDiscsAreAtRestOpen
+    }
+
+    /// The solid fill and edge over the glass: shown while the discs move,
+    /// faded out over the glass once it is on, back at once when it goes.
+    private var smallSolidDiscSurfaceOpacity: Double {
+        smallGlassDiscsAreShown ? 0 : 1
+    }
+
+    private var smallSolidDiscSurfaceAnimation: Animation? {
+        smallGlassDiscsAreShown ? Self.solidToGlassFade : nil
+    }
+
+    private static let solidToGlassFade = Animation.easeOut(duration: 0.15)
 
     // MARK: Open and close
 
@@ -140,19 +181,32 @@ struct FloatingPlusButton: View {
             .offset(y: -rise)
     }
 
+    /// A plain button with `GlassControl`'s press feel, not a `GlassControl`
+    /// itself: that one wraps its glass in a glass container of its own, and
+    /// inside it the rising disc showed a second edge in dark.
     private var plusDisc: some View {
-        // The light tap only when the tap adds an Activity (opens a sheet).
-        GlassControl(presentsSheet: isOpen,
-                     identifier: "floatingPlus",
-                     accessibilityLabel: FloatingPlusCopy.plusLabel,
-                     action: plusTapped) {
+        Button {
+            plusLiftTick += 1
+            // The light tap only when the tap adds an Activity (opens a
+            // sheet). Read before the tap changes the state.
+            if isOpen {
+                plusHapticTick += 1
+            }
+            plusTapped()
+        } label: {
             Image(systemName: "plus")
                 .font(.system(size: plusGlyphSize, weight: .semibold))
                 .foregroundStyle(Theme.accentBrand)
                 .frame(width: FloatingPlusLayout.plusDiameter, height: FloatingPlusLayout.plusDiameter)
                 .roundGlassSurface()
                 .contentShape(Circle())
+                .liftOnRelease(trigger: plusLiftTick)
+                .contentShape(Rectangle())
         }
+        .buttonStyle(MovingButtonPressStyle())
+        .sensoryFeedback(.impact(weight: .light), trigger: plusHapticTick)
+        .accessibilityIdentifier("floatingPlus")
+        .accessibilityLabel(FloatingPlusCopy.plusLabel)
         .accessibilityValue(isOpen ? FloatingPlusCopy.plusValueOpen : FloatingPlusCopy.plusValueClosed)
         .accessibilityHint(isOpen ? FloatingPlusCopy.plusHintOpen : FloatingPlusCopy.plusHintClosed)
         // Works in both states: adds an Activity without opening first.
@@ -162,7 +216,23 @@ struct FloatingPlusButton: View {
         .accessibilitySortPriority(3)
     }
 
-    /// The two glass discs with their glyphs, bell above Refresh.
+    /// The two glass discs, without glyphs, bell above Refresh.
+    private var smallGlassDiscs: some View {
+        VStack(spacing: FloatingPlusLayout.betweenSmallButtons) {
+            if showsBell {
+                smallGlassDisc
+            }
+            smallGlassDisc
+        }
+    }
+
+    private var smallGlassDisc: some View {
+        Color.clear
+            .frame(width: FloatingPlusLayout.smallButtonDiameter, height: FloatingPlusLayout.smallButtonDiameter)
+            .roundGlassSurface()
+    }
+
+    /// The two solid discs with their glyphs, bell above Refresh.
     private var smallDiscsDrawing: some View {
         VStack(spacing: FloatingPlusLayout.betweenSmallButtons) {
             if showsBell {
@@ -218,12 +288,45 @@ struct FloatingPlusButton: View {
             .contentShape(Circle())
     }
 
+    /// A solid disc in the glass's rest tone (white in light, the raised
+    /// fill in dark) with the glass's edge. The glyph stays when the
+    /// surface fades out over the glass.
     private func smallDisc(symbolName: String) -> some View {
         Image(systemName: symbolName)
             .font(.system(size: Self.smallGlyphSize, weight: .semibold))
             .foregroundStyle(Theme.accentBrand)
             .frame(width: FloatingPlusLayout.smallButtonDiameter, height: FloatingPlusLayout.smallButtonDiameter)
-            .roundGlassSurface()
+            // Only drawn: the buttons above carry the names, and a hidden
+            // glyph leaves no empty image element in the closed tree.
+            .accessibilityHidden(true)
+            .background {
+                ZStack {
+                    Circle().fill(Theme.cardBackground)
+                    Circle().fill(Theme.raisedControlFill)
+                    Circle().strokeBorder(Theme.raisedControlStroke,
+                                          lineWidth: Theme.raisedControlStrokeWidth)
+                }
+                .opacity(smallSolidDiscSurfaceOpacity)
+                .animation(smallSolidDiscSurfaceAnimation, value: smallSolidDiscSurfaceOpacity)
+            }
+    }
+}
+
+/// `PressStyle`'s press feel for a button that changes place when tapped:
+/// the same scale on touch-down and the same release spring, but the spring
+/// is kept to the press scale (`animation(_:body:)`, iOS 17). `PressStyle`
+/// gives it to every change inside the button in the update where the
+/// press ends, and the "+" changes place in that same update: its own move
+/// (the reveal spring, or none under Reduce Motion) must be the only one.
+private struct MovingButtonPressStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        let pressed = configuration.isPressed && !reduceMotion
+        return configuration.label
+            .animation(configuration.isPressed ? nil : Theme.Motion.pressRelease) { content in
+                content.scaleEffect(pressed ? Theme.Motion.pressScale : 1)
+            }
     }
 }
 

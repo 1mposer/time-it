@@ -77,13 +77,16 @@ struct FloatingPlusRestTracker {
     /// Called in the update that starts an open or a close. Returns the
     /// number the motion's completion must give back.
     mutating func motionStarted() -> Int {
+        newestMotionNumber += 1
         isAtRestOpen = false
         return newestMotionNumber
     }
 
     /// The completion of motion `motionNumber`. `isOpenNow` is the button's
-    /// state at that moment.
+    /// state at that moment. A completion of an older motion arrives late
+    /// when a close or open interrupts it; it changes nothing.
     mutating func motionEnded(motionNumber: Int, isOpenNow: Bool) {
+        guard motionNumber == newestMotionNumber else { return }
         isAtRestOpen = isOpenNow
     }
 }

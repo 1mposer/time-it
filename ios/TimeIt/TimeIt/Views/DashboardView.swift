@@ -41,6 +41,9 @@ struct DashboardView: View {
     @State private var safeTop: CGFloat = 0
     /// Whether the floating "+" is open (its small buttons showing).
     @State private var floatingPlusIsOpen = false
+    /// Whether the open "+" has ended its opening motion (its small discs
+    /// are glass only then).
+    @State private var floatingPlusRest = FloatingPlusRestTracker()
     /// Decides whether a Refresh press or a pull calls the server. One
     /// instance for the screen, so the button and the pull share one clock.
     @State private var refreshLimiter = RefreshLimiter()
@@ -632,6 +635,7 @@ struct DashboardView: View {
         FloatingPlusButton(isOpen: floatingPlusIsOpen,
                            setOpen: setFloatingPlusOpen,
                            showsBell: FloatingPlusLayout.showsBell(notificationsAreOn: registration.isEnabled),
+                           smallDiscsAreAtRestOpen: floatingPlusRest.isAtRestOpen,
                            refreshAccessibilityValue: viewModel.updatedLabel ?? "",
                            onAddActivity: addActivityOrShowLimit,
                            onBell: { showSettings = true },
@@ -649,8 +653,18 @@ struct DashboardView: View {
     }
 
     /// The one open-and-close animation of the floating "+".
+    /// Its completion marks the open "+" as at rest, unless a newer open or
+    /// close has started since (`FloatingPlusRestTracker`).
     private func setFloatingPlusOpen(_ isOpen: Bool) {
-        withAnimation(Theme.Motion.reveal(reduceMotion: reduceMotion)) { floatingPlusIsOpen = isOpen }
+        // "At rest" is cleared in the same update that starts the motion,
+        // with no animation; the completion quotes this motion's number.
+        let motionNumber = floatingPlusRest.motionStarted()
+        withAnimation(Theme.Motion.reveal(reduceMotion: reduceMotion),
+                      completionCriteria: .logicallyComplete) {
+            floatingPlusIsOpen = isOpen
+        } completion: {
+            floatingPlusRest.motionEnded(motionNumber: motionNumber, isOpenNow: floatingPlusIsOpen)
+        }
     }
 
     /// Refresh: a haptic on every press (the button gives it); the server is
