@@ -29,7 +29,7 @@ struct EditorProgressBar: View {
                     .fill(Theme.wizardFill)
                     .overlay(alignment: .top) {
                         Capsule()
-                            .fill(Color.white.opacity(0.3))
+                            .fill(Theme.progressFillSheen)
                             .frame(height: 2)
                             .padding(.horizontal, 4)
                             .padding(.top, 2)

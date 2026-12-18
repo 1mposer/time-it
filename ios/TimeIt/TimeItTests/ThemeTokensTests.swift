@@ -110,6 +110,15 @@ final class ThemeTokensTests: XCTestCase {
         assertSame(Theme.Fade.ground(dark: false).resolve(in: env), Color(hex: 0xf2f2f7).resolve(in: env), "ground light")
     }
 
+    /// The one "no tint green" rule. The approved iOS greys are not strictly
+    /// R = G = B (#1C1C1E carries a blue channel 2 higher), so the rule is that
+    /// the green channel never sits above both red and blue.
+    private func assertDoesNotLeanGreen(_ value: RGBA, _ name: String,
+                                        file: StaticString = #filePath, line: UInt = #line) {
+        let red = (value.hex >> 16) & 0xff, green = (value.hex >> 8) & 0xff, blue = value.hex & 0xff
+        XCTAssertFalse(green > red && green > blue, "\(name) leans green: \(value)", file: file, line: line)
+    }
+
     // MARK: Contrast floors (HIG 4.5:1 for text) — the ruled values must hold them
 
     private func luminance(_ c: RGBA) -> Double {
@@ -126,9 +135,11 @@ final class ThemeTokensTests: XCTestCase {
     }
 
     /// Dark holds the 4.5:1 text floor for the accent. Light's iOS blue
-    /// (#007AFF) reaches 4.02 on a card and 3.60 on the page: it is used for
-    /// glyphs, fills and strokes only, which need 3:1 (WCAG non-text), and the
-    /// colour report flags it as a suggestion outside this part.
+    /// (#007AFF) is the approved value and reaches only 4.02 on a card and
+    /// 3.60 on the page, so the light floor drops to 3:1 (WCAG non-text) by
+    /// force of that value. Blue text does exist in light (the link-style
+    /// buttons and capsule labels), at 3.60 on the page ground. A darker blue
+    /// for text is a suggestion outside this spec; no colour changes here.
     func testAccentHoldsItsContrastFloorsInBothModes() {
         typealias T = Theme.UIColors
         XCTAssertGreaterThanOrEqual(contrast(T.accentBrand, T.cardBackground, .dark), 4.5, "accent on the dark card")
@@ -152,9 +163,7 @@ final class ThemeTokensTests: XCTestCase {
         assertToken(T.appBackground, light: 0xf2f2f7, dark: 0x000000, "the ground stays the dashboard's")
         for style in [UIUserInterfaceStyle.light, .dark] {
             let fill = resolve(T.detailContainer, style)
-            let red = (fill.hex >> 16) & 0xff, green = (fill.hex >> 8) & 0xff, blue = fill.hex & 0xff
-            XCTAssertEqual(red, green, "neutral \(style.rawValue)")
-            XCTAssertEqual(green, blue, "neutral \(style.rawValue)")
+            assertDoesNotLeanGreen(fill, "detail container \(style.rawValue)")
             XCTAssertGreaterThanOrEqual(contrast(T.primaryText, T.detailContainer, style), 4.5, "primary \(style.rawValue)")
         }
         XCTAssertGreaterThanOrEqual(contrast(T.accentBrand, T.detailContainer, .dark), 4.5, "accent dark")
@@ -173,12 +182,23 @@ final class ThemeTokensTests: XCTestCase {
         XCTAssertEqual(resolve(T.detailSurface, .dark), RGBA(hex: 0x1c1c1e, alpha: 100), "dark = neutral card grey")
     }
 
-    /// The highlighted "Your hours" row's band: lighter than the shared accent
-    /// tint in light, identical to it in dark.
-    func testDetailHighlightBandIsLighterInLightAndTheAccentTintInDark() {
+    /// The highlighted "Your hours" row: in light a lighter wash than the
+    /// shared accent tint (12% blue); in dark NO wash (owner, 2026-12-18:
+    /// "outline with the iOS blue color"), a full-blue 1pt outline carries it.
+    func testDetailHighlightBandIsALightWashInLightAndClearInDark() {
         typealias T = Theme.UIColors
-        assertToken(T.detailHighlightBand, light: 0x007aff, dark: 0x0a84ff, lightAlpha: 12, darkAlpha: 16, "detail highlight band")
-        XCTAssertEqual(resolve(T.detailHighlightBand, .dark), resolve(T.accentTint, .dark), "dark = the accent tint")
+        assertToken(T.detailHighlightBand, light: 0x007aff, dark: 0x0a84ff, lightAlpha: 12, darkAlpha: 0, "detail highlight band")
+        assertToken(T.detailHighlightOutline, light: 0x007aff, dark: 0x0a84ff, lightAlpha: 0, darkAlpha: 100, "detail highlight outline")
+        XCTAssertEqual(Theme.detailHighlightOutlineWidth, 1)
+    }
+
+    /// Selection strokes: 1pt in dark (every approved dark creation frame),
+    /// light keeps 1.5 for a ring and 2 for the Priority outline.
+    func testSelectionStrokesAreOnePointInDarkAndKeepTheirLightWidths() {
+        XCTAssertEqual(Theme.SelectionStroke.ringWidth(for: .dark), 1)
+        XCTAssertEqual(Theme.SelectionStroke.outlineWidth(for: .dark), 1)
+        XCTAssertEqual(Theme.SelectionStroke.ringWidth(for: .light), 1.5)
+        XCTAssertEqual(Theme.SelectionStroke.outlineWidth(for: .light), 2)
     }
 
     // MARK: No tint green left (owner, 2026-12-14: "I do not want this app to have a tint green theme")
@@ -207,9 +227,7 @@ final class ThemeTokensTests: XCTestCase {
         ]
         for (name, token) in tokens {
             for style in [UIUserInterfaceStyle.light, .dark] {
-                let value = resolve(token, style)
-                let red = (value.hex >> 16) & 0xff, green = (value.hex >> 8) & 0xff, blue = value.hex & 0xff
-                XCTAssertFalse(green > red && green > blue, "\(name) leans green in \(style.rawValue): \(value)")
+                assertDoesNotLeanGreen(resolve(token, style), "\(name) \(style.rawValue)")
             }
         }
     }
@@ -341,5 +359,23 @@ final class ThemeTokensTests: XCTestCase {
         dark.colorScheme = .dark
         assertSame(RethinkLayout.Overlay.darkFill.resolve(in: dark),
                    Theme.cardBackground.opacity(0.62).resolve(in: dark), "overlay dark fill")
+    }
+
+    // MARK: Raw tints moved into the theme (values unchanged)
+
+    /// These were raw values in views; they now read from `Theme`. A move, not
+    /// a change, so these pins pass the moment the tokens exist (no red step).
+    func testMovedRawTintsKeepTheirValues() {
+        var dark = EnvironmentValues()
+        dark.colorScheme = .dark
+        assertSame(Theme.glassOverlayLightFill.resolve(in: dark), Color.white.opacity(0.62).resolve(in: dark), "light glass fill")
+        assertSame(Theme.glassOverlayGreyWash.resolve(in: dark),
+                   Color(hex: 0x8e8e93, opacity: 0.2).resolve(in: dark), "grey wash")
+        assertSame(Theme.glassOverlayLightRim.resolve(in: dark), Color.white.resolve(in: dark), "light rim")
+        assertSame(Theme.progressFillSheen.resolve(in: dark), Color.white.opacity(0.3).resolve(in: dark), "progress sheen")
+        assertSame(Theme.segmentThumbShadow.resolve(in: dark), Color.black.opacity(0.12).resolve(in: dark), "thumb shadow")
+        // The overlay's dark rim is the raised-control stroke: one token.
+        assertSame(RethinkLayout.Overlay.darkRim.resolve(in: dark), Theme.raisedControlStroke.resolve(in: dark), "dark rim")
+        assertSame(RethinkLayout.Overlay.darkRim.resolve(in: dark), Color.white.opacity(0.22).resolve(in: dark), "dark rim value")
     }
 }

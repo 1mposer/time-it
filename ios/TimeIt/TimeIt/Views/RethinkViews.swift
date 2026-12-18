@@ -269,7 +269,7 @@ struct HeroModeSwitch: View {
                     if selected {
                         RoundedRectangle(cornerRadius: Layout.thumbRadius, style: .continuous)
                             .fill(Theme.cardBackground)
-                            .shadow(color: .black.opacity(0.12), radius: 1.5, y: 1)
+                            .shadow(color: Theme.segmentThumbShadow, radius: 1.5, y: 1)
                             .matchedGeometryEffect(id: "thumb", in: thumbSpace)
                     }
                 }

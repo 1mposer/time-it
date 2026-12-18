@@ -67,11 +67,16 @@ enum Theme {
                 ? detailContainer.resolvedColor(with: traits)
                 : cardBackground.resolvedColor(with: traits)
         }
-        /// The band behind the Activity detail's highlighted "Your hours" row.
+        /// The outline round the highlighted "Your hours" row: full iOS blue
+        /// in dark (owner, 2026-12-18), clear in light (the wash carries it).
+        static let detailHighlightOutline = UIColor.dynamic(light: 0x007aff, dark: 0x0a84ff,
+                                                            lightAlpha: 0, darkAlpha: 1)
+        /// The wash behind the Activity detail's highlighted "Your hours" row.
         /// Light is lighter than the shared `accentTint` (12% instead of
-        /// 18%, ruling 59); dark is `accentTint`'s dark value exactly.
+        /// 18%, ruling 59); dark has no wash (the row takes an outline,
+        /// `detailHighlightOutline`).
         static let detailHighlightBand = UIColor.dynamic(light: 0x007aff, dark: 0x0a84ff,
-                                                         lightAlpha: 0.12, darkAlpha: 0.16)
+                                                         lightAlpha: 0.12, darkAlpha: 0)
         static let primaryText = UIColor.dynamic(light: 0x1c1c1e, dark: 0xf2f2f7)          // text/primary
         /// text/secondary — 5.94:1 on the dark card; no secondary text sits
         /// on a well.
@@ -246,6 +251,25 @@ enum Theme {
     /// The cards' 0.5pt hairline (light only — clear in dark).
     static let cardHairline = Color(uiColor: UIColors.cardHairline)
     static let cardHairlineWidth: CGFloat = 0.5
+    static let detailHighlightOutline = Color(uiColor: UIColors.detailHighlightOutline)
+    static let detailHighlightOutlineWidth: CGFloat = 1
+
+    /// Selection stroke widths: every approved dark creation frame draws 1pt;
+    /// light keeps 1.5 for a ring and 2 for the Priority outline.
+    enum SelectionStroke {
+        static func ringWidth(for scheme: ColorScheme) -> CGFloat { scheme == .dark ? 1 : 1.5 }
+        static func outlineWidth(for scheme: ColorScheme) -> CGFloat { scheme == .dark ? 1 : 2 }
+    }
+
+    // Raw tints moved out of views (values unchanged).
+    /// The passed-card overlay's light glass fill and grey wash, and its light rim.
+    static let glassOverlayLightFill = Color.white.opacity(0.62)
+    static let glassOverlayGreyWash = Color(red: 142 / 255, green: 142 / 255, blue: 147 / 255).opacity(0.2)
+    static let glassOverlayLightRim = Color.white
+    /// The wizard progress fill's 2pt sheen.
+    static let progressFillSheen = Color.white.opacity(0.3)
+    /// The shadow under the selected segment thumb (Report / Explore switch).
+    static let segmentThumbShadow = shadowInk.opacity(0.12)
 
     // Activity creation (the wizard): the quieter dark blue.
     static let editorProgressTrack = Color(uiColor: UIColors.editorProgressTrack)
@@ -827,6 +851,10 @@ extension View {
     }
 
     /// Rows on the app's card surface.
+    /// Flat card colour: a system list draws each row on its own and exposes
+    /// neither a row's place in its section nor the grouped card's shape, so
+    /// it cannot draw one sheen and edge per card (the card light is not
+    /// drawn on grouped lists).
     func appCardRows() -> some View { listRowBackground(Theme.cardBackground) }
 }
 
