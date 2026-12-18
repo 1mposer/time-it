@@ -172,9 +172,10 @@ enum Theme {
                                                     lightAlpha: 0, darkAlpha: 0.06)
         static let cardEdgeBottom = UIColor.dynamic(light: 0xffffff, dark: 0xffffff,
                                                     lightAlpha: 0, darkAlpha: 0.04)
-        /// Placeholder value; the real one lands in the next commit.
+        /// The card's inner shadow: white 6%, one point down, no blur — a
+        /// faint light line just inside the card's top edge.
         static let cardInnerShadow = UIColor.dynamic(light: 0xffffff, dark: 0xffffff,
-                                                     lightAlpha: 0, darkAlpha: 0)
+                                                     lightAlpha: 0, darkAlpha: 0.06)
         /// Round glass buttons in dark: a raised #2C2C2E fill with a white
         /// 22% stroke. Clear in light, where the system glass draws alone.
         static let raisedControlFill = UIColor.dynamic(light: 0x2c2c2e, dark: 0x2c2c2e,
@@ -284,8 +285,8 @@ enum Theme {
     /// The card edge's inside stroke width.
     static let cardEdgeWidth: CGFloat = 1
     static let cardInnerShadow = Color(uiColor: UIColors.cardInnerShadow)
-    /// Placeholder value; the real one lands in the next commit.
-    static let cardInnerShadowOffsetY: CGFloat = 0
+    /// How far the inner shadow sits below the card's top edge (blur is 0).
+    static let cardInnerShadowOffsetY: CGFloat = 1
     static let raisedControlFill = Color(uiColor: UIColors.raisedControlFill)
     static let raisedControlStroke = Color(uiColor: UIColors.raisedControlStroke)
     static let raisedControlStrokeWidth: CGFloat = 1
@@ -556,7 +557,8 @@ enum Theme {
 
     /// Dark-mode card elevation: a drop shadow (black 40%, y4, Figma blur 12
     /// → SwiftUI radius 6), plus the card's light (`cardSheenTop` and the
-    /// `cardEdge…` stroke — see `CardLift`). No hairline in dark.
+    /// `cardEdge…` stroke and the `cardInnerShadow` line — see `CardLift`). No
+    /// hairline in dark.
     static let cardLiftShadowColor = shadowInk.opacity(0.40)
     static let cardLiftShadowRadius: CGFloat = 6
     static let cardLiftShadowY: CGFloat = 4
@@ -765,8 +767,8 @@ extension EnvironmentValues {
 
 /// Card elevation for both modes: light = the chosen light shadow + the
 /// 0.5pt hairline; dark = the black 40% drop shadow plus the card's light —
-/// a top sheen and a 1pt gradient edge — which `showsCardLight` can switch
-/// off. A card that carries the blue selected stroke leaves the edge off
+/// a top sheen, a 1pt gradient edge and a faint inner shadow line under the
+/// top edge — which `showsCardLight` can switch off. A card that carries the blue selected stroke leaves the edge off
 /// (`showsEdge`), so two outlines never stack. No hairline in dark.
 private struct CardLift: ViewModifier {
     let cornerRadius: CGFloat
@@ -801,6 +803,23 @@ private struct CardLift: ViewModifier {
         }
     }
 
+    /// An inner shadow with no blur: the card's shape, minus the same shape
+    /// moved down by `cardInnerShadowOffsetY`. What is left is a thin crescent
+    /// along the top edge that follows the rounded corners and adds no size.
+    private func innerShadowLine(in shape: RoundedRectangle) -> some View {
+        shape
+            .fill(Theme.cardInnerShadow)
+            .mask {
+                ZStack {
+                    shape.fill(Color.black)
+                    shape.fill(Color.black)
+                        .offset(y: Theme.cardInnerShadowOffsetY)
+                        .blendMode(.destinationOut)
+                }
+                .compositingGroup()
+            }
+    }
+
     /// The sheen fades white to white-at-0% (never through grey).
     private func cardLight(in shape: RoundedRectangle) -> some View {
         ZStack {
@@ -816,6 +835,7 @@ private struct CardLift: ViewModifier {
                     startPoint: .top, endPoint: .bottom),
                                    lineWidth: Theme.cardEdgeWidth)
             }
+            innerShadowLine(in: shape)
         }
         .allowsHitTesting(false)
     }
