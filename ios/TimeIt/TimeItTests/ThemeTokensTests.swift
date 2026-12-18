@@ -173,13 +173,12 @@ final class ThemeTokensTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(contrast(T.secondaryText, T.detailContainer, .dark), 4.5, "secondary on the dark container")
     }
 
-    /// In light the detail's containers sit on the main screen's card surface;
-    /// dark uses the container token.
-    func testDetailSurfaceIsTheCardInLightAndTheContainerInDark() {
-        typealias T = Theme.UIColors
-        XCTAssertEqual(resolve(T.detailSurface, .light), resolve(T.cardBackground, .light), "light = the card surface")
-        XCTAssertEqual(resolve(T.detailSurface, .dark), resolve(T.detailContainer, .dark), "dark = the container")
-        XCTAssertEqual(resolve(T.detailSurface, .dark), RGBA(hex: 0x1c1c1e, alpha: 100), "dark = neutral card grey")
+    /// The surface the Activity page's containers draw on: white in light,
+    /// the neutral card grey in dark (approved token table). Pinned to the
+    /// literal values, because the card and the container tokens now hold
+    /// the same values, so a comparison between the two tokens could never fail.
+    func testDetailSurfaceIsWhiteInLightAndTheNeutralCardGreyInDark() {
+        assertToken(Theme.UIColors.detailSurface, light: 0xffffff, dark: 0x1c1c1e, "detail surface")
     }
 
     /// The highlighted "Your hours" row takes a full-strength iOS blue 1pt
@@ -317,6 +316,7 @@ final class ThemeTokensTests: XCTestCase {
         typealias T = Theme.UIColors
         assertToken(T.raisedControlFill, light: 0x2c2c2e, dark: 0x2c2c2e, lightAlpha: 0, darkAlpha: 100, "raised control fill")
         assertToken(T.raisedControlStroke, light: 0xffffff, dark: 0xffffff, lightAlpha: 0, darkAlpha: 22, "raised control stroke")
+        XCTAssertEqual(Theme.raisedControlStrokeWidth, 1, "raised control stroke width")
     }
 
     /// Depth is dark only: every depth token is fully clear in light.
@@ -360,13 +360,30 @@ final class ThemeTokensTests: XCTestCase {
         assertSame(EditorProgressBar.track.resolve(in: dark), Color(hex: 0x3a3a3c).resolve(in: dark), "bar track dark")
     }
 
-    /// The dark card overlay glass (hours-over overlay) takes the card colour
-    /// at 62%, not a private raw value.
-    func testPassedCardOverlayDarkFillIsTheCardColour() {
+    /// The dark card overlay glass (hours-over overlay) is the approved
+    /// #1C1C1E at 62% (token table, "RethinkLayout glass fill"). Compared with
+    /// the literal value, not with the card token it reads from.
+    func testPassedCardOverlayDarkFillIsTheCardGreyAt62Percent() {
         var dark = EnvironmentValues()
         dark.colorScheme = .dark
         assertSame(RethinkLayout.Overlay.darkFill.resolve(in: dark),
-                   Theme.cardBackground.opacity(0.62).resolve(in: dark), "overlay dark fill")
+                   Color(hex: 0x1c1c1e, opacity: 0.62).resolve(in: dark), "overlay dark fill")
+    }
+
+    // MARK: Asset catalogue colours
+
+    /// The two asset colours Part A changed, read from the app's asset
+    /// catalogue in both appearances: `AccentColor` (switches and the global
+    /// tint) is the iOS blue, and `LaunchBackground` is pure black in dark and
+    /// keeps its cream in light.
+    func testAccentColorAndLaunchBackgroundAssets() throws {
+        let appBundle = Bundle(for: DashboardViewModel.self)
+        let accentColor = try XCTUnwrap(UIColor(named: "AccentColor", in: appBundle, compatibleWith: nil),
+                                        "AccentColor is in the asset catalogue")
+        let launchBackground = try XCTUnwrap(UIColor(named: "LaunchBackground", in: appBundle, compatibleWith: nil),
+                                             "LaunchBackground is in the asset catalogue")
+        assertToken(accentColor, light: 0x007aff, dark: 0x0a84ff, "asset AccentColor")
+        assertToken(launchBackground, light: 0xffefd4, dark: 0x000000, "asset LaunchBackground")
     }
 
     // MARK: Raw tints moved into the theme (values unchanged)
