@@ -178,10 +178,68 @@ final class CityPickerRulesTests: XCTestCase {
         XCTAssertFalse(row(paris).isPickedHome)
     }
 
-    func testTheDeviceKnowsItsCountryNamesInAnyLanguageItIsSetTo() {
-        XCTAssertTrue(CityPickerRules.deviceCountryNames.contains(
-            Locale.current.localizedString(forRegionCode: "FR") ?? "France"))
-        XCTAssertTrue(CityPickerRules.deviceCountryNames.count > 100)
+    // MARK: the country names
+
+    /// Countries chosen from the start, the middle and the end of the
+    /// alphabet, so a list cut short fails.
+    private let sampleCountriesInEnglish = [
+        "Argentina", "Brazil", "France", "Japan", "Peru", "Spain", "Sweden",
+        "United States", "Uruguay", "Vietnam", "Yemen", "Zambia", "Zimbabwe",
+    ]
+
+    func testTheEnglishListHoldsEveryCountryFromAToZ() {
+        let names = CityPickerRules.countryNames(forLanguages: ["en"])
+        for country in sampleCountriesInEnglish {
+            XCTAssertTrue(names.contains(country), "\(country) is missing")
+        }
+    }
+
+    func testTheEnglishListHoldsAllTheIsoCountries() {
+        // ISO 3166 has 249 codes; a handful may have no name in a language.
+        XCTAssertGreaterThanOrEqual(CityPickerRules.countryNames(forLanguages: ["en"]).count, 240)
+    }
+
+    func testAPhoneSetToArabicGetsTheArabicNamesAndStillTheEnglishOnes() {
+        let names = CityPickerRules.countryNames(forLanguages: ["ar"])
+        XCTAssertTrue(names.contains("فرنسا"), "France in Arabic")
+        XCTAssertTrue(names.contains("France"), "English is always added")
+    }
+
+    func testEveryPreferredLanguageIsRead() {
+        let names = CityPickerRules.countryNames(forLanguages: ["ar", "fr"])
+        XCTAssertTrue(names.contains("فرنسا"))
+        XCTAssertTrue(names.contains("Allemagne"), "Germany in French")
+    }
+
+    func testAnEmptyOrBlankCountryNameIsNeverInTheList() {
+        // A region with no name in a language must not put "" in the list:
+        // an empty name would match the empty text after a trailing comma.
+        let names = CityPickerRules.countryNames(forLanguages: ["xx"]) { _, regionCode in
+            switch regionCode {
+            case "FR": return "Frankland"
+            case "DE": return ""
+            case "IT": return "   "
+            default: return nil
+            }
+        }
+        XCTAssertTrue(names.contains("Frankland"))
+        XCTAssertFalse(names.contains(""))
+        XCTAssertFalse(names.contains("   "))
+    }
+
+    func testTheNameProviderIsAskedOnceForEachLanguageAndRegion() {
+        var asked: [String] = []
+        _ = CityPickerRules.countryNames(forLanguages: ["xx"]) { language, regionCode in
+            if regionCode == "FR" { asked.append(language) }
+            return nil
+        }
+        XCTAssertEqual(asked.sorted(), ["en", "xx"], "the given language, then English")
+    }
+
+    func testTheDeviceListAlwaysHoldsTheEnglishNamesWhateverTheDeviceLanguage() {
+        for country in sampleCountriesInEnglish {
+            XCTAssertTrue(CityPickerRules.deviceCountryNames.contains(country), "\(country) is missing")
+        }
     }
 
     // MARK: words under the search field

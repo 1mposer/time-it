@@ -23,6 +23,9 @@ final class DashboardViewModel: ObservableObject {
     /// the phone's position, "Current location" until that is known, or the
     /// cached name); nil when none resolved.
     @Published private(set) var activeLocationName: String?
+    /// What the app knows about its own location, for the Location screen,
+    /// Settings' Home row and the city search (stub: not kept up to date yet).
+    let locationStatus = LocationStatus()
     /// The one-time "home runs on a different clock" alert body; nil = no
     /// alert. Set after a successful home-location fetch whose zone's wall
     /// clock differs from the device's.

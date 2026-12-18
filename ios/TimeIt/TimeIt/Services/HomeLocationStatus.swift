@@ -98,6 +98,15 @@ extension HomeLocationStatus {
         }
     }
 
+    /// Whether the app is still waiting for the phone's position or its town
+    /// name. STUB — the rule is written in the next commit.
+    static func isFindingCurrentLocation(hasFix: Bool,
+                                         locationFailed: Bool,
+                                         townIsKnown: Bool,
+                                         townLookupIsRunning: Bool) -> Bool {
+        false
+    }
+
     private static func currentLocationSummary(value: String) -> Summary {
         Summary(state: .usingCurrentLocation,
                 title: LocationScreenCopy.locationGroupTitle,

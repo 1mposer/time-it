@@ -64,7 +64,7 @@ final class SettingsLayoutTests: XCTestCase {
     func testRowsThatOpenAPageNameIt() {
         let pages = Dictionary(uniqueKeysWithValues: SettingsRootRow.allCases.map { ($0, $0.page) })
         XCTAssertEqual(pages, [
-            .home: .home,
+            .home: nil,
             .notifications: .notifications,
             .windSpeed: .windSpeed,
             .appearance: nil,
@@ -76,15 +76,18 @@ final class SettingsLayoutTests: XCTestCase {
         ])
     }
 
+    func testOnlyTheHomeRowOpensTheLocationScreen() {
+        let rowsThatOpenIt = SettingsRootRow.allCases.filter(\.opensLocationScreen)
+        XCTAssertEqual(rowsThatOpenIt, [.home])
+    }
+
     func testSubPageTitles() {
         XCTAssertEqual(SettingsPage.notifications.title, "Notifications")
         XCTAssertEqual(SettingsPage.windSpeed.title, "Wind speed")
         XCTAssertEqual(SettingsPage.feedback.title, "Feedback")
         XCTAssertEqual(SettingsPage.locationPolicy.title, "Location Policy")
         XCTAssertEqual(SettingsPage.credits.title, "Credits")
-        // Until the Location screen lands, the Home row opens today's home
-        // rows under the title the old section header carried.
-        XCTAssertEqual(SettingsPage.home.title, "Home location")
+        XCTAssertEqual(SettingsPage.allCases.count, 5, "Home is no page: it opens the Location screen")
     }
 
     /// A chevron where a page opens, an outward arrow for the web page,

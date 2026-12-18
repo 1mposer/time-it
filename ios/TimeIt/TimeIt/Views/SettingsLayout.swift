@@ -70,6 +70,10 @@ enum SettingsRootRow: CaseIterable, Hashable {
         }
     }
 
+    /// True for the one row that opens the Location screen (a sheet), not a
+    /// page of Settings. STUB.
+    var opensLocationScreen: Bool { false }
+
     /// The glyph at the row's trailing edge.
     var accessory: SettingsRowAccessory {
         switch self {

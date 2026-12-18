@@ -72,11 +72,17 @@ enum CityPickerRules {
         let isPickedHome: Bool
     }
 
-    /// Every country name in the device's language ("France", "Frankreich").
-    /// The geocoder words the country in the device's language too. Used to
-    /// tell a trailing country from a trailing state in a region line.
-    static let deviceCountryNames: Set<String> = Set(
-        Locale.isoRegionCodes.compactMap { Locale.current.localizedString(forRegionCode: $0) })
+    /// Country names for the given languages, plus English always. STUB.
+    /// `regionName(languageIdentifier, regionCode)` is injectable for tests.
+    static func countryNames(
+        forLanguages languageIdentifiers: [String],
+        regionName: (String, String) -> String? = { _, _ in nil }
+    ) -> Set<String> {
+        []
+    }
+
+    /// The device's own country names (its preferred languages, plus English).
+    static let deviceCountryNames: Set<String> = countryNames(forLanguages: Locale.preferredLanguages)
 
     static func resultRow(for place: SavedLocation,
                           pickedHome: SavedLocation?,

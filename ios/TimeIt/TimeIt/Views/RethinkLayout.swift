@@ -195,3 +195,20 @@ extension View {
             .cardLift(cornerRadius: RethinkLayout.outerRadius)
     }
 }
+
+/// The page frame shared by Settings and the Location screens: the space
+/// above the first element and the edge inset of a card. STUB — written in
+/// the next commit.
+enum RethinkPage {
+    /// How far below its round controls the sheet's navigation bar reaches
+    /// from iOS 26.
+    static let barDepthBelowControlsFromIOS26: CGFloat = 0
+
+    static func topPadding(gapBelowBarControls: CGFloat, barReachesBelowItsControls: Bool) -> CGFloat {
+        gapBelowBarControls
+    }
+
+    static func cardEdgeInset(isDarkAppearance: Bool) -> CGFloat {
+        0
+    }
+}
