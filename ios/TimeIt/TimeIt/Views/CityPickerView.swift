@@ -132,7 +132,10 @@ struct CityPickerView: View {
                         .accessibilityHidden(true)
                 }
             }
-            .rethinkRowPadding(verticalPadding: Self.rowVerticalPadding, minHeight: Self.rowHeight)
+            .rethinkRowPadding(
+                verticalPadding: CityPickerLayoutMetrics.rowVerticalPadding(
+                    hasSecondLine: row.subtitle != nil || row.linkText != nil),
+                minHeight: Self.rowHeight)
             .frame(maxWidth: .infinity, alignment: .leading)
             .rethinkCard()
             .contentShape(Rectangle())

@@ -27,10 +27,13 @@ final class DashboardViewModel: ObservableObject {
     /// whether it is still being found — for the Location screen, Settings'
     /// Home row and the city search. Kept up to date here, so those screens
     /// change while they are open (`refreshLocationStatus`).
-    let locationStatus = LocationStatus()
+    let locationStatus: LocationStatus
     /// Town lookups started and not yet ended. A count, because the resolver
     /// answers a second ask for a position already being looked up at once.
     private var townLookupsRunning = 0
+    /// The position whose town lookup ended without a name (it failed, or
+    /// the place has no town). Lets the status stop saying "Finding…".
+    private var townLookupFailedCoordinate: CLLocationCoordinate2D?
     /// The one-time "home runs on a different clock" alert body; nil = no
     /// alert. Set after a successful home-location fetch whose zone's wall
     /// clock differs from the device's.
@@ -152,6 +155,7 @@ final class DashboardViewModel: ObservableObject {
         self.api = api
         self.townNames = townNames
         self.locationRetryWait = locationRetryWait
+        self.locationStatus = LocationStatus()
         self.cache = cache ?? ForecastCache.standard()
         self.deviceTimeZone = deviceTimeZone
         self.now = now
@@ -562,6 +566,7 @@ final class DashboardViewModel: ObservableObject {
                                                 longitude: coordinate.longitude)
             guard let self else { return }
             self.townLookupsRunning -= 1
+            if town == nil { self.townLookupFailedCoordinate = coordinate }
             // The person may have picked a city or moved while this ran:
             // re-read the current location rather than assuming it.
             if town != nil {
@@ -578,22 +583,35 @@ final class DashboardViewModel: ObservableObject {
     private func refreshLocationStatus(authorization newAuthorization: CLAuthorizationStatus? = nil,
                                        fix newFix: CLLocation? = nil) {
         let active = resolveActiveLocation(fix: newFix)
+        let fixCoordinate = (newFix ?? locationProvider.location)?.coordinate
+        // The town of the phone's own position, whether or not a picked city
+        // is in use right now: clearing the city then shows it at once.
         let currentTownName: String?
-        switch active {
-        case .gps(let coordinate)?:
-            currentTownName = townNames?.knownName(latitude: coordinate.latitude,
-                                                   longitude: coordinate.longitude)
-        case .cached(let saved)? where saved.name.isEmpty:
+        if let fixCoordinate {
+            currentTownName = townNames?.knownName(latitude: fixCoordinate.latitude,
+                                                   longitude: fixCoordinate.longitude)
+        } else if case .cached(let saved)? = active, saved.name.isEmpty {
             currentTownName = townNames?.knownName(latitude: saved.lat, longitude: saved.lon)
-        default:
+        } else {
             currentTownName = nil
         }
+        // Nothing will ever look a town up when there is no resolver; a
+        // lookup for this very position that came back empty is over too.
+        let townLookupHasEnded: Bool
+        if townNames == nil {
+            townLookupHasEnded = true
+        } else if let fixCoordinate, let failed = townLookupFailedCoordinate {
+            townLookupHasEnded = failed.latitude == fixCoordinate.latitude
+                && failed.longitude == fixCoordinate.longitude
+        } else {
+            townLookupHasEnded = false
+        }
         let isFinding = HomeLocationStatus.isFindingCurrentLocation(
-            hasFix: (newFix ?? locationProvider.location) != nil,
+            hasFix: fixCoordinate != nil,
             locationFailed: locationFailed,
             townIsKnown: currentTownName != nil,
             townLookupIsRunning: townLookupsRunning > 0,
-            townLookupHasEnded: true)
+            townLookupHasEnded: townLookupHasEnded)
         locationStatus.update(authorization: newAuthorization ?? locationProvider.authorizationStatus,
                               currentTownName: currentTownName,
                               isFindingCurrentLocation: isFinding)

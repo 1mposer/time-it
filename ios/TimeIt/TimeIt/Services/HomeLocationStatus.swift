@@ -93,10 +93,13 @@ extension HomeLocationStatus {
 
     /// Whether the app is still waiting for the phone's position or for its
     /// town name, so the card says "Finding…" rather than "Current location".
-    /// A known town ends the wait. A running lookup is a wait. With no fix,
-    /// the wait lasts until the fix fails. With a fix and no town, a lookup
-    /// that is not running has failed (or the place has no town): the
-    /// position is in use, so the card must not say "Finding…" forever.
+    /// - A known town ends the wait. A running lookup is a wait.
+    /// - With a position and no town, the wait lasts until a lookup has run
+    ///   and ended without a name (`townLookupHasEnded`: it failed, the place
+    ///   has no town, or this build looks nothing up). Before it starts —
+    ///   for instance in the moment a picked city is cleared — the card must
+    ///   not claim "Current location" and then change its mind.
+    /// - With no position, the wait lasts until the fix fails.
     static func isFindingCurrentLocation(hasFix: Bool,
                                          locationFailed: Bool,
                                          townIsKnown: Bool,
@@ -104,7 +107,8 @@ extension HomeLocationStatus {
                                          townLookupHasEnded: Bool) -> Bool {
         if townIsKnown { return false }
         if townLookupIsRunning { return true }
-        return !hasFix && !locationFailed
+        if hasFix { return !townLookupHasEnded }
+        return !locationFailed
     }
 
     private static func currentLocationSummary(value: String) -> Summary {

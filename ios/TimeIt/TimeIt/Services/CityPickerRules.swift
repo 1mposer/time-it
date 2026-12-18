@@ -142,12 +142,15 @@ enum CityPickerRules {
     }
 }
 
-/// The city search's row measures that depend on the row's content. STUB.
+/// The city search's row measures that depend on the row's content. The
+/// approved frames draw the "Use current location" card 66 dark / 65 light
+/// when it carries a second line ("Replaces Paris", "Off · Open Settings"):
+/// a row of 64 = 13 + 38 + 13.
 enum CityPickerLayoutMetrics {
     /// Above and below a row's words: 12 for one line.
     static let oneLineRowVerticalPadding: CGFloat = 12
     /// Above and below a row's words when a second line is drawn.
-    static let twoLineRowVerticalPadding: CGFloat = 12
+    static let twoLineRowVerticalPadding: CGFloat = 13
     /// The words of a two-line row (label and second line with their gap).
     static let twoLineWordsHeight: CGFloat = 38
 
