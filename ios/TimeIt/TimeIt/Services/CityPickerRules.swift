@@ -149,10 +149,14 @@ enum CityPickerRules {
 enum CityPickerLayoutMetrics {
     /// Above and below a row's words: 12 for one line.
     static let oneLineRowVerticalPadding: CGFloat = 12
-    /// Above and below a row's words when a second line is drawn.
-    static let twoLineRowVerticalPadding: CGFloat = 13
-    /// The words of a two-line row (label and second line with their gap).
-    static let twoLineWordsHeight: CGFloat = 38
+    /// Above and below a row's words when a second line is drawn: the
+    /// frame's 64-point row less the words' real height, split in two.
+    /// Padding, not a fixed height, so the row still grows with larger text.
+    static let twoLineRowVerticalPadding: CGFloat = 11
+    /// The words of a two-line row (label and second line with their gap) as
+    /// a phone draws them at the default text size: the body and footnote
+    /// line heights plus the 2-point gap. The frame draws 38; measured 42.
+    static let twoLineWordsHeight: CGFloat = 42
 
     static func rowVerticalPadding(hasSecondLine: Bool) -> CGFloat {
         hasSecondLine ? twoLineRowVerticalPadding : oneLineRowVerticalPadding

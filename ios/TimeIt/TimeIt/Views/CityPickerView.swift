@@ -226,18 +226,16 @@ struct CityPickerView: View {
             dismiss()
         } label: {
             HStack(spacing: Self.rowContentGap) {
-                cityText(row)
-                    .font(.body)
-                    .frame(maxWidth: .infinity, alignment: .leading)
                 if row.isPickedHome {
+                    oneLineCityText(row)
                     Image(systemName: LocationScreenCopy.pickedCitySymbol)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Theme.accentBrand)
                         .accessibilityHidden(true)
                 } else if let trailingRegion = row.trailingRegion {
-                    Text(trailingRegion)
-                        .font(.body)
-                        .foregroundStyle(Theme.secondaryText)
+                    cityAndRegion(row, trailingRegion: trailingRegion)
+                } else {
+                    oneLineCityText(row)
                 }
             }
             .rethinkRowPadding(verticalPadding: CityPickerLayoutMetrics.oneLineRowVerticalPadding, minHeight: Self.searchFieldHeight)
@@ -246,6 +244,39 @@ struct CityPickerView: View {
         .buttonStyle(.plain)
         .accessibilityAddTraits(row.isPickedHome ? .isSelected : [])
         .accessibilityIdentifier("cityPicker.result.\(index)")
+    }
+
+    /// The city on one line, cut at its end when it is too long.
+    private func oneLineCityText(_ row: CityPickerRules.CityResultRow) -> some View {
+        cityText(row)
+            .font(.body)
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The frame's form when it fits: the city on the left and the region
+    /// whole on the right. When both do not fit on the line, one line with
+    /// the region after the city, cut at its end, so the region is never
+    /// squeezed into a cut fragment at the right edge.
+    private func cityAndRegion(_ row: CityPickerRules.CityResultRow, trailingRegion: String) -> some View {
+        let region = Text(trailingRegion).foregroundStyle(Theme.secondaryText)
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: Self.rowContentGap) {
+                cityText(row)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                Spacer(minLength: 0)
+                region
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+            Text("\(cityText(row))  \(region)")
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .font(.body)
     }
 
     /// "France, **Paris**": the country in grey, the city in the text colour.
