@@ -182,13 +182,12 @@ final class ThemeTokensTests: XCTestCase {
         XCTAssertEqual(resolve(T.detailSurface, .dark), RGBA(hex: 0x1c1c1e, alpha: 100), "dark = neutral card grey")
     }
 
-    /// The highlighted "Your hours" row: in light a lighter wash than the
-    /// shared accent tint (12% blue); in dark NO wash (owner, 2026-12-18:
-    /// "outline with the iOS blue color"), a full-blue 1pt outline carries it.
-    func testDetailHighlightBandIsALightWashInLightAndClearInDark() {
+    /// The highlighted "Your hours" row takes a full-strength iOS blue 1pt
+    /// outline in BOTH appearances and no wash (owner, 2026-12-18: "outline
+    /// with the iOS blue color", then "Light gets the blue outline too").
+    func testYourHoursRowIsAFullBlueOutlineInBothAppearancesWithNoWash() {
         typealias T = Theme.UIColors
-        assertToken(T.detailHighlightBand, light: 0x007aff, dark: 0x0a84ff, lightAlpha: 12, darkAlpha: 0, "detail highlight band")
-        assertToken(T.detailHighlightOutline, light: 0x007aff, dark: 0x0a84ff, lightAlpha: 0, darkAlpha: 100, "detail highlight outline")
+        assertToken(T.detailHighlightOutline, light: 0x007aff, dark: 0x0a84ff, lightAlpha: 100, darkAlpha: 100, "detail highlight outline")
         XCTAssertEqual(Theme.detailHighlightOutlineWidth, 1)
     }
 
@@ -212,7 +211,7 @@ final class ThemeTokensTests: XCTestCase {
         let tokens: [(String, UIColor)] = [
             ("appBackground", T.appBackground), ("cardBackground", T.cardBackground),
             ("detailContainer", T.detailContainer), ("detailSurface", T.detailSurface),
-            ("detailHighlightBand", T.detailHighlightBand), ("primaryText", T.primaryText),
+            ("primaryText", T.primaryText),
             ("secondaryText", T.secondaryText), ("onFill", T.onFill),
             ("accentBrand", T.accentBrand), ("accentBrandFill", T.accentBrandFill),
             ("accentBrandPressed", T.accentBrandPressed), ("disabledFill", T.disabledFill),
