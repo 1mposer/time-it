@@ -39,18 +39,38 @@ struct FloatingPlusButton: View {
 
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
-            // The small buttons exist only while the button is open (and
-            // during the closing motion). Kept in the tree while closed, they
-            // stayed in the UI-test element tree although accessibility was
-            // hidden on them, and a disc scaled to a dot still drew a speck. Drawn behind the "+", so the "+" covers them as they
-            // shrink back into its centre.
-            if isOpen {
-                smallButtons
-                    .padding(.trailing, FloatingPlusLayout.edgeMargin + FloatingPlusLayout.smallButtonCentringInset)
-                    .padding(.bottom, FloatingPlusLayout.bottomMargin)
-                    .transition(smallButtonsTransition)
-            }
             placedPlus
+            // What the small buttons look like. Always in the tree, so no
+            // glass surface is ever created in the middle of the motion (a
+            // newly created glass disc flashed as it came out from under the
+            // "+"). It only draws: it is never a tap target and never an
+            // accessibility element. Above the "+", as in the build whose
+            // opening showed no flash.
+            smallDiscsDrawing
+                .padding(.trailing, smallButtonsTrailingPadding)
+                .padding(.bottom, FloatingPlusLayout.bottomMargin)
+                .scaleEffect(smallDiscsScale,
+                             anchor: FloatingPlusLayout.closedPlusCentre(inSmallButtonsFrameWithBell: showsBell))
+                .opacity(smallDiscsOpacity)
+                .transaction { transaction in
+                    // Reduce Motion: closing takes the small discs away at
+                    // once, so they never fade inside the "+" that has just
+                    // arrived in its closed place.
+                    if reduceMotion && !isOpen {
+                        transaction.animation = nil
+                    }
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            // What the small buttons do. Present only while open, so a closed
+            // button has no bell and no Refresh for VoiceOver or UI tests.
+            // They draw nothing themselves, so inserting them shows nothing.
+            if isOpen {
+                smallButtonTargets
+                    .padding(.trailing, smallButtonsTrailingPadding)
+                    .padding(.bottom, FloatingPlusLayout.bottomMargin)
+                    .transition(.identity)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
         // Its own accessibility container, so the sort priorities below order
@@ -59,33 +79,37 @@ struct FloatingPlusButton: View {
         .accessibilityElement(children: .contain)
     }
 
-    /// The "+" in its closed or its open place. With motion it travels; under
-    /// Reduce Motion the two places cross-fade with no travel.
-    @ViewBuilder private var placedPlus: some View {
-        if reduceMotion {
-            if isOpen {
-                plusButton(rise: FloatingPlusLayout.riseWhenOpen(showsBell: showsBell))
-                    .transition(.opacity)
-            } else {
-                plusButton(rise: 0)
-                    .transition(.opacity)
-            }
-        } else {
-            plusButton(rise: isOpen ? FloatingPlusLayout.riseWhenOpen(showsBell: showsBell) : 0)
-                .animation(Theme.Motion.reveal, value: isOpen)
-        }
+    /// The "+" in its closed or its open place. With motion it travels on
+    /// the reveal spring. Under Reduce Motion it changes place at once: a
+    /// cross-fade of the "+" showed two glass discs, one inside the other.
+    private var placedPlus: some View {
+        plusButton(rise: isOpen ? FloatingPlusLayout.riseWhenOpen(showsBell: showsBell) : 0)
+            .animation(reduceMotion ? nil : Theme.Motion.reveal, value: isOpen)
     }
 
-    /// With motion: the small buttons grow out of the closed "+" centre and
-    /// shrink back into it — a scale only. Their glass is never faded: a
-    /// glass surface under an opacity transition pops in late (the old
-    /// bell's flaw, PR-085). Reduce Motion: no travel and no growth, a
-    /// cross-fade.
-    private var smallButtonsTransition: AnyTransition {
-        if reduceMotion {
-            return .opacity
+    /// The small buttons sit on the "+" disc's centre line: the page margin
+    /// plus half the difference between the two diameters.
+    private var smallButtonsTrailingPadding: CGFloat {
+        FloatingPlusLayout.edgeMargin + FloatingPlusLayout.smallButtonCentringInset
+    }
+
+    /// With motion the small discs grow out of the closed "+" centre and
+    /// shrink back into it, a scale only: their glass is never faded (a
+    /// faded glass surface pops in late, the old bell's flaw). Closed, the
+    /// scale is exactly 0, so nothing of them is drawn. Under Reduce Motion
+    /// they keep their size and fade instead.
+    private var smallDiscsScale: CGFloat {
+        if reduceMotion || isOpen {
+            return 1
         }
-        return .scale(scale: 0, anchor: FloatingPlusLayout.closedPlusCentre(inSmallButtonsFrameWithBell: showsBell))
+        return 0
+    }
+
+    private var smallDiscsOpacity: Double {
+        if reduceMotion && !isOpen {
+            return 0
+        }
+        return 1
     }
 
     // MARK: Open and close
@@ -138,7 +162,18 @@ struct FloatingPlusButton: View {
         .accessibilitySortPriority(3)
     }
 
-    private var smallButtons: some View {
+    /// The two glass discs with their glyphs, bell above Refresh.
+    private var smallDiscsDrawing: some View {
+        VStack(spacing: FloatingPlusLayout.betweenSmallButtons) {
+            if showsBell {
+                smallDisc(symbolName: "bell.fill")
+            }
+            smallDisc(symbolName: "arrow.clockwise")
+        }
+    }
+
+    /// The two buttons, each exactly over its disc, bell above Refresh.
+    private var smallButtonTargets: some View {
         VStack(spacing: FloatingPlusLayout.betweenSmallButtons) {
             if showsBell {
                 bellButton
@@ -155,7 +190,7 @@ struct FloatingPlusButton: View {
                          onBell()
                          close()
                      }) {
-            smallDisc(symbolName: "bell.fill")
+            smallButtonTouchArea
         }
         .accessibilityHint(FloatingPlusCopy.bellHint)
         .accessibilitySortPriority(2)
@@ -168,11 +203,19 @@ struct FloatingPlusButton: View {
                          refreshPressCount += 1
                          onRefresh()
                      }) {
-            smallDisc(symbolName: "arrow.clockwise")
+            smallButtonTouchArea
         }
         .accessibilityValue(refreshAccessibilityValue)
         .sensoryFeedback(.impact(weight: .light), trigger: refreshPressCount)
         .accessibilitySortPriority(1)
+    }
+
+    /// A small button's touch area: the disc's 44pt circle, drawing nothing
+    /// (the disc under it is drawn by `smallDiscsDrawing`).
+    private var smallButtonTouchArea: some View {
+        Color.clear
+            .frame(width: FloatingPlusLayout.smallButtonDiameter, height: FloatingPlusLayout.smallButtonDiameter)
+            .contentShape(Circle())
     }
 
     private func smallDisc(symbolName: String) -> some View {
@@ -181,7 +224,6 @@ struct FloatingPlusButton: View {
             .foregroundStyle(Theme.accentBrand)
             .frame(width: FloatingPlusLayout.smallButtonDiameter, height: FloatingPlusLayout.smallButtonDiameter)
             .roundGlassSurface()
-            .contentShape(Circle())
     }
 }
 

@@ -88,10 +88,13 @@ private struct RoundGlassSurface: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 26, *) {
             let raisedGlass = Glass.regular.tint(Theme.raisedControlFill)
+            // The stroke is part of the glass's content, so it swells with
+            // the glass when interactive glass reacts to a touch. Drawn over
+            // the glass it kept its size and showed as a second ring in dark.
             content
-                .glassEffect(enabled ? raisedGlass.interactive() : raisedGlass, in: Circle())
                 .overlay(Circle().strokeBorder(Theme.raisedControlStroke,
                                                lineWidth: Theme.raisedControlStrokeWidth))
+                .glassEffect(enabled ? raisedGlass.interactive() : raisedGlass, in: Circle())
         } else {
             content
                 .background {
