@@ -74,7 +74,7 @@ enum SettingsRootRow: CaseIterable, Hashable {
     var accessory: SettingsRowAccessory {
         switch self {
         case .privacyPolicy: return .externalLink
-        case .appearance, .version: return .none
+        case .appearance, .version: return .noAccessory
         case .home, .notifications, .windSpeed, .feedback, .locationPolicy, .credits: return .chevron
         }
     }
@@ -82,8 +82,7 @@ enum SettingsRootRow: CaseIterable, Hashable {
 
 /// The glyph drawn at a row's trailing edge.
 enum SettingsRowAccessory: Equatable {
-    case none
-    /// STUB: the rename lands in the next commit.
+    /// A plain value row. Not called `none`: that clashes with `Optional.none`.
     case noAccessory
     /// The row opens a page inside Settings.
     case chevron
@@ -92,7 +91,7 @@ enum SettingsRowAccessory: Equatable {
 
     var symbol: String? {
         switch self {
-        case .none, .noAccessory: return nil
+        case .noAccessory: return nil
         case .chevron: return "chevron.right"
         case .externalLink: return "arrow.up.right"
         }

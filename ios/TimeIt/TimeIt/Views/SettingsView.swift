@@ -104,10 +104,20 @@ struct SettingsView: View {
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("Done") { dismiss() }
-                    // Mid-erase, closing would orphan the failure alert.
-                    .disabled(dataEraseFlow.isErasing)
+            ToolbarItem(placement: .topBarLeading) {
+                // The approved frames draw a round glass ✕ at top left. Its
+                // VoiceOver word stays today's "Done".
+                GlassControl(identifier: "settingsDone", accessibilityLabel: "Done",
+                             action: { dismiss() }) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Theme.primaryText)
+                        .frame(width: SettingsSpacing.closeControlDiameter,
+                               height: SettingsSpacing.closeControlDiameter)
+                        .roundGlassSurface()
+                }
+                // Mid-erase, closing would orphan the failure alert.
+                .disabled(dataEraseFlow.isErasing)
             }
         }
     }
@@ -161,6 +171,7 @@ struct SettingsView: View {
                 get: { preferences.appearance ?? (colorScheme == .dark ? .dark : .light) },
                 set: { preferences.appearance = $0 }))
         }
+        .frame(minHeight: SettingsSpacing.appearanceRowHeight)
     }
 
     // MARK: the sub-pages
@@ -198,7 +209,7 @@ struct SettingsView: View {
         subPage(.home) {
             Section {
                 HStack {
-                    Text("Home")
+                    Text(SettingsRootRow.home.title)
                     Spacer()
                     Text(HomeLocationStatus.label(homeName: preferences.homeLocation?.name,
                                                   authorization: registration.locationAuthorization))
@@ -291,8 +302,10 @@ struct SettingsView: View {
                         .foregroundStyle(Theme.primaryText)
                         .accessibilityIdentifier("settings.locationPolicy")
                 } icon: {
+                    // The frame draws this glyph small and grey.
                     Image(systemName: SettingsCopy.locationPolicySymbol)
-                        .foregroundStyle(Theme.primaryText)
+                        .font(.footnote)
+                        .foregroundStyle(Theme.secondaryText)
                 }
             }
         }
@@ -362,7 +375,7 @@ struct SettingsView: View {
             } label: {
                 SettingsRowContent(symbol: SettingsCopy.deleteMyDataSymbol,
                                    title: SettingsCopy.deleteMyDataRow,
-                                   value: nil, accessory: .none,
+                                   value: nil, accessory: .noAccessory,
                                    showsProgress: dataEraseFlow.isErasing,
                                    isDestructive: true)
             }
@@ -400,9 +413,16 @@ private enum SettingsSpacing {
     /// The icon column's width, so every title starts at the same x.
     static let iconColumnWidth = RethinkLayout.Grid.x6
     /// Between the pieces of a row stacked at the largest text sizes.
-    static let stackedPieceGap = RethinkLayout.Grid.x2
-    /// A row's vertical breathing room once its text outgrows the minimum height.
-    static let rowVerticalPadding = RethinkLayout.Grid.x2
+    static let stackedPieceGap = RethinkLayout.Grid.x1
+    /// A row's vertical padding at normal text sizes. The frames measure 14;
+    /// 12 is the nearest grid step, and rows still reach the 52 minimum.
+    static let inlineRowVerticalPadding = RethinkLayout.Grid.x3
+    /// A stacked row's vertical padding (the largest-text frame measures 16).
+    static let stackedRowVerticalPadding = RethinkLayout.Grid.x4
+    /// The Appearance row is taller (the frames draw 60).
+    static let appearanceRowHeight = RethinkLayout.Grid.x12 + RethinkLayout.Grid.x3
+    /// The round close control (44, the minimum target).
+    static let closeControlDiameter = Theme.Detail.minHitTarget
     /// A row's side inset — the app's one padding inside a container.
     static let rowSideInset = RethinkLayout.inset
     /// A row is never shorter than a 44-point target plus its own breathing room.
@@ -443,6 +463,10 @@ private struct SettingsRowContent<Control: View>: View {
     let control: Control
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.isEnabled) private var isEnabled
+    /// The glyph grows with the text, so its column must grow with it —
+    /// a fixed column let the larger glyph spill into the row inset.
+    @ScaledMetric(relativeTo: .title3) private var iconColumnWidth = SettingsSpacing.iconColumnWidth
 
     // Written out because the private environment property above would make
     // the automatic memberwise initialiser private.
@@ -466,11 +490,15 @@ private struct SettingsRowContent<Control: View>: View {
         Group {
             if dynamicTypeSize.isAccessibilitySize {
                 stackedLayout
+                    .padding(.vertical, SettingsSpacing.stackedRowVerticalPadding)
             } else {
                 inlineLayout
+                    .padding(.vertical, SettingsSpacing.inlineRowVerticalPadding)
             }
         }
-        .padding(.vertical, SettingsSpacing.rowVerticalPadding)
+        // An explicit colour hides the system's disabled look, so a
+        // disabled row dims itself (the erase in progress).
+        .opacity(isEnabled ? 1 : 0.4)
     }
 
     private var inlineLayout: some View {
@@ -500,8 +528,9 @@ private struct SettingsRowContent<Control: View>: View {
 
     private var glyph: some View {
         Image(systemName: symbol)
+            .font(.title3)
             .foregroundStyle(textColor)
-            .frame(width: SettingsSpacing.iconColumnWidth)
+            .frame(width: iconColumnWidth)
             .accessibilityHidden(true)
     }
 
