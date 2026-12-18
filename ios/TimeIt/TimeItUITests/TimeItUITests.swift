@@ -369,7 +369,7 @@ final class TimeItUITests: XCTestCase {
         gear.tap()
 
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Version"].exists, "the About section's version row")
+        XCTAssertTrue(app.descendants(matching: .any)["settings.version"].exists, "the Version row")
 
         app.buttons["Done"].tap()
         XCTAssertTrue(app.buttons["settingsGear"].waitForExistence(timeout: 5))
@@ -1055,11 +1055,13 @@ final class TimeItUITests: XCTestCase {
 
         // …then clear home, so on relaunch only the cache can feed the chain.
         app.buttons["settingsGear"].tap()
+        app.openSettingsRow("settings.row.home")
         let clear = app.buttons["settings.useCurrentLocation"]
         XCTAssertTrue(clear.waitForExistence(timeout: 5))
         clear.tap()
         XCTAssertTrue(app.staticTexts["Dubai Marina"].waitForNonExistence(timeout: 5),
                       "the home is really cleared before Settings closes")
+        app.leaveSettingsPage()
         app.buttons["Done"].tap()
 
         app.terminate()
@@ -1091,12 +1093,14 @@ final class TimeItUITests: XCTestCase {
         var app = launchApp()
         XCTAssertTrue(app.buttons["settingsGear"].waitForExistence(timeout: 5))
         app.buttons["settingsGear"].tap()
+        app.openSettingsRow("settings.row.home")
 
         let setHome = app.buttons["settings.setHome"]
         XCTAssertTrue(setHome.waitForExistence(timeout: 5))
         setHome.tap()
         pickCity("Dubai Marina", in: app)
         XCTAssertTrue(app.staticTexts["Dubai Marina"].waitForExistence(timeout: 5), "home location is set")
+        app.leaveSettingsPage()
         app.buttons["Done"].tap()
 
         app.terminate()
@@ -1105,10 +1109,12 @@ final class TimeItUITests: XCTestCase {
         XCTAssertTrue(waitForSwitchValue(probe("uitest.lastCoordinates", in: app), Self.pickedCityCoordinates),
                       "the home, not the GPS fix, is what is rated")
         app.buttons["settingsGear"].tap()
+        app.openSettingsRow("settings.row.home")
         XCTAssertTrue(app.staticTexts["Dubai Marina"].waitForExistence(timeout: 5), "home location survives a relaunch")
 
         app.buttons["settings.useCurrentLocation"].tap()
         XCTAssertTrue(app.staticTexts["Using current location"].waitForExistence(timeout: 5), "clearing returns to GPS")
+        app.leaveSettingsPage()
         app.buttons["Done"].tap()
         XCTAssertTrue(waitForSwitchValue(probe("uitest.lastCoordinates", in: app), Self.gpsFixCoordinates),
                       "with home cleared the GPS fix is what is rated")
@@ -1120,6 +1126,7 @@ final class TimeItUITests: XCTestCase {
         let app = launchApp()
         XCTAssertTrue(app.buttons["settingsGear"].waitForExistence(timeout: 5))
         app.buttons["settingsGear"].tap()
+        app.openSettingsRow("settings.row.home")
         let setHome = app.buttons["settings.setHome"]
         XCTAssertTrue(setHome.waitForExistence(timeout: 5))
         setHome.tap()
@@ -1143,6 +1150,7 @@ final class TimeItUITests: XCTestCase {
                                         "UITEST_LOCATION_DENIED"])
         XCTAssertTrue(app.buttons["settingsGear"].waitForExistence(timeout: 5))
         app.buttons["settingsGear"].tap()
+        app.openSettingsRow("settings.row.home")
 
         XCTAssertTrue(app.staticTexts["Location off"].waitForExistence(timeout: 5),
                       "denied + no city reads the truth")
@@ -1932,6 +1940,7 @@ final class TimeItUITests: XCTestCase {
             let app = launchApp()
             XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
             app.buttons["settingsGear"].tap()
+            app.openSettingsRow("settings.row.notifications")
             let row = app.switches["settings.notifications"]
             XCTAssertTrue(row.waitForExistence(timeout: 5))
             let knob = row.switches.firstMatch.exists ? row.switches.firstMatch : row
@@ -1946,6 +1955,7 @@ final class TimeItUITests: XCTestCase {
 
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
         app.buttons["settingsGear"].tap()
+        app.openSettingsRow("settings.row.notifications")
         let toggle = app.switches["settings.notifications"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 5), "the NOTIFICATIONS row exists")
         XCTAssertEqual(toggle.value as? String, "0", "off until the user opts in — no inert switches")
@@ -1963,6 +1973,7 @@ final class TimeItUITests: XCTestCase {
 
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
         app.buttons["settingsGear"].tap()
+        app.openSettingsRow("settings.row.notifications")
         let toggle = app.switches["settings.notifications"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 5))
 
@@ -1971,6 +1982,7 @@ final class TimeItUITests: XCTestCase {
         XCTAssertFalse(waitForSwitchValue(toggle, "1", timeout: 2),
                        "denied prompt → the switch reverts; it never lies ON")
         XCTAssertEqual(toggle.value as? String, "0", "the switch reads off")
+        app.leaveSettingsPage()
         app.buttons["Done"].tap()
         XCTAssertTrue(waitForSwitchValue(probe("uitest.pushPrompts", in: app), "1"),
                       "the tap really asked for permission")
@@ -1984,6 +1996,7 @@ final class TimeItUITests: XCTestCase {
 
         XCTAssertTrue(app.buttons["settingsGear"].waitForExistence(timeout: 5))
         app.buttons["settingsGear"].tap()
+        app.openSettingsRow("settings.row.notifications")
         let toggle = app.switches["settings.notifications"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 5))
 
@@ -1995,6 +2008,7 @@ final class TimeItUITests: XCTestCase {
         XCTAssertFalse(waitForSwitchValue(toggle, "1", timeout: 2),
                        "dismissing the picker without a home abandons the opt-in")
         XCTAssertEqual(toggle.value as? String, "0", "the switch reads off")
+        app.leaveSettingsPage()
         app.buttons["Done"].tap()
         XCTAssertTrue(valueStays(probe("uitest.pushPrompts", in: app), "0", for: 1.5),
                       "no permission prompt without a location")
@@ -2012,8 +2026,14 @@ final class TimeItUITests: XCTestCase {
         XCTAssertFalse(app.buttons["pushCallout"].exists, "the prompt card is gone")
         bell.tap()
 
-        XCTAssertTrue(app.switches["settings.notifications"].waitForExistence(timeout: 5),
+        // The bell opens Settings at its root; the switch sits one page
+        // down, behind the Notifications row.
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5),
                       "the bell opens the Settings sheet at its root")
+        app.openSettingsRow("settings.row.notifications")
+        XCTAssertTrue(app.switches["settings.notifications"].waitForExistence(timeout: 5),
+                      "the Notifications row reaches the switch")
+        app.leaveSettingsPage()
         app.buttons["Done"].tap()
         XCTAssertTrue(app.buttons["floatingPlus"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["floatingPlus.refresh"].exists, "the button closed when Settings opened")
@@ -2049,6 +2069,7 @@ final class TimeItUITests: XCTestCase {
         XCTAssertTrue(app.segmentedControls["settings.appearance"].waitForExistence(timeout: 5))
         sleep(1)
         attachScreenshot(app, named: "laneB-\(appearance)-4-settings")
+        app.openSettingsRow("settings.row.feedback")
         for (row, shot) in [("settings.feedback.suggestion", "5-suggestion-sheet"),
                             ("settings.feedback.liked", "6-liked-sheet")] {
             let button = scrollToSettingsRow(row, in: app)
@@ -2231,7 +2252,7 @@ final class TimeItUITests: XCTestCase {
     // MARK: - Feedback and privacy — rows in Settings
 
     /// Scrolls the open Settings list until the row `identifier` can be
-    /// tapped (the About rows sit below the fold on small phones).
+    /// tapped (the lower rows sit below the fold on small phones).
     @discardableResult
     private func scrollToSettingsRow(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
         let row = app.buttons[identifier]
@@ -2248,6 +2269,7 @@ final class TimeItUITests: XCTestCase {
         let gear = app.buttons["settingsGear"]
         XCTAssertTrue(gear.waitForExistence(timeout: 5))
         gear.tap()
+        app.openSettingsRow("settings.row.feedback")
         scrollToSettingsRow(identifier, in: app).tap()
     }
 
@@ -2266,6 +2288,7 @@ final class TimeItUITests: XCTestCase {
         // as each comes on screen below.
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts.matching(testBuildLine).firstMatch.exists, "no test-build line atop Settings")
+        app.openSettingsRow("settings.row.feedback")
         for (row, title) in [("settings.feedback.suggestion", "Send a suggestion"),
                              ("settings.feedback.liked", "What have you liked?")] {
             let button = scrollToSettingsRow(row, in: app)
@@ -2296,12 +2319,13 @@ final class TimeItUITests: XCTestCase {
         let app = launchApp()
         XCTAssertTrue(app.buttons["settingsGear"].waitForExistence(timeout: 5))
         app.buttons["settingsGear"].tap()
+        app.openSettingsRow("settings.row.credits")
 
         let credit = app.staticTexts["settings.weatherCredit"]
         for _ in 0..<6 where !(credit.exists && credit.isHittable) {
             app.swipeUp()
         }
-        XCTAssertTrue(credit.waitForExistence(timeout: 5), "About carries the weather credit")
+        XCTAssertTrue(credit.waitForExistence(timeout: 5), "the Credits page carries the weather credit")
         XCTAssertEqual(credit.label, "Weather data by Meteosource")
         XCTAssertFalse(app.buttons["settings.weatherCredit"].exists, "the credit is not a button")
         XCTAssertFalse(app.links["settings.weatherCredit"].exists, "the credit links nowhere")
@@ -2423,11 +2447,13 @@ final class TimeItUITests: XCTestCase {
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
         // A home too, so its survival can be checked after a relaunch.
         app.buttons["settingsGear"].tap()
+        app.openSettingsRow("settings.row.home")
         let setHome = app.buttons["settings.setHome"]
         XCTAssertTrue(setHome.waitForExistence(timeout: 5))
         setHome.tap()
         pickCity("Dubai Marina", in: app)
         XCTAssertTrue(app.staticTexts["Dubai Marina"].waitForExistence(timeout: 5), "fixture: home is set")
+        app.leaveSettingsPage()
 
         scrollToSettingsRow("settings.deleteMyData", in: app).tap()
         let confirmation = app.alerts[Self.deleteConfirmationTitle]
@@ -2517,7 +2543,8 @@ final class TimeItUITests: XCTestCase {
         XCTAssertTrue(confirmed, "success shows a brief confirmation")
         XCTAssertTrue(app.staticTexts["feedback.success"].waitForNonExistence(timeout: 5),
                       "then the sheet dismisses itself")
-        XCTAssertTrue(app.buttons["settings.feedback.suggestion"].isHittable, "back on Settings")
+        XCTAssertTrue(app.buttons["settings.feedback.suggestion"].isHittable, "back on the Feedback page")
+        app.leaveSettingsPage()
         app.buttons["Done"].tap()
         XCTAssertTrue(waitForSwitchValue(probe("uitest.lastFeedback", in: app),
                                          "suggestion: Add wind direction to the cards"),
@@ -2542,6 +2569,8 @@ final class TimeItUITests: XCTestCase {
         XCTAssertTrue(app.buttons["feedback.send"].isEnabled, "Send stays as the retry")
         XCTAssertFalse(app.staticTexts["feedback.success"].exists)
         app.buttons["feedback.cancel"].tap()
+        // The sheet closes onto the Feedback page; the close control is on the root.
+        app.leaveSettingsPage()
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5))
         app.buttons["Done"].tap()
         XCTAssertTrue(waitForSwitchValue(probe("uitest.lastFeedback", in: app), "liked: Keep this text"),

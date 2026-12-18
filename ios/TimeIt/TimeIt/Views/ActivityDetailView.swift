@@ -533,7 +533,7 @@ struct ActivityDetailView: View {
 
     /// Your hours / Best hours / Looking at — one 32pt row each; the
     /// highlighted row (what the ring and the cards describe) sits on the
-    /// highlight band (`detailHighlightBand`), 12 / 8 inset.
+    /// blue outline (`detailHighlightOutline`), 12 / 8 inset.
     private var exploreRowsView: some View {
         VStack(spacing: 0) {
             ForEach(exploreRows) { row in
@@ -541,14 +541,8 @@ struct ActivityDetailView: View {
                 .padding(.horizontal, Hero.bandHorizontalInset)
                 .padding(.vertical, RethinkLayout.Grid.x2)
                 .frame(minHeight: Hero.rowHeight)
-                .background {
-                    if row.isHighlighted {
-                        RoundedRectangle(cornerRadius: RethinkLayout.innerRadius, style: .continuous)
-                            .fill(Theme.detailHighlightBand)
-                    }
-                }
-                // Dark: an outline in the full iOS blue instead of a wash
-                // (owner, 2026-12-18); the token is clear in light.
+                // An outline in the full iOS blue, no wash, in both
+                // appearances (owner, 2026-12-18).
                 .overlay {
                     if row.isHighlighted {
                         RoundedRectangle(cornerRadius: RethinkLayout.innerRadius, style: .continuous)
