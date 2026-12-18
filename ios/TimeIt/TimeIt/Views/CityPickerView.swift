@@ -198,14 +198,14 @@ struct CityPickerView: View {
                     .focused($searchFocused)
                     .accessibilityIdentifier("cityPicker.search")
             }
-            .rethinkRowPadding(verticalPadding: Self.rowVerticalPadding, minHeight: Self.searchFieldHeight)
+            .rethinkRowPadding(verticalPadding: CityPickerLayoutMetrics.oneLineRowVerticalPadding, minHeight: Self.searchFieldHeight)
 
             if let message = CityPickerRules.message(for: outcome) {
                 RethinkRowDivider(leadingInset: Self.separatorInset)
                 Text(message)
                     .font(.footnote)
                     .foregroundStyle(Theme.secondaryText)
-                    .rethinkRowPadding(verticalPadding: Self.rowVerticalPadding, minHeight: Self.searchFieldHeight)
+                    .rethinkRowPadding(verticalPadding: CityPickerLayoutMetrics.oneLineRowVerticalPadding, minHeight: Self.searchFieldHeight)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier(LocationScreenCopy.Identifier.searchMessage)
             }
@@ -240,7 +240,7 @@ struct CityPickerView: View {
                         .foregroundStyle(Theme.secondaryText)
                 }
             }
-            .rethinkRowPadding(verticalPadding: Self.rowVerticalPadding, minHeight: Self.searchFieldHeight)
+            .rethinkRowPadding(verticalPadding: CityPickerLayoutMetrics.oneLineRowVerticalPadding, minHeight: Self.searchFieldHeight)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -261,8 +261,6 @@ struct CityPickerView: View {
 
     /// Icon → text inside a row, and text → trailing mark: 12 in the frames.
     private static let rowContentGap: CGFloat = RethinkLayout.Grid.x3
-    /// Above and below a row's text: 12 in the frames.
-    private static let rowVerticalPadding: CGFloat = RethinkLayout.Grid.x3
     /// Label → its subtitle line: 2 in the frame (off the 4-point grid).
     private static let subtitleLineGap: CGFloat = 2
     /// The search card to its footer line: 10 in the frames.

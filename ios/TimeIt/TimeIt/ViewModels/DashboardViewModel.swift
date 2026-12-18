@@ -31,9 +31,11 @@ final class DashboardViewModel: ObservableObject {
     /// Town lookups started and not yet ended. A count, because the resolver
     /// answers a second ask for a position already being looked up at once.
     private var townLookupsRunning = 0
-    /// The position whose town lookup ended without a name (it failed, or
-    /// the place has no town). Lets the status stop saying "Finding…".
-    private var townLookupFailedCoordinate: CLLocationCoordinate2D?
+    /// True once any town lookup has ended, with or without a name. After
+    /// that, "Finding…" is never shown for a position again: every new
+    /// position of a phone differs a little, and nothing looks the town up
+    /// again until the next forecast reload.
+    private var aTownLookupHasEnded = false
     /// The one-time "home runs on a different clock" alert body; nil = no
     /// alert. Set after a successful home-location fetch whose zone's wall
     /// clock differs from the device's.
@@ -566,7 +568,7 @@ final class DashboardViewModel: ObservableObject {
                                                 longitude: coordinate.longitude)
             guard let self else { return }
             self.townLookupsRunning -= 1
-            if town == nil { self.townLookupFailedCoordinate = coordinate }
+            self.aTownLookupHasEnded = true
             // The person may have picked a city or moved while this ran:
             // re-read the current location rather than assuming it.
             if town != nil {
@@ -595,17 +597,9 @@ final class DashboardViewModel: ObservableObject {
         } else {
             currentTownName = nil
         }
-        // Nothing will ever look a town up when there is no resolver; a
-        // lookup for this very position that came back empty is over too.
-        let townLookupHasEnded: Bool
-        if townNames == nil {
-            townLookupHasEnded = true
-        } else if let fixCoordinate, let failed = townLookupFailedCoordinate {
-            townLookupHasEnded = failed.latitude == fixCoordinate.latitude
-                && failed.longitude == fixCoordinate.longitude
-        } else {
-            townLookupHasEnded = false
-        }
+        // Nothing will ever look a town up when there is no resolver; once a
+        // lookup has ended, the card does not go back to waiting.
+        let townLookupHasEnded = townNames == nil || aTownLookupHasEnded
         let isFinding = HomeLocationStatus.isFindingCurrentLocation(
             hasFix: fixCoordinate != nil,
             locationFailed: locationFailed,
