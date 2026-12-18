@@ -138,11 +138,9 @@ enum SettingsLayoutMetrics {
     static let cardGap: CGFloat = RethinkLayout.gap
     /// Where a divider starts: under the row's words when the glyph sits
     /// beside them, at the row's own inset when the row is stacked.
-    /// STUB: the scaled-column form lands in the next commit.
-    static func dividerLeadingInset(rowIsStacked: Bool, iconColumnWidth: CGFloat) -> CGFloat { 0 }
-
-    static func dividerLeadingInset(rowIsStacked: Bool) -> CGFloat {
+    /// `iconColumnWidth` is the scaled column the rows draw (24 at Large).
+    static func dividerLeadingInset(rowIsStacked: Bool, iconColumnWidth: CGFloat) -> CGFloat {
         if rowIsStacked { return RethinkLayout.inset }
-        return RethinkLayout.inset + RethinkLayout.Grid.x6 + RethinkLayout.Grid.x3
+        return RethinkLayout.inset + iconColumnWidth + RethinkLayout.Grid.x3
     }
 }

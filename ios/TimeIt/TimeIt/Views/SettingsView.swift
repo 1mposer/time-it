@@ -168,7 +168,6 @@ struct SettingsView: View {
                 get: { preferences.appearance ?? (colorScheme == .dark ? .dark : .light) },
                 set: { preferences.appearance = $0 }))
         }
-        .frame(minHeight: SettingsSpacing.appearanceRowHeight)
     }
 
     // MARK: the sub-pages
@@ -206,6 +205,7 @@ struct SettingsView: View {
                                                   authorization: registration.locationAuthorization))
                         .foregroundStyle(.secondary)
                 }
+                .accessibilityElement(children: .combine)
                 .settingsPlainRow()
                 SettingsDivider()
                 Button {
@@ -244,21 +244,23 @@ struct SettingsView: View {
         subPage(.notifications) {
             VStack(alignment: .leading, spacing: RethinkLayout.Grid.x2) {
                 SettingsCard {
-                    Toggle(isOn: notificationsBinding) {
-                        Label {
+                    // Built like every other row; the switch carries the
+                    // name for VoiceOver, so the row reads as one stop.
+                    SettingsRowContent(symbol: SettingsRootRow.notifications.symbol,
+                                       title: SettingsRootRow.notifications.title,
+                                       value: nil, accessory: .noAccessory,
+                                       titleIsHiddenFromVoiceOver: true) {
+                        Toggle(isOn: notificationsBinding) {
                             Text(SettingsRootRow.notifications.title)
-                        } icon: {
-                            Image(systemName: SettingsRootRow.notifications.symbol)
-                                .foregroundStyle(Theme.primaryText)
                         }
+                        .labelsHidden()
+                        .accessibilityLabel(SettingsRootRow.notifications.title)
+                        .accessibilityIdentifier("settings.notifications")
                     }
-                    .settingsPlainRow()
-                    .accessibilityIdentifier("settings.notifications")
                 }
                 Text(SettingsCopy.notificationsFooter)
                     .font(.footnote)
                     .foregroundStyle(Theme.secondaryText)
-                    .padding(.horizontal, RethinkLayout.inset)
             }
         }
     }
@@ -279,7 +281,7 @@ struct SettingsView: View {
                             Spacer()
                             if preferences.windSpeedUnit == unit {
                                 Image(systemName: "checkmark")
-                                    .font(.body.weight(.semibold))
+                                    .font(.system(size: 16, weight: .semibold))
                                     .foregroundStyle(Color.accentColor)
                                     .accessibilityHidden(true)
                             }
@@ -436,13 +438,10 @@ private enum SettingsSpacing {
     static let iconColumnWidth = RethinkLayout.Grid.x6
     /// Between the pieces of a row stacked at the largest text sizes.
     static let stackedPieceGap = RethinkLayout.Grid.x1
-    /// A row's vertical padding at normal text sizes. The frames measure 14;
-    /// 12 is the nearest grid step, and rows still reach the 52 minimum.
-    static let inlineRowVerticalPadding = RethinkLayout.Grid.x3
+    /// A row's vertical padding at normal text sizes: 14, as every frame measures.
+    static let inlineRowVerticalPadding = Theme.Spacing.lg
     /// A stacked row's vertical padding (the largest-text frame measures 16).
     static let stackedRowVerticalPadding = RethinkLayout.Grid.x4
-    /// The Appearance row is taller (the frames draw 60).
-    static let appearanceRowHeight = RethinkLayout.Grid.x12 + RethinkLayout.Grid.x3
     /// The round close control (44, the minimum target).
     static let closeControlDiameter = Theme.Detail.minHitTarget
     /// A row is never shorter than a 44-point target plus its own breathing room.
@@ -452,9 +451,13 @@ private enum SettingsSpacing {
 }
 
 /// A scrolling page of cards on the app's ground (with the weak background
-/// light), 20 under the navigation bar as the frames draw it.
+/// light), 16 under the navigation bar as the frames draw it.
 private struct SettingsScrollPage<Content: View>: View {
-    @ViewBuilder let content: Content
+    private let content: Content
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
 
     var body: some View {
         ScrollView {
@@ -462,7 +465,7 @@ private struct SettingsScrollPage<Content: View>: View {
                 content
             }
             .padding(.horizontal, SettingsSpacing.pageSideMargin)
-            .padding(.top, RethinkLayout.Grid.x5)
+            .padding(.top, RethinkLayout.Grid.x4)
             .padding(.bottom, SettingsSpacing.pageSideMargin)
         }
         .appGround()
@@ -472,7 +475,11 @@ private struct SettingsScrollPage<Content: View>: View {
 /// One card: the app's one hand-built card (`rethinkCard`), rows inside
 /// separated by dividers.
 private struct SettingsCard<Content: View>: View {
-    @ViewBuilder let content: Content
+    private let content: Content
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -487,14 +494,21 @@ private struct SettingsCard<Content: View>: View {
 /// with the inset the row layout calls for).
 private struct SettingsDivider: View {
     /// True for rows with no glyph (the wind-speed choices).
-    var startsAtInset = false
+    private let startsAtInset: Bool
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// The same scaled column the rows draw, so the line starts under the words.
+    @ScaledMetric(relativeTo: .title3) private var iconColumnWidth = SettingsSpacing.iconColumnWidth
+
+    init(startsAtInset: Bool = false) {
+        self.startsAtInset = startsAtInset
+    }
 
     var body: some View {
-        let rowIsStacked = dynamicTypeSize.isAccessibilitySize
         RethinkRowDivider(leadingInset: startsAtInset
                           ? RethinkLayout.inset
-                          : SettingsLayoutMetrics.dividerLeadingInset(rowIsStacked: rowIsStacked))
+                          : SettingsLayoutMetrics.dividerLeadingInset(
+                              rowIsStacked: dynamicTypeSize.isAccessibilitySize,
+                              iconColumnWidth: iconColumnWidth))
     }
 }
 
