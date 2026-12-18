@@ -9,8 +9,8 @@ struct DashboardView: View {
     @StateObject private var viewModel: DashboardViewModel
     @ObservedObject private var store: ActivityStore
     @ObservedObject private var preferences: PreferencesStore
-    /// The push opt-in service — drives the callout's visibility and is
-    /// handed to the Settings sheet (one instance app-wide).
+    /// The push opt-in service — says whether the floating button shows its
+    /// bell, and is handed to the Settings sheet (one instance app-wide).
     @StateObject private var registration: DeviceRegistration
     @ObservedObject private var router: PushRouter
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -39,14 +39,17 @@ struct DashboardView: View {
     @State private var headerBottom: CGFloat = 215
     /// The screen's top safe-area inset — eye level is measured below it.
     @State private var safeTop: CGFloat = 0
-    /// The push callout's slot height (full card or resting bell) — the
-    /// first card sits one slot + gap below it.
-    @State private var calloutSlotHeight: CGFloat = 0
+    /// Whether the floating "+" is open (its small buttons showing).
+    @State private var floatingPlusIsOpen = false
+    /// Decides whether a Refresh press or a pull calls the server. One
+    /// instance for the screen, so the button and the pull share one clock.
+    @State private var refreshLimiter = RefreshLimiter()
 
     /// The first list item's resting top below the header, per state — the
     /// melt's anchor. The card and dormant lists put the first Activity card
-    /// at eye level (`DashboardLayout`); the first-launch hero's top is its
-    /// capsule's eye level less the hero's own padding above the capsule.
+    /// 24pt below the header (`DashboardLayout.cardListTopInset`); the
+    /// first-launch hero's top is its capsule's eye level less the hero's
+    /// own padding above the capsule.
     private var firstItemInset: CGFloat {
         if !viewModel.hasActivities {
             return Theme.Spacing.lg + firstLaunchHeroTop
@@ -54,11 +57,9 @@ struct DashboardView: View {
         return listTopInset
     }
 
-    /// The card / dormant list's top padding: the first Activity card at eye
-    /// level, never closer to the header than `Spacing.listBelowHeader`.
+    /// The card / dormant list's top padding below the header.
     private var listTopInset: CGFloat {
-        DashboardLayout.listTopInset(headerBottom: headerBottom, safeTop: safeTop,
-                                     leadingHeight: showsCallout ? calloutSlotHeight + Theme.Spacing.cardGap : 0)
+        DashboardLayout.cardListTopInset
     }
 
     /// The Add-Activity hero's top padding: its capsule's glass top lands at
@@ -69,8 +70,11 @@ struct DashboardView: View {
         DashboardLayout.firstLaunchHeroTop(headerBottom: headerBottom, safeTop: safeTop)
     }
 
-    private var showsCallout: Bool {
-        !preferences.pushCalloutDismissed && !registration.isEnabled
+    /// The floating "+" is the way to add, refresh and turn on notifications
+    /// once the user has an Activity; the first-launch hero has its own
+    /// Add Activity capsule.
+    private var showsFloatingPlus: Bool {
+        viewModel.hasActivities
     }
 
     /// The appearance on screen right now (the stored choice once applied;
@@ -121,12 +125,13 @@ struct DashboardView: View {
                     if $0 != headerBottom { headerBottom = $0 }
                 }
                 content
-                    // The footer sits in the bottom safe-area inset, so every
-                    // list scrolls under it and its end (the Add Activity
-                    // capsule) always clears it.
-                    .safeAreaInset(edge: .bottom, spacing: 0) {
-                        dashboardFooter
-                    }
+            }
+            // Leaving the screen (a detail pushed) closes the open button.
+            .onDisappear { floatingPlusIsOpen = false }
+            .overlay {
+                if showsFloatingPlus {
+                    floatingPlus
+                }
             }
             // The band + melt + glow blob, full-screen behind the header
             // text and the list (Final – Opus v1). A background of the whole
@@ -230,6 +235,7 @@ struct DashboardView: View {
             showSettings = false
             showAdd = false
             showCityPicker = false
+            floatingPlusIsOpen = false
             editing = nil
             navigationPath = []
             pendingFocusId = activityId
@@ -321,11 +327,9 @@ struct DashboardView: View {
                 ForEach(store.activities) { authored in
                     dormantCard(for: authored)
                 }
-                addCard
-                Spacer()
-                    .frame(height: 12)
             }
             .padding(.top, listTopInset)
+            .padding(.bottom, FloatingPlusLayout.listBottomInset)
             .padding(.horizontal, RethinkLayout.margin)
         }
     }
@@ -518,42 +522,11 @@ struct DashboardView: View {
 
     /// Iterates the store in store order (= request order): a live Activity
     /// renders its rated card from the echoed response; a dormant one renders
-    /// its showcase card inline. The one-time push callout tops the list.
+    /// its showcase card inline.
     private func cardList(_ forecast: ForecastResponse) -> some View {
-        // Visual order for the pull-down stagger: callout, cards, add card —
-        // every child moves, so no child slides over the next.
-        let leading = showsCallout ? 1 : 0
-        return ScrollViewReader { proxy in
+        ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(spacing: Theme.Spacing.cardGap) {
-                    if showsCallout {
-                        // Full callout on first sight; after its ✕ it rests
-                        // as the glass bell, and the bell reveals it again,
-                        // every time (owner rulings 2026-11-11). Both share
-                        // one top-leading slot, so the bell never moves.
-                        ZStack(alignment: .topLeading) {
-                            if preferences.pushCalloutResting {
-                                calloutBellChip
-                                    .transition(.opacity)
-                            } else {
-                                pushCallout
-                                    .transition(.wipe(reduceMotion: reduceMotion))
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        // Its resting height sets how far above eye level
-                        // the list starts, so the first card stays put.
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
-                            if $0 != calloutSlotHeight { calloutSlotHeight = $0 }
-                        }
-                        // "Don't show again" (or turning notifications on)
-                        // removes the slot itself.
-                        .transition(.deReveal(anchor: .topLeading, reduceMotion: reduceMotion))
-                        .offset(y: staggerOffset(at: 0))
-                            // Above its siblings, so the cards sliding up
-                            // pass behind the shrinking callout, not over it.
-                            .zIndex(1)
-                    }
                     ForEach(Array(store.activities.enumerated()), id: \.element.id) { position, authored in
                         Group {
                             if authored.isDormant {
@@ -562,15 +535,12 @@ struct DashboardView: View {
                                 liveCard(for: activity, authored: authored)
                             }
                         }
-                        .offset(y: staggerOffset(at: leading + position))
+                        .offset(y: staggerOffset(at: position))
                         .id(authored.id)
                     }
-                    addCard
-                        .offset(y: staggerOffset(at: leading + store.activities.count))
-                    Spacer()
-                        .frame(height: 12)
                 }
                 .padding(.top, listTopInset)
+                .padding(.bottom, FloatingPlusLayout.listBottomInset)
                 .padding(.horizontal, RethinkLayout.margin)
                 // The top overscroll: the padded content's top in the scroll
                 // view's space rests at 0 and goes positive when pulled past
@@ -585,8 +555,12 @@ struct DashboardView: View {
             // Pull-to-refresh over the same overscroll the stagger reads,
             // firing only past `PullRefresh.threshold` (owner report
             // 2026-11-05: the system control fired too early); `refresh()`
-            // keeps the list mounted.
-            .pullToRefresh(overscroll: pullOverscroll) { await viewModel.refresh() }
+            // keeps the list mounted. The pull's haptic is the arming one;
+            // the 60-second wait can answer it with no call.
+            .pullToRefresh(overscroll: pullOverscroll) {
+                guard refreshLimiter.allowsServerCall(from: .pull) else { return }
+                await viewModel.refresh()
+            }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { listViewport = $0 }
             // The card menu's Delete confirms first, in the editor's words.
             .confirmationDialog(ActivityDeletionCopy.title,
@@ -643,153 +617,34 @@ struct DashboardView: View {
         pendingFocusId = nil
     }
 
-    /// The footer's edge inset (the round-2 frames: 16pt).
-    static let footerInset: CGFloat = 16
+    // MARK: The floating "+" button (owner, 18 December 2026)
 
-    /// The screen's footer: the forecast's age at the trailing edge —
-    /// "Updated 4:30" belongs at the bottom of the home screen (owner,
-    /// 2026-11-13), not on the hero. The age exists because the dashboard
-    /// may be drawn from the 3 h cache (lane CACHE, owner rule 4); a tap on
-    /// it refetches — the same full refetch as a pull, bypassing a fresh
-    /// cache, the card list staying mounted (owner, 2026-11-12).
-    private var dashboardFooter: some View {
-        HStack(spacing: 0) {
-            Spacer(minLength: 0)
-            if let updated = viewModel.updatedLabel {
-                Button {
-                    Task { await viewModel.refresh() }
-                } label: {
-                    // The refresh glyph makes the tap discoverable.
-                    HStack(spacing: 4) {
-                        Image(systemName: "arrow.clockwise")
-                            .font(.system(size: 10, weight: .semibold))
-                            .accessibilityHidden(true)
-                        Text(updated)
-                            .scaledFont(size: 12, weight: .medium)
-                    }
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, Self.footerInset)
-                    .padding(.vertical, 8)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                // Chrome: its words stop growing before the footer eats
-                // the last card's room.
-                .dynamicTypeSize(...Self.updatedLabelTypeCap)
-                .accessibilityIdentifier("forecastUpdated")
-                .accessibilityHint("Refreshes the forecast")
-            }
-        }
-        .padding(.bottom, 4)
+    /// The button over the whole screen: the bell is present exactly while
+    /// notifications are off, whatever the old "Don't show again" value is.
+    private var floatingPlus: some View {
+        FloatingPlusButton(isOpen: $floatingPlusIsOpen,
+                           showsBell: FloatingPlusLayout.showsBell(notificationsAreOn: registration.isEnabled),
+                           refreshAccessibilityValue: viewModel.updatedLabel ?? "",
+                           onAddActivity: addActivityFromFloatingPlus,
+                           onBell: { showSettings = true },
+                           onRefresh: refreshFromFloatingPlus)
     }
 
-    /// The full push opt-in callout (the approved round-3 card): bell + the
-    /// two-line invitation, the whole card opening Settings; ✕ folds it back
-    /// into the resting bell. The bell sits in a 44pt top-leading column —
-    /// the same spot the resting chip occupies — so it is the fixed origin of
-    /// the wipe (ruling Q16a: level with line one). The headline's line break
-    /// is hard-coded so "window" doesn't orphan onto the second line.
-    private var pushCallout: some View {
-        ZStack(alignment: .topTrailing) {
-            Button {
-                showSettings = true
-            } label: {
-                HStack(alignment: .top, spacing: 0) {
-                    calloutBell
-                        .frame(width: Self.bellSlot, height: Self.bellSlot)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Get a morning report + Perfect window\nalerts")
-                            .font(.system(size: 14))
-                            .foregroundStyle(Theme.primaryText)
-                            .frame(width: 272, alignment: .leading)
-                            .accessibilityLabel(Self.calloutCopy)
-                        Text("Turn on notifications")
-                            .font(.system(size: 13))
-                            .foregroundStyle(Theme.accentBrand)
-                    }
-                    .padding(.vertical, 10)
-                    Spacer(minLength: 0)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("pushCallout")
-            Button {
-                // Folds back to the bell on the reveal spring; the list
-                // follows on the same spring.
-                withAnimation(Theme.Motion.reveal(reduceMotion: reduceMotion)) {
-                    preferences.pushCalloutResting = true
-                }
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Theme.secondaryText)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(PressStyle())
-            .accessibilityLabel("Dismiss")
-            .accessibilityIdentifier("pushCallout.dismiss")
-        }
-        .background(RethinkLayout.shape().fill(Theme.cardBackground))
-    }
-
-    /// The callout's copy, read in full by VoiceOver from the resting bell too.
-    private static let calloutCopy = "Get a morning report + Perfect window alerts"
-
-    /// The bell's slot: the resting chip's diameter and the card's bell column.
-    private static let bellSlot: CGFloat = 44
-
-    /// The resting callout: a 44pt Liquid Glass bell. Tap reveals the full
-    /// callout, every time; long-press offers "Don't show again" (long-press
-    /// only, no swipe — owner ruling 2026-11-11).
-    private var calloutBellChip: some View {
-        GlassControl(identifier: "pushCallout.bell",
-                     accessibilityLabel: Self.calloutCopy,
-                     action: {
-                         withAnimation(Theme.Motion.reveal(reduceMotion: reduceMotion)) {
-                             preferences.pushCalloutResting = false
-                         }
-                     }) {
-            calloutBell
-                .frame(width: Self.bellSlot, height: Self.bellSlot)
-                .roundGlassSurface()
-                .contentShape(Circle())
-        }
-        .accessibilityHint("Shows the notification offer")
-        .contextMenu {
-            Button {
-                dismissCalloutForGood()
-            } label: {
-                Label("Don't show again", systemImage: "bell.slash")
-            }
-        }
-        .accessibilityAction(named: "Don't show again") { dismissCalloutForGood() }
-    }
-
-    private func dismissCalloutForGood() {
-        withAnimation(Theme.Motion.reveal(reduceMotion: reduceMotion)) {
-            preferences.pushCalloutDismissed = true
-        }
-    }
-
-    /// A periodic wiggle on iOS 18+ (18-only API); static on iOS 17 and
-    /// whenever Reduce Motion is on.
-    @ViewBuilder private var calloutBell: some View {
-        // The accent (iOS blue): the bell is a main action (owner ruling a,
-        // 2026-12-14). It was system blue while the accent was sage.
-        let bell = Image(systemName: "bell.fill")
-            .font(.system(size: 17))
-            .foregroundStyle(Theme.accentBrand)
-        if #available(iOS 18.0, *) {
-            if reduceMotion {
-                bell
-            } else {
-                bell.symbolEffect(.wiggle, options: .repeat(.periodic(delay: 2.0)))
-            }
+    /// "+" while open: the Add Activity sheet, or the cap alert at the cap.
+    private func addActivityFromFloatingPlus() {
+        if store.isAtCap {
+            showingCapAlert = true
         } else {
-            bell
+            showAdd = true
         }
+    }
+
+    /// Refresh: a haptic on every press (the button gives it); the server is
+    /// called only when `RefreshLimiter` allows. The full refetch is the
+    /// same one a pull makes, bypassing a fresh cache.
+    private func refreshFromFloatingPlus() {
+        guard refreshLimiter.allowsServerCall(from: .button) else { return }
+        Task { await viewModel.refresh() }
     }
 
     /// The card chevron (owner ruling 2026-10-02): reveals/hides the
@@ -816,70 +671,8 @@ struct DashboardView: View {
         .accessibilityIdentifier("cardChevron.\(authored.id)")
     }
 
-    /// The add slot after the card list: the glass Add Activity capsule,
-    /// centred in the 64pt the dashed ghost card used (owner ruling
-    /// 2026-11-04). Below the soft cap it is the enlarged "+" followed by
-    /// the words "Add Activity" (owner ruling 59 brought the words back
-    /// after POLISH item 3 had removed them); at the cap it reads the limit,
-    /// disabled at half strength, exactly as before.
-    @ViewBuilder private var addCard: some View {
-        Group {
-            if store.isAtCap {
-                addActivityCapsule(identifier: "addActivityCard")
-            } else {
-                addGlyphCapsule
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .frame(minHeight: Self.addSlotHeight)
-    }
-
-    /// The header's Dynamic Type ceiling (POLISH item 6) and the forecast
-    /// age's, which must fit the header's bottom padding.
+    /// The header's Dynamic Type ceiling (POLISH item 6).
     static let headerTypeCap: DynamicTypeSize = .xxxLarge
-    static let updatedLabelTypeCap: DynamicTypeSize = .xLarge
-
-    /// The ghost add slot's height (the dashed card's old 64pt).
-    private static let addSlotHeight: CGFloat = 64
-
-    /// The "+" button's glyph (scales as title2 — HIG: interface icons
-    /// scale with Dynamic Type). The add capsule is the glyph plus 16 above
-    /// and below, never under 56pt — the old round button's diameter, so the
-    /// capsule sits centred where the circle was.
-    @ScaledMetric(relativeTo: .title2) private var scaledAddGlyph: CGFloat = DashboardLayout.addGlyphSize
-    /// Capped so the capsule stays a control, not a banner, at AX sizes.
-    private var addGlyphSize: CGFloat { min(scaledAddGlyph, DashboardLayout.addGlyphMax) }
-
-    /// The add slot below the cap: the enlarged "+" and the words
-    /// "Add Activity" on one glass capsule (owner ruling 59, 2026-12-04:
-    /// the add button "should say add activity within it. same font same
-    /// everything"). The glass surface, the "+" and the `accentBrand` colour
-    /// are the round button's (owner ruling 04c); the words take the
-    /// first-launch capsule's font (`GlassCapsule.addFont`), so the two add
-    /// controls read alike. Same VoiceOver label, press feel and haptic.
-    private var addGlyphCapsule: some View {
-        let capsuleHeight = max(DashboardLayout.addButtonMinimumHeight,
-                                addGlyphSize + 2 * DashboardLayout.addGlyphInset)
-        return GlassControl(presentsSheet: true,
-                            identifier: "addActivityCard",
-                            accessibilityLabel: AddActivityCopy.buttonTitle,
-                            action: { showAdd = true }) {
-            HStack(spacing: DashboardLayout.addGlyphToWords) {
-                Image(systemName: "plus")
-                    .font(.system(size: addGlyphSize, weight: .semibold))
-                Text(AddActivityCopy.buttonTitle)
-                    .font(GlassCapsule.addFont)
-                    // One line, never truncated: the capsule grows to fit.
-                    .lineLimit(1)
-                    .fixedSize()
-            }
-            .foregroundStyle(Theme.accentBrand)
-            .padding(.horizontal, DashboardLayout.addGlyphInset)
-            .frame(height: capsuleHeight)
-            .glassPieceSurface(in: Capsule(), enabled: true, fallback: .material)
-            .contentShape(Capsule())
-        }
-    }
 
     /// "⊕ Add Activity" — a 40pt glass capsule (plus.circle + 16pt Semibold
     /// in `accentBrand`) inside a 44pt hit target (2pt above and below,
@@ -1031,13 +824,15 @@ struct DetailRoute: Hashable {
     var dayIndex: Int = 0
 }
 
-// MARK: Eye level (owner, build 10 POLISH item 2)
+// MARK: Where each state's first item rests
 
-/// Where the dashboard's first Activity card rests: at eye level — the line
-/// the first-launch Add Activity capsule sits on — instead of hugging the
-/// header. Pure, so the geometry is pinned by `DashboardLayoutTests`.
+/// Where the dashboard's first item rests: the first-launch Add Activity
+/// capsule at eye level (build 10 POLISH item 2), the first Activity card 24pt
+/// below the header (owner, 18 December 2026). Pure, so the geometry is
+/// pinned by `DashboardLayoutTests`.
 enum DashboardLayout {
-    /// Eye level, below the top safe-area inset: the first-launch capsule's
+    /// Eye level, below the top safe-area inset (the first-launch hero's
+    /// rule; the card list no longer uses it): the first-launch capsule's
     /// glass top on a default-size iPhone 17 Pro as shipped in build 9
     /// (header bottom 127 + 14 + 84 + 52 + 2 = 279 = 62 + 217), then 12
     /// higher after the owner's phone check (2026-11-12): the readings grew
@@ -1048,30 +843,19 @@ enum DashboardLayout {
     /// The first-launch hero sits in a ScrollView padded by `Spacing.lg`.
     static let firstLaunchListPadding: CGFloat = Theme.Spacing.lg
 
-    /// The add slot's "+" (POLISH item 3): 24pt at the default size.
+    /// The floating "+" glyph (POLISH item 3 made it 24pt at the default
+    /// size) and the most it grows to with Dynamic Type.
     static let addGlyphSize: CGFloat = 24
     static let addGlyphMax: CGFloat = 34
-    /// The add capsule's floor height: the 56pt diameter of the round button
-    /// it replaced (owner ruling 04c, 2026-11-15; ruling 59 made it a
-    /// capsule carrying the words).
-    static let addButtonMinimumHeight: CGFloat = 56
-    /// The room around the "+" and the words inside the add capsule.
-    static let addGlyphInset: CGFloat = 16
-    /// The gap between the "+" and the words — the same 6pt in both add
-    /// capsules (the slot below the cap and the first-launch / at-cap one).
+    /// The gap between the "+" and the words in the first-launch / at-cap
+    /// Add Activity capsule.
     static let addGlyphToWords: CGFloat = 6
 
-    /// The card list's top padding below the header (test-first stub).
-    static let cardListTopInset: CGFloat = 0
-
-    /// The list's top padding below the header: the first Activity card at
-    /// eye level, with `leadingHeight` (the push callout slot + its gap)
-    /// sitting above it inside that room. Never under
-    /// `Spacing.listBelowHeader` — a tall header (large text) keeps the list
-    /// where it always was rather than pushing the cards further down.
-    static func listTopInset(headerBottom: CGFloat, safeTop: CGFloat, leadingHeight: CGFloat) -> CGFloat {
-        max(Theme.Spacing.listBelowHeader, safeTop + eyeLevel - headerBottom - leadingHeight)
-    }
+    /// The card list's top padding below the header (owner, 18 December
+    /// 2026: the first card starts 24pt below it, in light and dark, at any
+    /// header height). `Theme.Spacing.listBelowHeader` is its one home; the
+    /// first-launch hero keeps its own eye-level rule below.
+    static let cardListTopInset: CGFloat = Theme.Spacing.listBelowHeader
 
     /// The first-launch hero's top padding so its capsule's glass top lands
     /// at eye level; never negative.
@@ -1113,31 +897,3 @@ enum DashboardLayout {
                   router: PushRouter())
 }
 #endif
-
-// MARK: The callout's wipe (owner ruling 2026-11-11)
-
-/// Uncovers its content from the leading edge (the bell) toward the trailing
-/// edge; mirrored in right-to-left layouts.
-private struct LeadingWipe: ViewModifier, Animatable {
-    var progress: CGFloat
-
-    var animatableData: CGFloat {
-        get { progress }
-        set { progress = newValue }
-    }
-
-    func body(content: Content) -> some View {
-        content.mask(alignment: .leading) {
-            Rectangle().scaleEffect(x: max(progress, 0.001), y: 1, anchor: .leading)
-        }
-    }
-}
-
-private extension AnyTransition {
-    /// The callout's reveal and fold: a leading → trailing wipe both ways, or
-    /// a plain cross-fade under Reduce Motion.
-    static func wipe(reduceMotion: Bool) -> AnyTransition {
-        reduceMotion ? .opacity : .modifier(active: LeadingWipe(progress: 0),
-                                            identity: LeadingWipe(progress: 1))
-    }
-}

@@ -1,36 +1,65 @@
 import SwiftUI
 
-/// The floating "+" button's sizes, spacing and rules. Test-first stub:
-/// every value is a wrong default until the real values land.
+/// The floating "+" button's sizes, spacing and rules (owner, 18 December
+/// 2026). Positions come from these tokens, never from literals in the view.
+///
+/// Spacing follows the owner's rule (`rad-spacing`): a parent level gets
+/// about 1.4 times its child level, snapped to the 4/8 grid.
 enum FloatingPlusLayout {
-    static let plusDiameter: CGFloat = 0
-    static let smallButtonDiameter: CGFloat = 0
-    static let edgeMargin: CGFloat = 0
-    static let bottomMargin: CGFloat = 0
-    static let betweenSmallButtons: CGFloat = 0
-    static let plusToSmallButtons: CGFloat = 0
-    static let lastCardToClosedPlus: CGFloat = 0
-    static let smallButtonCentringInset: CGFloat = 0
+    /// The "+" disc and the two small discs (the approved sizes; the sketch
+    /// sizes were rejected).
+    static let plusDiameter: CGFloat = 56
+    static let smallButtonDiameter: CGFloat = 44
 
-    static var listBottomInset: CGFloat { 0 }
+    /// Level 0: the button group to the screen's right edge and to the
+    /// bottom safe area. The approved page margin — a declared deviation
+    /// from the rule's 24.
+    static let edgeMargin = RethinkLayout.margin
+    static let bottomMargin = RethinkLayout.Grid.x4
+    /// Level 2 (the base): the bell to Refresh.
+    static let betweenSmallButtons = RethinkLayout.Grid.x3
+    /// Level 1: 12 x 1.4 = 16.8, snapped to 16.
+    static let plusToSmallButtons = RethinkLayout.Grid.x4
+    /// Level 0: 16 x 1.4 = 22.4, snapped to 24 — the last card to the
+    /// closed "+".
+    static let lastCardToClosedPlus = RethinkLayout.Grid.x6
 
-    static func showsBell(notificationsAreOn: Bool) -> Bool {
-        true
+    /// The extra trailing room that puts a small disc's centre on the "+"
+    /// disc's centre line. Derived, not chosen: (56 - 44) / 2.
+    static let smallButtonCentringInset = (plusDiameter - smallButtonDiameter) / 2
+
+    /// The list's bottom inset: the closed "+" and its margin above the safe
+    /// area, plus the gap below the last card. Opening the button does not
+    /// change it.
+    static var listBottomInset: CGFloat {
+        plusDiameter + bottomMargin + lastCardToClosedPlus
     }
 
+    /// The bell is in the open button exactly when notifications are off.
+    /// The old "Don't show again" choice no longer matters (owner ruling 9).
+    static func showsBell(notificationsAreOn: Bool) -> Bool {
+        !notificationsAreOn
+    }
+
+    /// How far the "+" rises when the button opens: the gap, then the small
+    /// buttons stacked with their gap (116 with the bell, 60 without).
     static func riseWhenOpen(showsBell: Bool) -> CGFloat {
-        0
+        let smallButtonCount: CGFloat = showsBell ? 2 : 1
+        let gapsBetweenSmallButtons = smallButtonCount - 1
+        return plusToSmallButtons
+            + smallButtonCount * smallButtonDiameter
+            + gapsBetweenSmallButtons * betweenSmallButtons
     }
 }
 
-/// The floating "+" button's VoiceOver words. Test-first stub.
+/// What VoiceOver reads on the floating "+" button (owner-approved words).
 enum FloatingPlusCopy {
-    static let plusLabel = ""
-    static let plusValueClosed = ""
-    static let plusValueOpen = ""
-    static let plusHintClosed = ""
-    static let plusHintOpen = ""
-    static let refreshLabel = ""
-    static let bellLabel = ""
-    static let bellHint = ""
+    static let plusLabel = AddActivityCopy.buttonTitle
+    static let plusValueClosed = "Closed"
+    static let plusValueOpen = "Open"
+    static let plusHintClosed = "Shows Refresh and notifications"
+    static let plusHintOpen = "Adds an Activity"
+    static let refreshLabel = "Refresh forecast"
+    static let bellLabel = "Turn on notifications"
+    static let bellHint = "Opens Settings"
 }

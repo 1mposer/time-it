@@ -284,10 +284,12 @@ enum Theme {
         static let xl: CGFloat = 16
         /// The card padding token.
         static let card: CGFloat = 16
-        /// The card list's resting top below the header — the hero's room to
-        /// breathe (owner ruling 2026-11-05: 14 → 18). The melt anchors on
-        /// it too (`BandMeltView.firstCardTop`).
-        static let listBelowHeader: CGFloat = 14
+        /// The card list's resting top below the header: the first card
+        /// starts 24pt below it, in light and dark (owner, 2026-12-18; it was
+        /// 14 with the card list sitting at eye level). The melt anchors on
+        /// it too (`BandMeltView.firstCardTop`). Read through
+        /// `DashboardLayout.cardListTopInset`.
+        static let listBelowHeader: CGFloat = 24
         /// The gap between cards in the list (the 10pt md token; a 12pt
         /// try on 2026-11-05 was returned).
         static let cardGap: CGFloat = 16 // lane RETHINK: one 16pt gap between containers
