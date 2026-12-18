@@ -278,6 +278,9 @@ struct SettingsView: View {
                             Text(SettingsRootRow.notifications.title)
                         }
                         .labelsHidden()
+                        // The iOS blue marks an on state; the system's green
+                        // is kept for the weather ratings only.
+                        .tint(Theme.accentBrand)
                         .accessibilityLabel(SettingsRootRow.notifications.title)
                         .accessibilityIdentifier("settings.notifications")
                     }
