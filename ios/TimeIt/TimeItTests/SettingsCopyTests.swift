@@ -30,12 +30,12 @@ final class SettingsCopyTests: XCTestCase {
         XCTAssertNotNil(UIImage(systemName: SettingsCopy.useCurrentLocationSymbol))
     }
 
-    /// Owner ruling 28: the provider credit, one plain row in About.
+    /// Owner ruling 28: the provider credit, one plain row on the Credits page.
     func testWeatherCreditNamesTheProvider() {
         XCTAssertEqual(SettingsCopy.weatherCredit, "Weather data by Meteosource")
     }
 
-    /// The About row's Privacy Policy opens the published policy page. The
+    /// The Privacy Policy row opens the published policy page. The
     /// Release-archive build phase separately refuses the old placeholder host.
     func testPrivacyPolicyRowOpensThePublishedPolicy() {
         // Deliberate value pin: owner ruling 57

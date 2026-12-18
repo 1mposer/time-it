@@ -11,33 +11,35 @@ enum SettingsCopy {
     /// iconed "Set home location" row above it.
     static let useCurrentLocationSymbol = "location"
 
-    /// The About row's privacy policy page, the published policy (owner
+    /// The Privacy Policy row's page, the published policy (owner
     /// ruling 57). The app target's "Block archive on placeholder privacy
     /// URL" build phase still fails a Release archive if this line ever goes
     /// back to the old placeholder host (a plain build is unaffected).
     static let privacyPolicyURL = URL(string: "https://1mposer.github.io/time-it-site/privacy.html")!
 
-    /// The privacy row's glyph, beside the feedback rows' glyphs.
-    static let privacyPolicySymbol = "hand.raised"
+    /// The privacy row's glyph.
+    static let privacyPolicySymbol = "lock"
 
-    /// The About section's provider credit (owner ruling 28): one plain,
+    /// The Credits page's provider credit (owner ruling 28): one plain,
     /// non-tappable row — no link out.
     static let weatherCredit = "Weather data by Meteosource"
 
     /// The Notifications row's value on the Settings root.
-    static func notificationsValue(isOn: Bool) -> String { "" }
+    static func notificationsValue(isOn: Bool) -> String { isOn ? "On" : "Off" }
 
-    /// The Location Policy page's text.
-    static let locationPolicy = ""
+    /// The Location Policy page's text: today's location paragraph, moved
+    /// off the root page unchanged.
+    static let locationPolicy =
+        "Time it uses your home location when set, otherwise your device location. Without either, it shows the last place it rated — or asks you to pick one."
 
     /// The Location Policy page's glyph.
-    static let locationPolicySymbol = ""
+    static let locationPolicySymbol = "location"
 
     /// "Delete my data" (owner ruling 29). The confirmation alert carries no
     /// message line — the owner's default while that line is unanswered.
     static let deleteMyDataRow = "Delete my data"
     /// The "Delete my data" row's glyph.
-    static let deleteMyDataSymbol = ""
+    static let deleteMyDataSymbol = "trash"
     static let deleteConfirmationTitle = "Are you sure you want to delete all your data?"
     static let deleteConfirmationButton = "Delete"
     static let deleteCancelButton = "Cancel"

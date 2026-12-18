@@ -1,33 +1,132 @@
 import Foundation
 
-/// One row of the Settings root page. STUB: wrong defaults, so the tests
-/// written first fail for the right reason. The real model follows.
+/// The arrangement of the Settings root page (PR-076, owner-approved
+/// frames). Pure, so `SettingsLayoutTests` pins order, wording, glyphs and
+/// destinations without a screen; `SettingsView` only draws it.
+
+/// One row of the Settings root page.
 enum SettingsRootRow: CaseIterable, Hashable {
     case home, notifications, windSpeed, appearance
     case feedback, version, privacyPolicy, locationPolicy, credits
 
-    var title: String { "" }
-    var symbol: String { "" }
-    var accessibilityIdentifier: String? { nil }
-    var page: SettingsPage? { nil }
-    var accessory: SettingsRowAccessory { .none }
+    /// The row's name. Only Feedback, Location Policy and Credits are new
+    /// words; the rest are today's.
+    var title: String {
+        switch self {
+        case .home: return "Home"
+        case .notifications: return "Notifications"
+        case .windSpeed: return "Wind speed"
+        case .appearance: return "Appearance"
+        case .feedback: return "Feedback"
+        case .version: return "Version"
+        case .privacyPolicy: return "Privacy Policy"
+        case .locationPolicy: return "Location Policy"
+        case .credits: return "Credits"
+        }
+    }
+
+    /// The row's SF Symbol (round-2 report, section A).
+    var symbol: String {
+        switch self {
+        case .home: return "house"
+        case .notifications: return "bell"
+        case .windSpeed: return "wind"
+        case .appearance: return "circle.lefthalf.filled"
+        case .feedback: return "bubble.left"
+        case .version: return "info.circle"
+        case .privacyPolicy: return SettingsCopy.privacyPolicySymbol
+        case .locationPolicy: return SettingsCopy.locationPolicySymbol
+        case .credits: return "doc.text"
+        }
+    }
+
+    /// How tests find the row. Today's identifiers are kept; the rows that
+    /// now open a page get one of their own. The Appearance row has none
+    /// because the segment inside it already carries `settings.appearance`.
+    var accessibilityIdentifier: String? {
+        switch self {
+        case .home: return "settings.row.home"
+        case .notifications: return "settings.row.notifications"
+        case .windSpeed: return "settings.row.windSpeed"
+        case .appearance: return nil
+        case .feedback: return "settings.row.feedback"
+        case .version: return "settings.version"
+        case .privacyPolicy: return "settings.privacyPolicy"
+        case .locationPolicy: return "settings.row.locationPolicy"
+        case .credits: return "settings.row.credits"
+        }
+    }
+
+    /// The page the row pushes, or nil for a row that opens nothing.
+    var page: SettingsPage? {
+        switch self {
+        case .home: return .home
+        case .notifications: return .notifications
+        case .windSpeed: return .windSpeed
+        case .feedback: return .feedback
+        case .locationPolicy: return .locationPolicy
+        case .credits: return .credits
+        case .appearance, .version, .privacyPolicy: return nil
+        }
+    }
+
+    /// The glyph at the row's trailing edge.
+    var accessory: SettingsRowAccessory {
+        switch self {
+        case .privacyPolicy: return .externalLink
+        case .appearance, .version: return .none
+        case .home, .notifications, .windSpeed, .feedback, .locationPolicy, .credits: return .chevron
+        }
+    }
 }
 
-/// The glyph drawn at a row's trailing edge. STUB.
+/// The glyph drawn at a row's trailing edge.
 enum SettingsRowAccessory: Equatable {
-    case none, chevron, externalLink
+    case none
+    /// The row opens a page inside Settings.
+    case chevron
+    /// The row opens a web page outside the app.
+    case externalLink
 
-    var symbol: String? { nil }
+    var symbol: String? {
+        switch self {
+        case .none: return nil
+        case .chevron: return "chevron.right"
+        case .externalLink: return "arrow.up.right"
+        }
+    }
 }
 
-/// A page pushed from the Settings root. STUB.
+/// A page pushed from the Settings root.
 enum SettingsPage: Hashable, CaseIterable {
-    case home, notifications, windSpeed, feedback, locationPolicy, credits
+    /// Today's home rows (status, "Set home location", "Use current
+    /// location"). Transitional: the Location screen (a later part) takes
+    /// this page's place.
+    case home
+    case notifications
+    case windSpeed
+    case feedback
+    case locationPolicy
+    case credits
 
-    var title: String { "" }
+    var title: String {
+        switch self {
+        case .home: return "Home location"
+        case .notifications: return SettingsRootRow.notifications.title
+        case .windSpeed: return SettingsRootRow.windSpeed.title
+        case .feedback: return SettingsRootRow.feedback.title
+        case .locationPolicy: return SettingsRootRow.locationPolicy.title
+        case .credits: return SettingsRootRow.credits.title
+        }
+    }
 }
 
-/// The root page's cards, top to bottom. STUB.
+/// The root page's cards, top to bottom. "Delete my data" is drawn after
+/// them as its own card.
 enum SettingsRootLayout {
-    static let cards: [[SettingsRootRow]] = []
+    static let cards: [[SettingsRootRow]] = [
+        [.home],
+        [.notifications, .windSpeed, .appearance],
+        [.feedback, .version, .privacyPolicy, .locationPolicy, .credits],
+    ]
 }
