@@ -132,6 +132,16 @@ final class TimeItUITests: XCTestCase {
         }
     }
 
+    /// Adds an Activity through the floating "+": the first tap opens it, a
+    /// tap on it while open opens the wizard.
+    private func openAddActivityFromTheFloatingPlus(in app: XCUIApplication) {
+        let plus = app.buttons["floatingPlus"]
+        XCTAssertTrue(plus.waitForExistence(timeout: 5), "the floating + is on the dashboard")
+        plus.tap()
+        XCTAssertTrue(app.buttons["floatingPlus.refresh"].waitForExistence(timeout: 3), "the first tap opens it")
+        plus.tap()
+    }
+
     // MARK: - Launch surface
 
     func testLaunchesDirectlyToDashboardWithNoGateOrTabBar() {
@@ -411,33 +421,30 @@ final class TimeItUITests: XCTestCase {
 
     // MARK: - Editor wizard flows (ghost add-card straight into the wizard)
 
-    func testGhostAddCardIsVisibleAfterCardsAndOpensTheWizard() {
+    func testFloatingPlusSitsOverTheListAndOpensTheWizardOnItsSecondTap() {
         let app = launchApp()
 
-        let addCard = app.buttons["addActivityCard"]
+        let plus = app.buttons["floatingPlus"]
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
-        app.swipeUp()
-        XCTAssertTrue(addCard.waitForExistence(timeout: 5), "ghost add-card renders after the card list")
-        // Owner ruling 59: the "+" and the words "Add Activity" on one
-        // capsule — named the same for VoiceOver, still the HIG 44pt target.
-        XCTAssertEqual(addCard.label, "Add Activity")
-        // The words make it a capsule well over twice as wide as it is tall;
-        // the old glyph-only round button was exactly as wide as tall.
-        XCTAssertGreaterThan(addCard.frame.width, 2 * addCard.frame.height,
-                             "the add button carries the words, not the glyph alone")
-        XCTAssertGreaterThanOrEqual(addCard.frame.height, 44)
-        XCTAssertGreaterThanOrEqual(addCard.frame.width, 44)
-        addCard.tap()
+        XCTAssertTrue(plus.waitForExistence(timeout: 5), "the floating + is there without scrolling")
+        XCTAssertEqual(plus.label, "Add Activity")
+        XCTAssertEqual(plus.value as? String, "Closed")
+        XCTAssertGreaterThanOrEqual(plus.frame.height, 56, "the approved 56pt disc")
+        XCTAssertGreaterThanOrEqual(plus.frame.width, 56)
+        plus.tap()
+        XCTAssertFalse(app.textFields["editor.name"].waitForExistence(timeout: 1),
+                       "the first tap only opens the button")
+        plus.tap()
 
         XCTAssertTrue(app.textFields["editor.name"].waitForExistence(timeout: 5),
-                      "the add card opens the wizard directly — no template chooser in between")
+                      "the second tap opens the wizard directly — no template chooser in between")
     }
 
     func testAddFromScratchWalksTheGatedWizard() {
         let app = launchApp()
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
         app.swipeUp()
-        app.buttons["addActivityCard"].tap()
+        openAddActivityFromTheFloatingPlus(in: app)
 
         let next = app.buttons["editor.nextStep"]
         XCTAssertTrue(next.waitForExistence(timeout: 5))
@@ -529,26 +536,24 @@ final class TimeItUITests: XCTestCase {
         XCTAssertEqual(metricCards.count, 2, "one card per picked metric")
     }
 
-    /// Owner ruling 21: at the soft cap the add slot reads "You can have up
-    /// to 10 Activities.", drawn dimmed. Owner ruling 49: tapping it raises
-    /// the limit alert, whose message is "Delete one to add another." OK
-    /// opens no wizard and the list stays full. The app starts with ten
-    /// stored Activities (`UITEST_SEED_AT_CAP`) rather than filling the list
-    /// through the wizard; below the cap, the same tap opening the wizard is
-    /// `testGhostAddCardIsVisibleAfterCardsAndOpensTheWizard`.
-    func testAtTheSoftCapTheAddSlotRaisesTheLimitAlert() {
+    /// Owner ruling 49: at the soft cap, adding from the open floating "+"
+    /// raises the limit alert "You can have up to 10 Activities.", whose
+    /// message is "Delete one to add another." OK opens no wizard and the
+    /// list stays full. The app starts with ten stored Activities
+    /// (`UITEST_SEED_AT_CAP`) rather than filling the list through the
+    /// wizard; below the cap, the same tap opening the wizard is
+    /// `testFloatingPlusSitsOverTheListAndOpensTheWizardOnItsSecondTap`.
+    func testAtTheSoftCapAddingRaisesTheLimitAlert() {
         let app = launchApp(arguments: ["UITEST_MOCK_SUCCESS", "UITEST_RESET", "UITEST_SEED_AT_CAP", "UITEST_LOCATION"])
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
 
-        let atCapButton = app.buttons["addActivityCard"]
-        scrollTo(atCapButton, in: app, maxSwipes: 16)
-        XCTAssertTrue(atCapButton.waitForExistence(timeout: 5), "the add slot is still there at the cap")
-        XCTAssertEqual(atCapButton.label, "You can have up to 10 Activities.",
-                       "the at-cap slot reads the ruled sentence")
-        let slotBeforeTheTap = atCapButton.screenshot()
-        attachElementScreenshot(slotBeforeTheTap, named: "add-slot-at-cap-before-tap")
+        let plus = app.buttons["floatingPlus"]
+        XCTAssertTrue(plus.waitForExistence(timeout: 5), "the floating + is still there at the cap")
+        plus.tap()
+        XCTAssertTrue(app.buttons["floatingPlus.refresh"].waitForExistence(timeout: 3))
+        attachElementScreenshot(plus.screenshot(), named: "floating-plus-at-cap-before-tap")
 
-        atCapButton.tap()
+        plus.tap()
 
         let limitAlert = app.alerts["You can have up to 10 Activities."]
         XCTAssertTrue(limitAlert.waitForExistence(timeout: 5), "a tap at the cap raises the limit alert")
@@ -558,16 +563,14 @@ final class TimeItUITests: XCTestCase {
 
         XCTAssertTrue(limitAlert.waitForNonExistence(timeout: 3))
         XCTAssertFalse(app.textFields["editor.name"].waitForExistence(timeout: 2), "OK opens no wizard")
-        XCTAssertEqual(atCapButton.label, "You can have up to 10 Activities.",
-                       "still 10 Activities: the slot still reads the limit")
-        attachElementScreenshot(atCapButton.screenshot(), named: "add-slot-at-cap-after-alert")
+        attachElementScreenshot(plus.screenshot(), named: "floating-plus-at-cap-after-alert")
     }
 
     func testBackWalksTheStepsAndKeepsTheDraft() {
         let app = launchApp()
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
         app.swipeUp()
-        app.buttons["addActivityCard"].tap()
+        openAddActivityFromTheFloatingPlus(in: app)
 
         let nameField = app.textFields["editor.name"]
         XCTAssertTrue(nameField.waitForExistence(timeout: 5))
@@ -642,7 +645,7 @@ final class TimeItUITests: XCTestCase {
             attachScreenshot(app, named: "laneA-dashboard-\(appearance)")
 
             app.swipeUp()
-            app.buttons["addActivityCard"].tap()
+            openAddActivityFromTheFloatingPlus(in: app)
             let name = app.textFields["editor.name"]
             XCTAssertTrue(name.waitForExistence(timeout: 5))
             name.tap()
@@ -786,7 +789,7 @@ final class TimeItUITests: XCTestCase {
         let app = launchApp()
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
         app.swipeUp()
-        app.buttons["addActivityCard"].tap()
+        openAddActivityFromTheFloatingPlus(in: app)
 
         let nameField = app.textFields["editor.name"]
         XCTAssertTrue(nameField.waitForExistence(timeout: 5))
@@ -906,7 +909,7 @@ final class TimeItUITests: XCTestCase {
         let app = launchApp()
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
         app.swipeUp()
-        app.buttons["addActivityCard"].tap()
+        openAddActivityFromTheFloatingPlus(in: app)
         let name = app.textFields["editor.name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         name.tap()
@@ -938,14 +941,13 @@ final class TimeItUITests: XCTestCase {
         let app = launchApp()
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
         app.swipeUp()
-        let add = app.buttons["addActivityCard"]
-        add.tap()
+        openAddActivityFromTheFloatingPlus(in: app)
         let cancel = app.buttons["editor.cancel"]
         XCTAssertTrue(cancel.waitForExistence(timeout: 5))
         cancel.tap()
         XCTAssertTrue(cancel.waitForNonExistence(timeout: 5), "a clean draft closes without asking")
 
-        add.tap()
+        openAddActivityFromTheFloatingPlus(in: app)
         let name = app.textFields["editor.name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         name.tap()
@@ -1538,15 +1540,20 @@ final class TimeItUITests: XCTestCase {
                       "a refinement is not a move, got \(String(describing: fetchCount.value))")
     }
 
-    /// Lane CACHE, owner rule 4: the dashboard says how old its forecast is
-    /// — the fetch instant on the device clock (the mock pins the clock to
-    /// 00:30Z and the device zone to Dubai, +4 → 4:30).
-    func testDashboardShowsTheForecastAge() {
+    /// Lane CACHE, owner rule 4: the dashboard still says how old its
+    /// forecast is, now in the open Refresh button's VoiceOver value (the
+    /// visible "Updated" text is gone) — the fetch instant on the device
+    /// clock (the mock pins the clock to 00:30Z and the device zone to
+    /// Dubai, +4 → 4:30).
+    func testRefreshButtonCarriesTheForecastAgeInItsValue() {
         let app = launchApp()
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
-        let updated = app.buttons["forecastUpdated"]
-        XCTAssertTrue(updated.waitForExistence(timeout: 5))
-        XCTAssertEqual(updated.label, "Updated 4:30")
+        XCTAssertFalse(app.buttons["forecastUpdated"].exists, "the visible Updated text is gone")
+        app.buttons["floatingPlus"].tap()
+        let refresh = app.buttons["floatingPlus.refresh"]
+        XCTAssertTrue(refresh.waitForExistence(timeout: 5))
+        XCTAssertEqual(refresh.label, "Refresh forecast")
+        XCTAssertEqual(refresh.value as? String, "Updated 4:30")
     }
 
     /// Build 8 fade slice: the band melt is a backdrop under the list — the
@@ -1984,70 +1991,23 @@ final class TimeItUITests: XCTestCase {
                       "no permission prompt without a location")
     }
 
-    func testPushCalloutDeepLinksToSettingsNotifications() {
+    func testTheBellInTheOpenFloatingPlusOpensSettingsAndClosesTheButton() {
         let app = launchApp()
 
-        let callout = app.buttons["pushCallout"]
-        XCTAssertTrue(callout.waitForExistence(timeout: 5),
-                      "the one-time callout sits above the card list")
-        // The hyphen is dropped in UI copy only — docs keep "Perfect-window
-        // alert".
-        XCTAssertTrue(app.staticTexts["Get a morning report + Perfect window alerts"].exists)
-
-        callout.tap()
+        XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["floatingPlus.bell"].exists, "closed: no bell")
+        app.buttons["floatingPlus"].tap()
+        let bell = app.buttons["floatingPlus.bell"]
+        XCTAssertTrue(bell.waitForExistence(timeout: 3), "notifications are off: the bell is in the open button")
+        XCTAssertEqual(bell.label, "Turn on notifications")
+        XCTAssertFalse(app.buttons["pushCallout"].exists, "the prompt card is gone")
+        bell.tap()
 
         XCTAssertTrue(app.switches["settings.notifications"].waitForExistence(timeout: 5),
-                      "the callout deep-links to the Settings Notifications row")
-    }
-
-    func testPushCalloutFoldsToTheBellAndTheBellReopensIt() {
-        var app = launchApp()
-
-        let dismiss = app.buttons["pushCallout.dismiss"]
-        XCTAssertTrue(dismiss.waitForExistence(timeout: 5), "first sight is the full callout")
-        dismiss.tap()
-        // The callout folds on the 0.35s reveal spring, so within a second.
-        XCTAssertTrue(app.buttons["pushCallout"].waitForNonExistence(timeout: 1),
-                      "the ✕ folds the callout away")
-        let bell = app.buttons["pushCallout.bell"]
-        XCTAssertTrue(bell.waitForExistence(timeout: 2), "it rests as the glass bell")
-        XCTAssertEqual(bell.label, "Get a morning report + Perfect window alerts",
-                       "VoiceOver hears the whole offer from the bell")
-
-        // Relaunch WITHOUT UITEST_RESET: the resting state is remembered.
-        app = launchApp(arguments: ["UITEST_MOCK_SUCCESS", "UITEST_SEED_LIVE", "UITEST_LOCATION"])
-        XCTAssertTrue(app.buttons["pushCallout.bell"].waitForExistence(timeout: 5), "still resting")
-        XCTAssertFalse(app.buttons["pushCallout"].exists)
-
-        // Tapping the bell reopens it, every time.
-        for _ in 0..<2 {
-            app.buttons["pushCallout.bell"].tap()
-            XCTAssertTrue(app.buttons["pushCallout"].waitForExistence(timeout: 2), "the bell reveals the callout")
-            app.buttons["pushCallout.dismiss"].tap()
-            XCTAssertTrue(app.buttons["pushCallout.bell"].waitForExistence(timeout: 2), "and ✕ folds it back")
-        }
-    }
-
-    func testDontShowAgainRemovesTheBellForGood() {
-        var app = launchApp()
-
-        let dismiss = app.buttons["pushCallout.dismiss"]
-        XCTAssertTrue(dismiss.waitForExistence(timeout: 5))
-        dismiss.tap()
-        let bell = app.buttons["pushCallout.bell"]
-        XCTAssertTrue(bell.waitForExistence(timeout: 2))
-
-        bell.press(forDuration: 1.0)
-        let dontShow = app.buttons["Don't show again"]
-        XCTAssertTrue(dontShow.waitForExistence(timeout: 3), "long-press offers the way out")
-        dontShow.tap()
-        XCTAssertTrue(bell.waitForNonExistence(timeout: 2), "the bell is gone")
-
-        // Relaunch WITHOUT UITEST_RESET — gone for good.
-        app = launchApp(arguments: ["UITEST_MOCK_SUCCESS", "UITEST_SEED_LIVE", "UITEST_LOCATION"])
-        XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["pushCallout"].exists, "no callout")
-        XCTAssertFalse(app.buttons["pushCallout.bell"].exists, "and no bell")
+                      "the bell opens the Settings sheet at its root")
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["floatingPlus"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["floatingPlus.refresh"].exists, "the button closed when Settings opened")
     }
 
     // MARK: - Lane B screen tour (evidence shots for the owner page)
@@ -2056,7 +2016,7 @@ final class TimeItUITests: XCTestCase {
     func testLaneBScreenTourDark() { laneBScreenTour(appearance: "dark") }
 
     /// Walks the Lane B states that need taps and attaches a screenshot of
-    /// each: first-sight callout, resting bell, its long-press menu,
+    /// each: the closed and the open floating "+",
     /// Settings with the compact Appearance segment, then both feedback
     /// sheets opened from their Settings rows.
     private func laneBScreenTour(appearance: String) {
@@ -2064,21 +2024,17 @@ final class TimeItUITests: XCTestCase {
                                         "UITEST_LOCATION",
                                         "UITEST_NOW=2026-06-19T05:00:00Z",
                                         "UITEST_APPEARANCE=\(appearance)"])
-        XCTAssertTrue(app.buttons["pushCallout.dismiss"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["floatingPlus"].waitForExistence(timeout: 5))
         assertAppearance(app, appearance)
-        attachScreenshot(app, named: "laneB-\(appearance)-1-first-sight")
+        attachScreenshot(app, named: "laneB-\(appearance)-1-closed")
 
-        app.buttons["pushCallout.dismiss"].tap()
-        let bell = app.buttons["pushCallout.bell"]
-        XCTAssertTrue(bell.waitForExistence(timeout: 2))
+        app.buttons["floatingPlus"].tap()
+        XCTAssertTrue(app.buttons["floatingPlus.bell"].waitForExistence(timeout: 2))
         sleep(1)
-        attachScreenshot(app, named: "laneB-\(appearance)-2-resting-bell")
-
-        bell.press(forDuration: 1.0)
-        XCTAssertTrue(app.buttons["Don't show again"].waitForExistence(timeout: 3))
-        attachScreenshot(app, named: "laneB-\(appearance)-3-bell-long-press")
+        attachScreenshot(app, named: "laneB-\(appearance)-2-open-notifications-off")
+        // A tap outside the three buttons closes it and does nothing else.
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
-        XCTAssertTrue(app.buttons["Don't show again"].waitForNonExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["floatingPlus.bell"].waitForNonExistence(timeout: 3))
 
         app.buttons["settingsGear"].tap()
         XCTAssertTrue(app.segmentedControls["settings.appearance"].waitForExistence(timeout: 5))
@@ -2099,8 +2055,7 @@ final class TimeItUITests: XCTestCase {
     // MARK: - Lane POLISH screen tour (build 10, mini-edits lane)
 
     /// Note 36 / POLISH item 6: at AX-XXXL the header (location, numeral,
-    /// meta line) stays inside the top 40% of the screen, the forecast age
-    /// sits in the screen's footer (owner, 2026-11-13), and the first card
+    /// meta line) stays inside the top 40% of the screen and the first card
     /// still renders.
     func testHeaderStaysInTheTopFortyPercentAtAccessibilityXXXL() {
         let app = launchApp(contentSize: .accessibilityExtraExtraExtraLarge)
@@ -2108,14 +2063,10 @@ final class TimeItUITests: XCTestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 5))
         let screen = app.windows.firstMatch.frame.height
         let meta = app.staticTexts["headerTime"]
-        let updated = app.buttons["forecastUpdated"]
         XCTAssertTrue(meta.exists)
-        XCTAssertTrue(updated.exists)
         let headerBottom = meta.frame.maxY
         XCTAssertLessThanOrEqual(headerBottom, screen * 0.4,
                                  "header ends at \(headerBottom) of \(screen)")
-        XCTAssertGreaterThanOrEqual(updated.frame.minY, screen * 0.8,
-                                    "the forecast age sits in the footer, at \(updated.frame.minY) of \(screen)")
     }
 
     /// Note 36, card half: at AX-XXXL the card strip's hour numerals never
@@ -2182,9 +2133,9 @@ final class TimeItUITests: XCTestCase {
         attachScreenshot(app, named: "polish-\(appearance)-home")
 
         app.swipeUp()
-        XCTAssertTrue(app.buttons["addActivityCard"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["floatingPlus"].waitForExistence(timeout: 5))
         sleep(1)
-        attachScreenshot(app, named: "polish-\(appearance)-add-slot")
+        attachScreenshot(app, named: "polish-\(appearance)-list-end-closed-plus")
         app.swipeDown()
 
         tapCardBody(app.buttons["card.cycling"])
@@ -2205,12 +2156,11 @@ final class TimeItUITests: XCTestCase {
         attachScreenshot(app, named: "polish-\(appearance)-detail-fishing")
         app.navigationBars.buttons.firstMatch.tap()
 
-        // The callout folded to its resting bell: the first card at eye level.
-        XCTAssertTrue(app.buttons["pushCallout.dismiss"].waitForExistence(timeout: 5))
-        app.buttons["pushCallout.dismiss"].tap()
-        XCTAssertTrue(app.buttons["pushCallout.bell"].waitForExistence(timeout: 3))
+        // The open floating "+" over the list.
+        app.buttons["floatingPlus"].tap()
+        XCTAssertTrue(app.buttons["floatingPlus.bell"].waitForExistence(timeout: 3))
         sleep(1)
-        attachScreenshot(app, named: "polish-\(appearance)-home-bell")
+        attachScreenshot(app, named: "polish-\(appearance)-home-open-plus")
         app.terminate()
 
         app = launchApp(arguments: ["UITEST_MOCK_SUCCESS", "UITEST_RESET", "UITEST_LOCATION",

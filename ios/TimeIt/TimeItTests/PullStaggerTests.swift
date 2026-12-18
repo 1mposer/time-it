@@ -132,8 +132,9 @@ final class PullRefreshTests: XCTestCase {
 final class DashboardRhythmTests: XCTestCase {
     func testTheOriginalRhythmIsPinned() {
         // Deliberate value pin: owner ruling 2026-11-05 (the wider rhythm tries were walked back;
-        // the original values stay) and owner 2026-11-15 (one 16pt gap between containers).
-        XCTAssertEqual(Theme.Spacing.listBelowHeader, 14)
+        // the original values stay), owner 2026-11-15 (one 16pt gap between containers) and
+        // owner 2026-12-18 (the first card 24pt below the header).
+        XCTAssertEqual(Theme.Spacing.listBelowHeader, 24)
         // Lane RETHINK (owner, 2026-11-15): one 16pt gap between containers.
         XCTAssertEqual(Theme.Spacing.cardGap, 16)
         XCTAssertEqual(Theme.Spacing.headerLocationToNumeral, 2)

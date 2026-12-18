@@ -1061,6 +1061,9 @@ enum DashboardLayout {
     /// capsules (the slot below the cap and the first-launch / at-cap one).
     static let addGlyphToWords: CGFloat = 6
 
+    /// The card list's top padding below the header (test-first stub).
+    static let cardListTopInset: CGFloat = 0
+
     /// The list's top padding below the header: the first Activity card at
     /// eye level, with `leadingHeight` (the push callout slot + its gap)
     /// sitting above it inside that room. Never under
