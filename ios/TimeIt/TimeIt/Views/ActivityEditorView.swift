@@ -113,7 +113,7 @@ struct ActivityEditorView: View {
                 .scrollDismissesKeyboard(.interactively)
             }
         }
-        .background(Theme.appBackground.ignoresSafeArea())
+        .appGround()
         .safeAreaInset(edge: .bottom) { bottomBar(buildResult) }
         .toolbar(.hidden, for: .navigationBar)
         // A changed draft never leaves silently by swipe either (row 13a).
@@ -165,7 +165,7 @@ struct ActivityEditorView: View {
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Theme.primaryText)
                 .frame(width: Self.topControl, height: Self.topControl)
-                .glassPieceSurface(in: Circle(), enabled: true, fallback: .material)
+                .roundGlassSurface()
                 .padding(2)
         }
     }
@@ -400,14 +400,14 @@ struct ActivityEditorView: View {
             draft.iconSymbol = symbol
         } label: {
             ActivityIconView(identifier: symbol, size: 20)
-                .foregroundStyle(selected ? Theme.accentBrand : Theme.primaryText.opacity(0.75))
+                .foregroundStyle(selected ? Theme.wizardSelectedGlyph : Theme.primaryText.opacity(0.75))
                 .frame(width: 48, height: 48)
-                .background(selected ? Theme.accentTint : Color.clear,
+                .background(selected ? Theme.wizardSelectedTint : Color.clear,
                             in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .overlay {
                     if selected {
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .strokeBorder(Theme.accentBrand, lineWidth: MetricTile.ringWidth)
+                            .strokeBorder(Theme.wizardSelectedStroke, lineWidth: MetricTile.ringWidth)
                     }
                 }
                 .symbolEffect(.bounce, value: selected)

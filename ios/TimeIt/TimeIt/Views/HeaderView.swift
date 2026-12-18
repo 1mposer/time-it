@@ -44,10 +44,6 @@ struct HeaderView: View {
 
     /// The Settings gear's glass circle — the HIG 44pt target.
     static let gearDiameter: CGFloat = 44
-    /// The gear floats on the temperature band, so it takes CLEAR glass —
-    /// regular glass over the light band reads as a white disc (owner report
-    /// 2026-11-05). Every other glass control stays `.regular`.
-    static let gearGlassStyle: GlassStyle = .clear
     /// A round button's reach in from the content edge (13 from the screen
     /// edge + 44 wide − the content's 20 inset). The gear (right) and the
     /// appearance toggle (left) are the same size and distance.
@@ -220,8 +216,10 @@ struct HeaderView: View {
             .padding(.horizontal, 20)
             .padding(.bottom, 22)
 
-            // A 44pt glass circle floating over the band — the textbook
-            // glass case (owner ruling 2026-11-04). Centred where the old
+            // A 44pt round glass button floating over the band, the same
+            // glass as every round button (`roundGlassSurface`, PR-082).
+            // Its glyph is the primary text colour in both modes (the
+            // approved frames). Centred where the old
             // 34pt circle was (top 8 + 17, trailing 18 + 17).
             GlassControl(presentsSheet: true,
                          identifier: "settingsGear",
@@ -229,10 +227,9 @@ struct HeaderView: View {
                          action: onGearTap) {
                 Image(systemName: "gearshape")
                     .font(.system(size: 16, weight: .medium))
-                    .foregroundStyle(Theme.onGradient)
+                    .foregroundStyle(Theme.primaryText)
                     .frame(width: Self.gearDiameter, height: Self.gearDiameter)
-                    .glassPieceSurface(in: Circle(), enabled: true, fallback: .band,
-                                       style: Self.gearGlassStyle)
+                    .roundGlassSurface()
             }
             .padding(.top, 3)
             .padding(.trailing, 13)
@@ -252,7 +249,7 @@ struct HeaderView: View {
         // bar is untappable).
     }
 
-    /// The light/dark toggle: the gear's twin — 44pt CLEAR glass on the band,
+    /// The light/dark toggle: the gear's twin — the same 44pt round glass,
     /// a constant `circle.lefthalf.filled` that turns 180° per tap (no turn
     /// under Reduce Motion); the window crossfades (`AppearanceController`).
     private func appearanceToggle(action: @escaping () -> Void) -> some View {
@@ -266,11 +263,10 @@ struct HeaderView: View {
                      }) {
             Image(systemName: "circle.lefthalf.filled")
                 .font(.system(size: 16, weight: .medium))
-                .foregroundStyle(Theme.onGradient)
+                .foregroundStyle(Theme.primaryText)
                 .rotationEffect(.degrees(toggleTurn))
                 .frame(width: Self.gearDiameter, height: Self.gearDiameter)
-                .glassPieceSurface(in: Circle(), enabled: true, fallback: .band,
-                                   style: Self.gearGlassStyle)
+                .roundGlassSurface()
         }
     }
 

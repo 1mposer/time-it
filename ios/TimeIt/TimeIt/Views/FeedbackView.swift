@@ -173,7 +173,7 @@ private struct OpaqueBelowGlass: ViewModifier {
         if #available(iOS 26, *), colorScheme != .dark {
             content
         } else {
-            content.background(Theme.appBackground.ignoresSafeArea())
+            content.appGround()
         }
     }
 }

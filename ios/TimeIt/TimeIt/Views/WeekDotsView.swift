@@ -1,5 +1,19 @@
 import SwiftUI
 
+/// The colour of the ringed (today's) dot's ring: the accent blue everywhere,
+/// except on the wizard's Review replica card, which takes the quieter
+/// selection stroke the other creation screens use.
+private struct TodayRingColorKey: EnvironmentKey {
+    static let defaultValue = Theme.accentBrand
+}
+
+extension EnvironmentValues {
+    var todayRingColor: Color {
+        get { self[TodayRingColorKey.self] }
+        set { self[TodayRingColorKey.self] = newValue }
+    }
+}
+
 /// The week-dot row (Figma component `517:73` "Week Dots", owner-approved
 /// 2026-10-02): seven equal-width cells, each a 10pt weekday initial over an
 /// 18pt slot holding a 10pt verdict dot; the ringed day (today on the card,
@@ -19,6 +33,7 @@ struct WeekDotsView: View {
     let identifierPrefix: String
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.todayRingColor) private var todayRingColor
     /// The ring is one view that slides between cells on a day-jump.
     @Namespace private var ringSpace
 
@@ -78,7 +93,7 @@ struct WeekDotsView: View {
                     .opacity(dot.dayIndex == dimmedDayIndex ? Self.dimmedOpacity : 1)
                 if ringed {
                     Circle()
-                        .strokeBorder(Theme.accentBrand, lineWidth: 1.5)
+                        .strokeBorder(todayRingColor, lineWidth: 1.5)
                         .matchedGeometryEffect(id: "ring", in: ringSpace)
                 }
             }

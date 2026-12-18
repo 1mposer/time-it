@@ -21,6 +21,9 @@ struct BandMeltView: View {
         let blob = geometry.blobRect(dark: dark)
         ZStack(alignment: .topLeading) {
             Theme.Fade.ground(dark: dark)
+            // The weak background light over the ground, under the band (dark
+            // only: every colour of it is clear in light).
+            BackgroundLight(style: .weak)
 
             ZStack(alignment: .topLeading) {
                 LinearGradient(colors: [Color(hex: hex.start), Color(hex: hex.end)],
