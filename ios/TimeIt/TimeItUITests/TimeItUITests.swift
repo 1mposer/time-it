@@ -2581,7 +2581,8 @@ final class TimeItUITests: XCTestCase {
         XCTAssertTrue(confirmed, "success shows a brief confirmation")
         XCTAssertTrue(app.staticTexts["feedback.success"].waitForNonExistence(timeout: 5),
                       "then the sheet dismisses itself")
-        XCTAssertTrue(app.buttons["settings.feedback.suggestion"].isHittable, "back on Settings")
+        XCTAssertTrue(app.buttons["settings.feedback.suggestion"].isHittable, "back on the Feedback page")
+        app.leaveSettingsPage()
         app.buttons["Done"].tap()
         XCTAssertTrue(waitForSwitchValue(probe("uitest.lastFeedback", in: app),
                                          "suggestion: Add wind direction to the cards"),
@@ -2606,6 +2607,8 @@ final class TimeItUITests: XCTestCase {
         XCTAssertTrue(app.buttons["feedback.send"].isEnabled, "Send stays as the retry")
         XCTAssertFalse(app.staticTexts["feedback.success"].exists)
         app.buttons["feedback.cancel"].tap()
+        // The sheet closes onto the Feedback page; the close control is on the root.
+        app.leaveSettingsPage()
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5))
         app.buttons["Done"].tap()
         XCTAssertTrue(waitForSwitchValue(probe("uitest.lastFeedback", in: app), "liked: Keep this text"),
