@@ -68,15 +68,8 @@ enum Theme {
                 : cardBackground.resolvedColor(with: traits)
         }
         /// The outline round the highlighted "Your hours" row: full iOS blue
-        /// in dark (owner, 2026-12-18), clear in light (the wash carries it).
-        static let detailHighlightOutline = UIColor.dynamic(light: 0x007aff, dark: 0x0a84ff,
-                                                            lightAlpha: 0, darkAlpha: 1)
-        /// The wash behind the Activity detail's highlighted "Your hours" row.
-        /// Light is lighter than the shared `accentTint` (12% instead of
-        /// 18%, ruling 59); dark has no wash (the row takes an outline,
-        /// `detailHighlightOutline`).
-        static let detailHighlightBand = UIColor.dynamic(light: 0x007aff, dark: 0x0a84ff,
-                                                         lightAlpha: 0.12, darkAlpha: 0)
+        /// in both appearances, no wash (owner, 2026-12-18).
+        static let detailHighlightOutline = UIColor.dynamic(light: 0x007aff, dark: 0x0a84ff)
         static let primaryText = UIColor.dynamic(light: 0x1c1c1e, dark: 0xf2f2f7)          // text/primary
         /// text/secondary — 5.94:1 on the dark card; no secondary text sits
         /// on a well.
@@ -225,7 +218,6 @@ enum Theme {
     static let cardBackground = Color(uiColor: UIColors.cardBackground)
     static let detailContainer = Color(uiColor: UIColors.detailContainer)
     static let detailSurface = Color(uiColor: UIColors.detailSurface)
-    static let detailHighlightBand = Color(uiColor: UIColors.detailHighlightBand)
     static let primaryText = Color(uiColor: UIColors.primaryText)
     static let secondaryText = Color(uiColor: UIColors.secondaryText)
     /// Text and glyphs on the temperature band — white in both modes.
