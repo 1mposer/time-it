@@ -83,6 +83,8 @@ enum SettingsRootRow: CaseIterable, Hashable {
 /// The glyph drawn at a row's trailing edge.
 enum SettingsRowAccessory: Equatable {
     case none
+    /// STUB: the rename lands in the next commit.
+    case noAccessory
     /// The row opens a page inside Settings.
     case chevron
     /// The row opens a web page outside the app.
@@ -90,7 +92,7 @@ enum SettingsRowAccessory: Equatable {
 
     var symbol: String? {
         switch self {
-        case .none: return nil
+        case .none, .noAccessory: return nil
         case .chevron: return "chevron.right"
         case .externalLink: return "arrow.up.right"
         }

@@ -94,11 +94,11 @@ final class SettingsLayoutTests: XCTestCase {
             XCTAssertEqual(row.accessory, .chevron, "\(row) opens a page")
         }
         XCTAssertEqual(SettingsRootRow.privacyPolicy.accessory, .externalLink)
-        XCTAssertEqual(SettingsRootRow.version.accessory, .none)
-        XCTAssertEqual(SettingsRootRow.appearance.accessory, .none)
+        XCTAssertEqual(SettingsRootRow.version.accessory, .noAccessory)
+        XCTAssertEqual(SettingsRootRow.appearance.accessory, .noAccessory)
         XCTAssertEqual(SettingsRowAccessory.chevron.symbol, "chevron.right")
         XCTAssertEqual(SettingsRowAccessory.externalLink.symbol, "arrow.up.right")
-        XCTAssertNil(SettingsRowAccessory.none.symbol)
+        XCTAssertNil(SettingsRowAccessory.noAccessory.symbol)
     }
 
     /// The identifiers the UI tests (and VoiceOver users of switch control)
