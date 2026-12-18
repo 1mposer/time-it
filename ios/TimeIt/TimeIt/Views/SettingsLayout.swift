@@ -144,9 +144,37 @@ enum SettingsLayoutMetrics {
         return RethinkLayout.inset + iconColumnWidth + RethinkLayout.Grid.x3
     }
 
-    // STUBS: wrong values, so the tests written first fail for the right
-    // reason. The real values follow.
-    static func firstCardTopPadding(barReachesBelowItsControls: Bool) -> CGFloat { 0 }
-    static let switchRowHeight: CGFloat = 0
-    static func cardVerticalInset(isDarkAppearance: Bool) -> CGFloat { 0 }
+    /// The frames put the first card 16 under the bar's round controls.
+    static let firstCardGapBelowBarControls: CGFloat = RethinkLayout.Grid.x4
+
+    /// From iOS 26 the Settings sheet's navigation bar reaches this far below
+    /// its round controls (measured on the iOS 26.5 simulator: 10.2), and
+    /// the page's content starts under the bar, not under the controls.
+    /// Below iOS 26 the bar ends with its controls.
+    static let barDepthBelowControlsFromIOS26: CGFloat = 10
+
+    /// The page's own space above the first card, so the card sits
+    /// `firstCardGapBelowBarControls` under the bar's controls.
+    static func firstCardTopPadding(barReachesBelowItsControls: Bool) -> CGFloat {
+        if barReachesBelowItsControls {
+            return firstCardGapBelowBarControls - barDepthBelowControlsFromIOS26
+        }
+        return firstCardGapBelowBarControls
+    }
+
+    /// The height of the switch drawn in the approved frames (the classic
+    /// iOS switch). From iOS 26 the system's switch is shorter (28), so the
+    /// row keeps the drawn height on its own.
+    static let drawnSwitchHeight: CGFloat = 31
+
+    /// The Notifications switch row: the row padding above and below the
+    /// drawn switch, 14 + 31 + 14 = 59, as the frames draw it.
+    static let switchRowHeight: CGFloat = Theme.Spacing.lg + drawnSwitchHeight + Theme.Spacing.lg
+
+    /// The frames keep a card's rows inside the card's edge stroke, so the
+    /// card is that much taller above its first row and below its last: the
+    /// 1-point edge in dark, the 0.5-point hairline in light (`cardLift`).
+    static func cardVerticalInset(isDarkAppearance: Bool) -> CGFloat {
+        isDarkAppearance ? Theme.cardEdgeWidth : Theme.cardHairlineWidth
+    }
 }

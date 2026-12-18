@@ -98,13 +98,30 @@ struct SettingsView: View {
         }
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
-        .modifier(LeadingToolbarControlWithoutSystemGlass(control: closeControl))
+        .modifier(LeadingCloseControl(controlOnSystemGlass: closeControlOnSystemGlass,
+                                      controlWithOwnGlass: closeControlWithOwnGlass))
     }
 
-    /// The approved frames draw one round glass ✕ at top left: the app's own
-    /// disc, the same as the editor's ✕. Its VoiceOver word stays today's
-    /// "Done".
-    private var closeControl: some View {
+    /// From iOS 26: a plain toolbar button, so the system draws the same
+    /// 44-point round glass disc it draws for the sub-pages' back button, in
+    /// the same place (16 from the edge, as the frames draw both). Its
+    /// VoiceOver word stays today's "Done".
+    private var closeControlOnSystemGlass: some View {
+        Button {
+            dismiss()
+        } label: {
+            Image(systemName: "xmark")
+                .foregroundStyle(Theme.primaryText)
+        }
+        .accessibilityLabel("Done")
+        .accessibilityIdentifier("settingsDone")
+        // Mid-erase, closing would orphan the failure alert.
+        .disabled(dataEraseFlow.isErasing)
+    }
+
+    /// Below iOS 26 the bar draws no glass: the app's own round disc, the
+    /// same as the editor's ✕.
+    private var closeControlWithOwnGlass: some View {
         GlassControl(identifier: "settingsDone", accessibilityLabel: "Done",
                      action: { dismiss() }) {
             Image(systemName: "xmark")
@@ -258,6 +275,9 @@ struct SettingsView: View {
                         .accessibilityLabel(SettingsRootRow.notifications.title)
                         .accessibilityIdentifier("settings.notifications")
                     }
+                    // The system's switch is shorter than the drawn one; the
+                    // row keeps the drawn height.
+                    .frame(minHeight: SettingsLayoutMetrics.switchRowHeight)
                 }
                 Text(SettingsCopy.notificationsFooter)
                     .font(.footnote)
@@ -451,31 +471,32 @@ private enum SettingsSpacing {
     static let pageSideMargin = RethinkLayout.margin
 }
 
-/// Puts `control` at the navigation bar's top left. From iOS 26 the system
-/// wraps every toolbar item in its own shared glass; the control already
-/// draws its own round glass disc, so that shared glass is hidden there,
-/// leaving one disc instead of a disc inside a second glass shape. The
+/// Puts the close control at the navigation bar's top left. From iOS 26 the
+/// system wraps a toolbar item in its own glass, so the control there is a
+/// plain button and the system's glass is its one disc (a control with its
+/// own disc sat 4 points too far in, inside the system's slot). Below iOS 26
+/// the bar draws no glass, so the control brings its own disc. The
 /// availability check sits in a view modifier, not in the toolbar builder,
 /// so the iOS 17 target compiles.
-private struct LeadingToolbarControlWithoutSystemGlass<Control: View>: ViewModifier {
-    let control: Control
+private struct LeadingCloseControl<ControlOnSystemGlass: View, ControlWithOwnGlass: View>: ViewModifier {
+    let controlOnSystemGlass: ControlOnSystemGlass
+    let controlWithOwnGlass: ControlWithOwnGlass
 
     func body(content: Content) -> some View {
         if #available(iOS 26, *) {
             content.toolbar {
-                ToolbarItem(placement: .topBarLeading) { control }
-                    .sharedBackgroundVisibility(.hidden)
+                ToolbarItem(placement: .topBarLeading) { controlOnSystemGlass }
             }
         } else {
             content.toolbar {
-                ToolbarItem(placement: .topBarLeading) { control }
+                ToolbarItem(placement: .topBarLeading) { controlWithOwnGlass }
             }
         }
     }
 }
 
 /// A scrolling page of cards on the app's ground (with the weak background
-/// light), 16 under the navigation bar as the frames draw it.
+/// light), the first card 16 under the bar's controls as the frames draw it.
 private struct SettingsScrollPage<Content: View>: View {
     private let content: Content
 
@@ -489,10 +510,19 @@ private struct SettingsScrollPage<Content: View>: View {
                 content
             }
             .padding(.horizontal, SettingsSpacing.pageSideMargin)
-            .padding(.top, RethinkLayout.Grid.x4)
+            .padding(.top, firstCardTopPadding)
             .padding(.bottom, SettingsSpacing.pageSideMargin)
         }
         .appGround()
+    }
+
+    /// From iOS 26 the bar reaches below its controls, so less of the page's
+    /// own space is needed (see `SettingsLayoutMetrics`).
+    private var firstCardTopPadding: CGFloat {
+        if #available(iOS 26, *) {
+            return SettingsLayoutMetrics.firstCardTopPadding(barReachesBelowItsControls: true)
+        }
+        return SettingsLayoutMetrics.firstCardTopPadding(barReachesBelowItsControls: false)
     }
 }
 
@@ -500,6 +530,7 @@ private struct SettingsScrollPage<Content: View>: View {
 /// separated by dividers.
 private struct SettingsCard<Content: View>: View {
     private let content: Content
+    @Environment(\.colorScheme) private var colorScheme
 
     init(@ViewBuilder content: () -> Content) {
         self.content = content()
@@ -509,6 +540,8 @@ private struct SettingsCard<Content: View>: View {
         VStack(spacing: 0) {
             content
         }
+        // The rows sit inside the card's edge, as the frames draw them.
+        .padding(.vertical, SettingsLayoutMetrics.cardVerticalInset(isDarkAppearance: colorScheme == .dark))
         .frame(maxWidth: .infinity)
         .rethinkCard()
     }
