@@ -92,7 +92,7 @@ struct MetricCardView: View {
         .padding(.horizontal, Theme.Detail.metricInset)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // The detail's container surface (`detailSurface`: the card white in
-        // light, the POLISH item 4 green in dark) — this card only ever
+        // light, the neutral container grey in dark) — this card only ever
         // renders on the detail.
         .background(Theme.detailSurface)
         .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.lg, style: .continuous))

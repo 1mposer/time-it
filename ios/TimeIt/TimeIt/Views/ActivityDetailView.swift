@@ -278,7 +278,10 @@ struct ActivityDetailView: View {
             .padding(.top, Layout.topPadding)
             .padding(.bottom, RethinkLayout.margin)
         }
-        .background(Theme.appBackground)
+        // The Activity page keeps its cards flat and takes its own, stronger
+        // background light (owner, 2026-12-14).
+        .appGround(light: .activity)
+        .environment(\.showsCardLight, false)
         // Re-base guard: a refetch across a day rollover shifts what each
         // dayIndex / hours[] index means — back to the OPENING day (tomorrow
         // once today's hours are over), carousel back on the Range.
@@ -542,6 +545,15 @@ struct ActivityDetailView: View {
                     if row.isHighlighted {
                         RoundedRectangle(cornerRadius: RethinkLayout.innerRadius, style: .continuous)
                             .fill(Theme.detailHighlightBand)
+                    }
+                }
+                // Dark: an outline in the full iOS blue instead of a wash
+                // (owner, 2026-12-18); the token is clear in light.
+                .overlay {
+                    if row.isHighlighted {
+                        RoundedRectangle(cornerRadius: RethinkLayout.innerRadius, style: .continuous)
+                            .strokeBorder(Theme.detailHighlightOutline,
+                                          lineWidth: Theme.detailHighlightOutlineWidth)
                     }
                 }
                 .accessibilityElement(children: .ignore)
@@ -945,9 +957,11 @@ struct ActivityDetailView: View {
             VStack(spacing: Layout.editCircleToCaption) {
                 Image(systemName: systemName)
                     .font(.system(size: Layout.editCircleGlyph, weight: .semibold))
-                    .foregroundStyle(Theme.accentBrand)
+                    // Neutral, like every round button's glyph but the
+                    // steppers, bell and add (owner ruling a, 2026-12-14).
+                    .foregroundStyle(Theme.primaryText)
                     .frame(width: Layout.editCircleDiameter, height: Layout.editCircleDiameter)
-                    .glassPieceSurface(in: Circle(), enabled: true, fallback: .material)
+                    .roundGlassSurface()
                 // The circle stays 44 (ruling 9a / HIG target); its caption
                 // grows and may wrap, centred under it.
                 Text(caption)

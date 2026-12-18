@@ -31,40 +31,17 @@ enum GlassFallback {
     /// Thin material with the cards' 0.5pt hairline (clear in dark, so the
     /// material alone carries the edge there) — every other glass control.
     case material
-    /// A control floating on the temperature band (the header gear): a
-    /// faint white fill + a 0.5pt white stroke, no material — material is
-    /// what whitens a control over the band (owner report 2026-11-05).
-    case band
-}
-
-/// Which Liquid Glass variant a piece takes on iOS 26. `.regular` for every
-/// control on the app background; `.clear` for a control floating on the
-/// temperature band (the header gear), where regular glass over the light
-/// band renders as a near-white disc (owner report 2026-11-05: "the gear's
-/// background is transparent, not white").
-enum GlassStyle {
-    case regular
-    case clear
-}
-
-/// The sub-iOS-26 `.band` fallback's values.
-enum GlassBand {
-    static let fillOpacity: Double = 0.14
-    static let strokeOpacity: Double = 0.35
-    static let strokeWidth: CGFloat = 0.5
 }
 
 extension View {
-    /// A glass piece's surface: interactive Liquid Glass of `style` on iOS 26
-    /// (plain glass while disabled), `fallback` below it.
+    /// A glass piece's surface: interactive Liquid Glass on iOS 26 (plain
+    /// glass while disabled), `fallback` below it.
     @ViewBuilder
     func glassPieceSurface<S: Shape>(in shape: S,
                                      enabled: Bool,
-                                     fallback: GlassFallback,
-                                     style: GlassStyle = .regular) -> some View {
+                                     fallback: GlassFallback) -> some View {
         if #available(iOS 26, *) {
-            let base: Glass = style == .clear ? .clear : .regular
-            self.glassEffect(enabled ? base.interactive() : base, in: shape)
+            self.glassEffect(enabled ? Glass.regular.interactive() : Glass.regular, in: shape)
         } else {
             switch fallback {
             case .track:
@@ -72,12 +49,18 @@ extension View {
             case .material:
                 self.background(.ultraThinMaterial, in: shape)
                     .overlay(shape.stroke(Theme.cardHairline, lineWidth: Theme.cardHairlineWidth))
-            case .band:
-                self.background(Color.white.opacity(GlassBand.fillOpacity), in: shape)
-                    .overlay(shape.stroke(Color.white.opacity(GlassBand.strokeOpacity),
-                                          lineWidth: GlassBand.strokeWidth))
             }
         }
+    }
+
+    /// The one surface of every round glass button — the Settings gear, the
+    /// appearance toggle, the bell, the wizard's ✕ and back, the detail's
+    /// Range and Metrics circles (PR-082: "all buttons should share the
+    /// liquid glass theme like the add button"). Light: the system glass
+    /// alone. Dark: the same glass raised to `raisedControlFill` with a white
+    /// 22% stroke, so a round button reads against pure black.
+    func roundGlassSurface(enabled: Bool = true) -> some View {
+        modifier(RoundGlassSurface(enabled: enabled))
     }
 
     /// The shared glass capsule: a tinted one-line label (`accentBrand`
@@ -94,6 +77,31 @@ extension View {
             .padding(.horizontal, horizontalPadding)
             .frame(height: height)
             .glassPieceSurface(in: Capsule(), enabled: enabled, fallback: .material)
+    }
+}
+
+/// The round glass button surface (see `roundGlassSurface`). The raised fill
+/// and stroke tokens are clear in light, so one code path serves both modes.
+private struct RoundGlassSurface: ViewModifier {
+    let enabled: Bool
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            let raisedGlass = Glass.regular.tint(Theme.raisedControlFill)
+            content
+                .glassEffect(enabled ? raisedGlass.interactive() : raisedGlass, in: Circle())
+                .overlay(Circle().strokeBorder(Theme.raisedControlStroke,
+                                               lineWidth: Theme.raisedControlStrokeWidth))
+        } else {
+            content
+                .background {
+                    Circle().fill(.ultraThinMaterial)
+                    Circle().fill(Theme.raisedControlFill)
+                }
+                .overlay(Circle().stroke(Theme.cardHairline, lineWidth: Theme.cardHairlineWidth))
+                .overlay(Circle().strokeBorder(Theme.raisedControlStroke,
+                                               lineWidth: Theme.raisedControlStrokeWidth))
+        }
     }
 }
 
@@ -169,14 +177,13 @@ private struct OptionalAccessibilityLabel: ViewModifier {
 // MARK: Accent-tinted glass — the wizard's primary action (owner rulings 2026-11-11)
 
 extension View {
-    /// The primary glass button's surface (Figma `A/R2/Final`, Next / Save):
-    /// Liquid Glass tinted with the brand fill on iOS 26, the opaque fill
-    /// below it. Pressed takes the dark "buttonPressed" fill; disabled the
-    /// "disabled" fill (owner dark palette, round 4). The label is
-    /// `Theme.onFill` (white light, dark ink dark).
+    /// The primary glass button's surface (Next / Save in the wizard):
+    /// Liquid Glass tinted with the wizard's blue on iOS 26, the opaque fill
+    /// below it. Pressed takes `wizardFillPressed`; disabled the disabled
+    /// fill. The label is `Theme.onFill` (white).
     @ViewBuilder
     func glassPrimarySurface<S: Shape>(in shape: S, enabled: Bool, pressed: Bool = false) -> some View {
-        let fill = !enabled ? Theme.disabledFill : (pressed ? Theme.accentBrandPressed : Theme.accentBrandFill)
+        let fill = !enabled ? Theme.disabledFill : (pressed ? Theme.wizardFillPressed : Theme.wizardFill)
         if #available(iOS 26, *) {
             let tinted = Glass.regular.tint(fill)
             self.glassEffect(enabled ? tinted.interactive() : tinted, in: shape)

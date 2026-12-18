@@ -753,7 +753,7 @@ struct DashboardView: View {
                      }) {
             calloutBell
                 .frame(width: Self.bellSlot, height: Self.bellSlot)
-                .glassPieceSurface(in: Circle(), enabled: true, fallback: .material)
+                .roundGlassSurface()
                 .contentShape(Circle())
         }
         .accessibilityHint("Shows the notification offer")
@@ -776,11 +776,11 @@ struct DashboardView: View {
     /// A periodic wiggle on iOS 18+ (18-only API); static on iOS 17 and
     /// whenever Reduce Motion is on.
     @ViewBuilder private var calloutBell: some View {
-        // System blue, not the accent: the owner kept the bell "blue like
-        // before" when the accent moved to sage (ruling 2026-11-11).
+        // The accent (iOS blue): the bell is a main action (owner ruling a,
+        // 2026-12-14). It was system blue while the accent was sage.
         let bell = Image(systemName: "bell.fill")
             .font(.system(size: 17))
-            .foregroundStyle(Color.blue)
+            .foregroundStyle(Theme.accentBrand)
         if #available(iOS 18.0, *) {
             if reduceMotion {
                 bell

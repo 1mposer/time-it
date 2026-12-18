@@ -11,9 +11,8 @@ enum MetricTile {
     static let corner: CGFloat = 16
     static let padding: CGFloat = 14
     static let glyph: CGFloat = 22
-    static let ringWidth: CGFloat = 1.5
-    /// The Priority step's chosen outline: 2pt, 4pt outside the tile.
-    static let outlineWidth: CGFloat = 2
+    /// The Priority step's chosen outline sits 4pt outside the tile; its width
+    /// is `Theme.SelectionStroke` (1pt dark, 2pt light).
     static let outlineGap: CGFloat = 4
     /// Select / open — a calm spring, no visible overshoot.
     static let selectSpring = Animation.spring(response: 0.38, dampingFraction: 0.82)
@@ -50,6 +49,11 @@ enum MetricTile {
 private struct TileSurface: ViewModifier {
     let ringed: Bool
     let fill: Color
+    /// False when the tile carries the blue selection stroke (a ring on the
+    /// tile, or the Priority step's outline round it): the card edge is left
+    /// off so two outlines never stack.
+    let showsEdge: Bool
+    @Environment(\.colorScheme) private var colorScheme
 
     func body(content: Content) -> some View {
         content
@@ -57,10 +61,10 @@ private struct TileSurface: ViewModifier {
             .overlay {
                 if ringed {
                     RoundedRectangle(cornerRadius: MetricTile.corner, style: .continuous)
-                        .strokeBorder(Theme.accentBrand, lineWidth: MetricTile.ringWidth)
+                        .strokeBorder(Theme.wizardSelectedStroke, lineWidth: Theme.SelectionStroke.ringWidth(for: colorScheme))
                 }
             }
-            .cardLift(cornerRadius: MetricTile.corner, light: .rest)
+            .cardLift(cornerRadius: MetricTile.corner, light: .rest, showsEdge: showsEdge)
     }
 }
 
@@ -123,8 +127,8 @@ struct AddMetricTile: View {
 
 // MARK: - Metrics step
 
-/// The Metrics step: pick which metrics show. A tap selects (accent ring,
-/// accent glyph, a bouncing check badge) and opens a numeric metric full
+/// The Metrics step: pick which metrics show. A tap selects (a selection
+/// stroke, a selected glyph, a bouncing check badge) and opens a numeric metric full
 /// width to its comfort-band slider; tapping a selected, closed tile opens
 /// it; tapping the opened card's header deselects it. No modes, no tip box
 /// (owner rulings 2026-11-11) — what matters most is the next step's job.
@@ -185,14 +189,14 @@ struct MetricTileGrid: View {
                     HStack(alignment: .top) {
                         Image(systemName: descriptor.iconSymbol)
                             .font(.system(size: MetricTile.glyph))
-                            .foregroundStyle(selected ? Theme.accentBrand : Theme.primaryText.opacity(0.75))
+                            .foregroundStyle(selected ? Theme.wizardSelectedGlyph : Theme.primaryText.opacity(0.75))
                             .symbolEffect(.bounce, value: selected)
                             .accessibilityHidden(true)
                         Spacer(minLength: 0)
                         if selected {
                             Image(systemName: "checkmark.circle.fill")
                                 .font(.system(size: 18))
-                                .foregroundStyle(Theme.accentBrand)
+                                .foregroundStyle(Theme.wizardFill)
                                 .transition(.scale.combined(with: .opacity))
                                 .accessibilityHidden(true)
                         }
@@ -206,7 +210,7 @@ struct MetricTileGrid: View {
                 }
                 .padding(MetricTile.padding)
                 .frame(maxWidth: .infinity, minHeight: MetricTile.height, alignment: .topLeading)
-                .modifier(TileSurface(ringed: selected, fill: Theme.cardBackground))
+                .modifier(TileSurface(ringed: selected, fill: Theme.cardBackground, showsEdge: !selected))
                 .contentShape(RoundedRectangle(cornerRadius: MetricTile.corner, style: .continuous))
             }
             .buttonStyle(PressStyle())
@@ -245,7 +249,7 @@ struct MetricTileGrid: View {
                 HStack(spacing: 10) {
                     Image(systemName: descriptor.iconSymbol)
                         .font(.system(size: MetricTile.glyph))
-                        .foregroundStyle(Theme.accentBrand)
+                        .foregroundStyle(Theme.wizardSelectedGlyph)
                         .accessibilityHidden(true)
                     Text(descriptor.displayName)
                         .scaledFont(size: 17, weight: .semibold)
@@ -253,7 +257,7 @@ struct MetricTileGrid: View {
                     Spacer(minLength: 0)
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 18))
-                        .foregroundStyle(Theme.accentBrand)
+                        .foregroundStyle(Theme.wizardFill)
                         .accessibilityHidden(true)
                 }
                 .contentShape(Rectangle())
@@ -271,7 +275,7 @@ struct MetricTileGrid: View {
         }
         .padding(MetricTile.padding)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .modifier(TileSurface(ringed: true, fill: Theme.cardBackground))
+        .modifier(TileSurface(ringed: true, fill: Theme.cardBackground, showsEdge: false))
         .transition(.opacity)
     }
 
@@ -288,7 +292,7 @@ struct MetricTileGrid: View {
 
 /// The Priority step (owner rulings 2026-11-11): the judged metrics picked on
 /// the previous step as the same two-column tiles. A pressed tile is
-/// prioritised — filled with the brand fill, white glyph and name, a white
+/// prioritised — filled with the wizard's blue, white glyph and name, a white
 /// star; an unpressed one still shows on the card but cannot turn a day Bad.
 /// Next stays off until one is pressed.
 struct PriorityStepView: View {
@@ -296,6 +300,7 @@ struct PriorityStepView: View {
     let catalog: MetricCatalogProviding
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         let keys = PriorityChoice.candidates(in: draft)
@@ -347,7 +352,8 @@ struct PriorityStepView: View {
                 .padding(MetricTile.padding)
                 .frame(maxWidth: .infinity, minHeight: MetricTile.height, alignment: .topLeading)
                 .modifier(TileSurface(ringed: false,
-                                      fill: chosen ? Theme.accentBrandFill : Theme.cardBackground))
+                                      fill: chosen ? Theme.wizardFill : Theme.cardBackground,
+                                      showsEdge: !chosen))
                 // The chosen outline (owner ruling 19c): a 2pt accent ring
                 // 4pt OUTSIDE the fill. A stroke on the fill itself would need
                 // 3:1 against the fill, which no brand shade reaches, so the
@@ -356,7 +362,7 @@ struct PriorityStepView: View {
                 .overlay {
                     if chosen {
                         RoundedRectangle(cornerRadius: MetricTile.corner + MetricTile.outlineGap, style: .continuous)
-                            .strokeBorder(Theme.accentBrand, lineWidth: MetricTile.outlineWidth)
+                            .strokeBorder(Theme.wizardSelectedStroke, lineWidth: Theme.SelectionStroke.outlineWidth(for: colorScheme))
                             .padding(-MetricTile.outlineGap)
                             .transition(.opacity)
                     }

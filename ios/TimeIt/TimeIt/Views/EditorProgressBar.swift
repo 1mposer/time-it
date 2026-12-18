@@ -3,8 +3,9 @@ import SwiftUI
 /// The wizard's progress bar (Figma `A/R2/Final`, progress board `872:14047`;
 /// owner rulings 2026-11-11): a chunky 10pt rounded bar in the top bar,
 /// never empty (0.12 on the first step), springing forward "Duolingo style"
-/// on every step change. Track gray/100 (sage track in dark), fill the brand fill with a
-/// 2pt white sheen along its top; Reduce Motion drops the bounce.
+/// on every step change. Track gray/100 in light and the neutral track in
+/// dark, fill the wizard's blue with a 2pt white sheen along its top; Reduce
+/// Motion drops the bounce.
 struct EditorProgressBar: View {
     let fraction: Double
 
@@ -13,8 +14,8 @@ struct EditorProgressBar: View {
     static let height: CGFloat = 10
     /// The bar's track: gray/100 in light (the ground itself is gray/50, so
     /// `timeline/track` would vanish there — found on the simulator), the
-    /// sage track in dark.
-    static let track = Color(uiColor: .dynamic(light: 0xe5e5ea, dark: 0x31372f))
+    /// neutral track in dark.
+    static let track = Theme.editorProgressTrack
     /// The advance spring (frame note): bouncy, settles under half a second.
     static let advance = Animation.spring(duration: 0.45, bounce: 0.35)
     static let advanceReduced = Animation.easeInOut(duration: 0.2)
@@ -25,10 +26,10 @@ struct EditorProgressBar: View {
             ZStack(alignment: .leading) {
                 Capsule().fill(Self.track)
                 Capsule()
-                    .fill(Theme.accentBrandFill)
+                    .fill(Theme.wizardFill)
                     .overlay(alignment: .top) {
                         Capsule()
-                            .fill(Color.white.opacity(0.3))
+                            .fill(Theme.progressFillSheen)
                             .frame(height: 2)
                             .padding(.horizontal, 4)
                             .padding(.top, 2)

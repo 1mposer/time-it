@@ -55,11 +55,13 @@ struct SettingsView: View {
                             feedbackKind = kind
                         } label: {
                             Label(kind.title, systemImage: kind.symbol)
+                                .foregroundStyle(Theme.primaryText)
                         }
                         .accessibilityIdentifier("settings.feedback.\(kind.rawValue)")
                     }
                     Link(destination: SettingsCopy.privacyPolicyURL) {
                         Label("Privacy Policy", systemImage: SettingsCopy.privacyPolicySymbol)
+                            .foregroundStyle(Theme.primaryText)
                     }
                     .accessibilityIdentifier("settings.privacyPolicy")
                     // Owner ruling 28: static text — no link, not a button.
@@ -73,6 +75,7 @@ struct SettingsView: View {
                             .foregroundStyle(.secondary)
                     } icon: {
                         Image(systemName: "location.fill")
+                            .foregroundStyle(Theme.primaryText)
                     }
                 }
                 deleteMyDataSection
@@ -262,6 +265,7 @@ struct SettingsView: View {
                 showCityPicker = true
             } label: {
                 Label("Set home location", systemImage: "mappin.and.ellipse")
+                    .foregroundStyle(Theme.primaryText)
             }
             .accessibilityIdentifier("settings.setHome")
             if preferences.homeLocation != nil {
@@ -271,15 +275,21 @@ struct SettingsView: View {
                     preferences.homeLocation = nil
                 } label: {
                     Label("Use current location", systemImage: SettingsCopy.useCurrentLocationSymbol)
+                        // An explicit colour would hide the system's disabled
+                        // look, so the disabled row dims itself.
+                        .foregroundStyle(canUseCurrentLocation ? Theme.primaryText : Theme.secondaryText)
                 }
-                .disabled(!HomeLocationStatus.canUseCurrentLocation(
-                    authorization: registration.locationAuthorization))
+                .disabled(!canUseCurrentLocation)
                 .accessibilityIdentifier("settings.useCurrentLocation")
             }
         } header: {
             // Footer pruned entirely — owner edit 2026-09-01.
             Text("Home location")
         }
+    }
+
+    private var canUseCurrentLocation: Bool {
+        HomeLocationStatus.canUseCurrentLocation(authorization: registration.locationAuthorization)
     }
 
     private var appVersion: String {

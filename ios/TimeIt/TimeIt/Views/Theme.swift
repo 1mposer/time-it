@@ -48,79 +48,143 @@ extension UIColor {
 enum Theme {
     /// The tokens as resolvable `UIColor`s — the one table both modes read.
     enum UIColors {
-        /// surface/background — the owner's dark palette (2026-11-11, round
-        /// 4: "background"; it replaced the sage ladder C, which read as "AI
-        /// green"). No pure black anywhere in dark.
-        static let appBackground = UIColor.dynamic(light: 0xf2f2f7, dark: 0x161915)
-        /// surface/card — cards, sheets, tiles (dark "surface").
-        static let cardBackground = UIColor.dynamic(light: 0xffffff, dark: 0x222721)
+        /// surface/background — pure black in dark (owner, 2026-12-14: "Pure
+        /// black is fine, depth with some light in the background couldn't
+        /// hurt"); iOS grouped grey in light.
+        static let appBackground = UIColor.dynamic(light: 0xf2f2f7, dark: 0x000000)
+        /// surface/card — cards, sheets, tiles: neutral grey in dark.
+        static let cardBackground = UIColor.dynamic(light: 0xffffff, dark: 0x1c1c1e)
         /// surface/detail-container — every container on the Activity
-        /// detail (hero, metric cards, add-metric tile): a darker, calmer
-        /// green than `cardBackground` in both modes (owner, build 10 POLISH
-        /// item 4). The page ground stays `appBackground`, as on the dashboard.
-        /// Views read it through `detailSurface`, which keeps it in dark only.
-        static let detailContainer = UIColor.dynamic(light: 0xe5ede7, dark: 0x1c231e)
+        /// detail (hero, metric cards, add-metric tile). Neutral like the
+        /// card in both modes; kept as its own token so the detail can move
+        /// without moving the dashboard. Views read it through `detailSurface`.
+        static let detailContainer = UIColor.dynamic(light: 0xffffff, dark: 0x1c1c1e)
         /// The surface the Activity detail's containers actually draw on: in
-        /// light, the main screen's card surface (`cardBackground`) — the
-        /// owner found the green containers overbearing in light (ruling 59);
-        /// in dark, `detailContainer` exactly as before. Built from the two
-        /// existing tokens, so neither shared value changes.
+        /// light, the main screen's card surface (`cardBackground`); in dark,
+        /// `detailContainer`. Built from the two existing tokens.
         static let detailSurface = UIColor { traits in
             traits.userInterfaceStyle == .dark
                 ? detailContainer.resolvedColor(with: traits)
                 : cardBackground.resolvedColor(with: traits)
         }
-        /// The band behind the Activity detail's highlighted "Your hours" row.
-        /// The owner found the shared `accentTint` too heavy on the white
-        /// detail containers in light (ruling 59), so light is lighter here
-        /// only (12% instead of 18%); dark is `accentTint`'s dark value
-        /// exactly. The shared `accentTint` is unchanged.
-        static let detailHighlightBand = UIColor.dynamic(light: 0x48665c, dark: 0xb5beb2,
-                                                         lightAlpha: 0.12, darkAlpha: 0.16)
-        static let primaryText = UIColor.dynamic(light: 0x1c1c1e, dark: 0xd7dcd6)          // text/primary
-        /// text/secondary — 6.22:1 on the dark ground, 5.34 on the card;
-        /// only 4.29 on the dark track, so no secondary text sits on a well.
-        static let secondaryText = UIColor.dynamic(light: 0x8e8e93, dark: 0x8f9d8b)
+        /// The outline round the highlighted "Your hours" row: full iOS blue
+        /// in dark (owner, 2026-12-18), clear in light (the wash carries it).
+        static let detailHighlightOutline = UIColor.dynamic(light: 0x007aff, dark: 0x0a84ff,
+                                                            lightAlpha: 0, darkAlpha: 1)
+        /// The wash behind the Activity detail's highlighted "Your hours" row.
+        /// Light is lighter than the shared `accentTint` (12% instead of
+        /// 18%, ruling 59); dark has no wash (the row takes an outline,
+        /// `detailHighlightOutline`).
+        static let detailHighlightBand = UIColor.dynamic(light: 0x007aff, dark: 0x0a84ff,
+                                                         lightAlpha: 0.12, darkAlpha: 0)
+        static let primaryText = UIColor.dynamic(light: 0x1c1c1e, dark: 0xf2f2f7)          // text/primary
+        /// text/secondary — 5.94:1 on the dark card; no secondary text sits
+        /// on a well.
+        static let secondaryText = UIColor.dynamic(light: 0x8e8e93, dark: 0x98989f)
         /// text/on-gradient — white on the temperature band in both modes.
         static let onGradient = UIColor.dynamic(light: 0xffffff, dark: 0xffffff)
         /// text/on-fill — the label on a filled accent control: white in
-        /// light, the dark "buttonLabel" (9.27:1 on the dark fill).
-        static let onFill = UIColor.dynamic(light: 0xffffff, dark: 0x161915)
+        /// both modes (the iOS pairing on iOS blue).
+        static let onFill = UIColor.dynamic(light: 0xffffff, dark: 0xffffff)
         static let ratingGood = UIColor.dynamic(light: 0xff9500, dark: 0xff9f0a)           // rating/good
         static let perfectGreen = UIColor.dynamic(light: 0x34c759, dark: 0x30d158)         // rating/perfect
         static let badRed = UIColor.dynamic(light: 0xff3b30, dark: 0xff453a)               // rating/bad
         static let blendYellow = UIColor.dynamic(light: 0xffbe0a, dark: 0xffbe0a)          // rating/blend (same, intended)
-        /// accent/brand — the app's one interactive colour (Q1a, app-wide):
-        /// text, icons, rings, selection. Dark is the owner's "main": 9.27:1
-        /// on the ground, 7.95 on the card, 6.39 on the track.
-        static let accentBrand = UIColor.dynamic(light: 0x48665c, dark: 0xb5beb2)
+        /// accent/brand — the iOS blue: main actions and selected / on
+        /// states only (owner ruling a, 2026-12-14), never a decorative tint.
+        static let accentBrand = UIColor.dynamic(light: 0x007aff, dark: 0x0a84ff)
         /// accent/brand-fill — filled controls; the label is `onFill`.
-        static let accentBrandFill = UIColor.dynamic(light: 0x48665c, dark: 0xb5beb2)
-        /// The filled control while pressed (dark "buttonPressed"; light has
-        /// no ruled pressed colour and keeps the fill).
-        static let accentBrandPressed = UIColor.dynamic(light: 0x48665c, dark: 0x8f9d8b)
-        /// A disabled fill / inactive control (dark "disabled"); light keeps
-        /// the dimmed fill.
-        static let disabledFill = UIColor.dynamic(light: 0x48665c, dark: 0x444d41,
-                                                  lightAlpha: 0.45, darkAlpha: 1)
-        /// The label on a disabled fill — white over light's dimmed fill,
-        /// the dark secondary over dark's "disabled" fill (3.09:1; disabled
-        /// controls are exempt from 4.5:1 but must stay legible).
-        static let disabledLabel = UIColor.dynamic(light: 0xffffff, dark: 0x8f9d8b)
-        /// The accent tint behind chips and soft selections — 18% light, 16%
-        /// dark (main text on it holds 5.71:1).
-        static let accentTint = UIColor.dynamic(light: 0x48665c, dark: 0xb5beb2,
+        static let accentBrandFill = UIColor.dynamic(light: 0x007aff, dark: 0x0a84ff)
+        /// The filled control while pressed: the fill at 85% (the press also
+        /// scales to 0.97).
+        static let accentBrandPressed = UIColor.dynamic(light: 0x007aff, dark: 0x0a84ff,
+                                                        lightAlpha: 0.85, darkAlpha: 0.85)
+        /// A disabled fill / inactive control — the iOS fill grey.
+        static let disabledFill = UIColor.dynamic(light: 0x787880, dark: 0x3a3a3c,
+                                                  lightAlpha: 0.20, darkAlpha: 1)
+        /// The label on a disabled fill — the secondary text value in both
+        /// modes (disabled controls are exempt from 4.5:1).
+        static let disabledLabel = UIColor.dynamic(light: 0x8e8e93, dark: 0x98989f)
+        /// The accent tint behind chips and soft selections — 18% light, 16% dark.
+        static let accentTint = UIColor.dynamic(light: 0x007aff, dark: 0x0a84ff,
                                                 lightAlpha: 0.18, darkAlpha: 0.16)
         static let accentDestructive = UIColor.dynamic(light: 0xff3b30, dark: 0xff453a)    // accent/destructive
-        /// timeline/track — tracks, wells, empty hour segments (dark "divider").
-        static let timelineTrack = UIColor.dynamic(light: 0xf2f2f7, dark: 0x31372f)
-        /// separator — the dark "divider", opaque.
-        static let divider = UIColor.dynamic(light: 0x3c3c43, dark: 0x31372f,
-                                             lightAlpha: 0.18, darkAlpha: 1)
-        /// The cards' 0.5pt hairline — light only; in dark the Card Lift Dark
-        /// top highlight replaces it.
+        /// timeline/track — tracks, wells, empty hour segments.
+        static let timelineTrack = UIColor.dynamic(light: 0xf2f2f7, dark: 0x3a3a3c)
+        /// separator — in dark one white 12% line for page and card alike.
+        static let divider = UIColor.dynamic(light: 0x3c3c43, dark: 0xffffff,
+                                             lightAlpha: 0.18, darkAlpha: 0.12)
+        /// The cards' 0.5pt hairline — light only; in dark the card edge
+        /// (`cardEdgeTop` …) replaces it.
         static let cardHairline = UIColor.dynamic(light: 0x000000, dark: 0x000000,
                                                   lightAlpha: 0.06, darkAlpha: 0)
+
+        // MARK: Activity creation (the wizard)
+
+        /// The wizard's progress track: gray/100 in light (the ground is
+        /// gray/50, so `timelineTrack` would vanish there), the neutral track
+        /// in dark.
+        static let editorProgressTrack = UIColor.dynamic(light: 0xe5e5ea, dark: 0x3a3a3c)
+        /// The wizard's filled controls (Next / Save, the progress fill, the
+        /// check badge, a chosen priority tile). Dark is the owner's quieter
+        /// blue (2026-12-14: "too bright and loud, turn it down a down"):
+        /// `0a84ff` at 82% over black. Light is the table's iOS blue.
+        static let wizardFill = UIColor.dynamic(light: 0x007aff, dark: 0x086cd1)
+        /// `wizardFill` while pressed, at 85% like `accentBrandPressed`.
+        static let wizardFillPressed = UIColor.dynamic(light: 0x007aff, dark: 0x086cd1,
+                                                       lightAlpha: 0.85, darkAlpha: 0.85)
+        /// The selection stroke on a selected tile or card: iOS blue at 60%
+        /// in dark, full blue in light.
+        static let wizardSelectedStroke = UIColor.dynamic(light: 0x007aff, dark: 0x0a84ff,
+                                                          lightAlpha: 1, darkAlpha: 0.60)
+        /// The glyph inside a selected tile: neutral in dark (the stroke and
+        /// the tick carry the selection), blue in light.
+        static let wizardSelectedGlyph = UIColor.dynamic(light: 0x007aff, dark: 0xf2f2f7)
+        /// The selected icon tile's fill on the Name step.
+        static let wizardSelectedTint = UIColor.dynamic(light: 0x007aff, dark: 0x086cd1,
+                                                        lightAlpha: 0.18, darkAlpha: 0.16)
+
+        // MARK: Depth light — dark only, every value fully clear in light
+        // (Figma "Depth treatment"; the Activity page numbers are read from
+        // the approved frame `1009:2187`).
+
+        /// The weak background light: white over the black ground, 8% at the
+        /// centre, 4.5% halfway out, clear at the edge.
+        static let backgroundLightPeak = UIColor.dynamic(light: 0xffffff, dark: 0xffffff,
+                                                         lightAlpha: 0, darkAlpha: 0.08)
+        static let backgroundLightMid = UIColor.dynamic(light: 0xffffff, dark: 0xffffff,
+                                                        lightAlpha: 0, darkAlpha: 0.045)
+        /// The end stop of every depth gradient: white at 0%, so the fade
+        /// stays white and never passes through grey.
+        static let depthLightClear = UIColor.dynamic(light: 0xffffff, dark: 0xffffff,
+                                                     lightAlpha: 0, darkAlpha: 0)
+        /// The Activity page's own stronger background light (its cards stay
+        /// flat): white 13 / 12 / 7 / 2.7 percent.
+        static let activityLightPeak = UIColor.dynamic(light: 0xffffff, dark: 0xffffff,
+                                                       lightAlpha: 0, darkAlpha: 0.13)
+        static let activityLightInner = UIColor.dynamic(light: 0xffffff, dark: 0xffffff,
+                                                        lightAlpha: 0, darkAlpha: 0.12)
+        static let activityLightMiddle = UIColor.dynamic(light: 0xffffff, dark: 0xffffff,
+                                                         lightAlpha: 0, darkAlpha: 0.07)
+        static let activityLightOuter = UIColor.dynamic(light: 0xffffff, dark: 0xffffff,
+                                                        lightAlpha: 0, darkAlpha: 0.027)
+        /// The card sheen: white 5% at the card's top, gone 60% down.
+        static let cardSheenTop = UIColor.dynamic(light: 0xffffff, dark: 0xffffff,
+                                                  lightAlpha: 0, darkAlpha: 0.05)
+        /// The card edge: a 1pt inside stroke, white 16% at the top, 6% in
+        /// the middle, 4% at the bottom. It replaces the old top highlight.
+        static let cardEdgeTop = UIColor.dynamic(light: 0xffffff, dark: 0xffffff,
+                                                 lightAlpha: 0, darkAlpha: 0.16)
+        static let cardEdgeMiddle = UIColor.dynamic(light: 0xffffff, dark: 0xffffff,
+                                                    lightAlpha: 0, darkAlpha: 0.06)
+        static let cardEdgeBottom = UIColor.dynamic(light: 0xffffff, dark: 0xffffff,
+                                                    lightAlpha: 0, darkAlpha: 0.04)
+        /// Round glass buttons in dark: a raised #2C2C2E fill with a white
+        /// 22% stroke. Clear in light, where the system glass draws alone.
+        static let raisedControlFill = UIColor.dynamic(light: 0x2c2c2e, dark: 0x2c2c2e,
+                                                       lightAlpha: 0, darkAlpha: 1)
+        static let raisedControlStroke = UIColor.dynamic(light: 0xffffff, dark: 0xffffff,
+                                                         lightAlpha: 0, darkAlpha: 0.22)
 
         /// chip/<tier>/text — light: a darker high-contrast variant; dark:
         /// the rating colour itself.
@@ -146,14 +210,14 @@ enum Theme {
         private static let chipGreenText = UIColor.dynamic(light: 0x1a7a35, dark: 0x30d158)
         private static let chipOrangeText = UIColor.dynamic(light: 0xb85c00, dark: 0xff9f0a)
         private static let chipRedText = UIColor.dynamic(light: 0xc0392b, dark: 0xff453a)
-        private static let chipNeutralText = UIColor.dynamic(light: 0x636366, dark: 0x8f9d8b)
+        private static let chipNeutralText = UIColor.dynamic(light: 0x636366, dark: 0x98989f)
         private static let chipGreenBackground = UIColor.dynamic(light: 0x34c759, dark: 0x30d158,
                                                                  lightAlpha: 0.12, darkAlpha: 0.20)
         private static let chipOrangeBackground = UIColor.dynamic(light: 0xff9500, dark: 0xff9f0a,
                                                                   lightAlpha: 0.12, darkAlpha: 0.20)
         private static let chipRedBackground = UIColor.dynamic(light: 0xff3b30, dark: 0xff453a,
                                                                lightAlpha: 0.12, darkAlpha: 0.20)
-        private static let chipNeutralBackground = UIColor.dynamic(light: 0x8e8e93, dark: 0x8f9d8b,
+        private static let chipNeutralBackground = UIColor.dynamic(light: 0x8e8e93, dark: 0x98989f,
                                                                    lightAlpha: 0.12, darkAlpha: 0.20)
     }
 
@@ -187,6 +251,46 @@ enum Theme {
     /// The cards' 0.5pt hairline (light only — clear in dark).
     static let cardHairline = Color(uiColor: UIColors.cardHairline)
     static let cardHairlineWidth: CGFloat = 0.5
+    static let detailHighlightOutline = Color(uiColor: UIColors.detailHighlightOutline)
+    static let detailHighlightOutlineWidth: CGFloat = 1
+
+    /// Selection stroke widths: every approved dark creation frame draws 1pt;
+    /// light keeps 1.5 for a ring and 2 for the Priority outline.
+    enum SelectionStroke {
+        static func ringWidth(for scheme: ColorScheme) -> CGFloat { scheme == .dark ? 1 : 1.5 }
+        static func outlineWidth(for scheme: ColorScheme) -> CGFloat { scheme == .dark ? 1 : 2 }
+    }
+
+    // Raw tints moved out of views (values unchanged).
+    /// The passed-card overlay's light glass fill and grey wash, and its light rim.
+    static let glassOverlayLightFill = Color.white.opacity(0.62)
+    static let glassOverlayGreyWash = Color(red: 142 / 255, green: 142 / 255, blue: 147 / 255).opacity(0.2)
+    static let glassOverlayLightRim = Color.white
+    /// The wizard progress fill's 2pt sheen.
+    static let progressFillSheen = Color.white.opacity(0.3)
+    /// The shadow under the selected segment thumb (Report / Explore switch).
+    static let segmentThumbShadow = shadowInk.opacity(0.12)
+
+    // Activity creation (the wizard): the quieter dark blue.
+    static let editorProgressTrack = Color(uiColor: UIColors.editorProgressTrack)
+    static let wizardFill = Color(uiColor: UIColors.wizardFill)
+    static let wizardFillPressed = Color(uiColor: UIColors.wizardFillPressed)
+    static let wizardSelectedStroke = Color(uiColor: UIColors.wizardSelectedStroke)
+    static let wizardSelectedGlyph = Color(uiColor: UIColors.wizardSelectedGlyph)
+    static let wizardSelectedTint = Color(uiColor: UIColors.wizardSelectedTint)
+
+    // Depth light (dark only; every value is clear in light).
+    static let cardSheenTop = Color(uiColor: UIColors.cardSheenTop)
+    static let cardEdgeTop = Color(uiColor: UIColors.cardEdgeTop)
+    static let cardEdgeMiddle = Color(uiColor: UIColors.cardEdgeMiddle)
+    static let cardEdgeBottom = Color(uiColor: UIColors.cardEdgeBottom)
+    /// Where the sheen has faded to nothing, as a fraction of the card's height.
+    static let cardSheenEndLocation: CGFloat = 0.6
+    /// The card edge's inside stroke width.
+    static let cardEdgeWidth: CGFloat = 1
+    static let raisedControlFill = Color(uiColor: UIColors.raisedControlFill)
+    static let raisedControlStroke = Color(uiColor: UIColors.raisedControlStroke)
+    static let raisedControlStrokeWidth: CGFloat = 1
     /// Shadows, scrims and drops — black in both modes (they darken; they
     /// are not surfaces).
     static let shadowInk = Color.black
@@ -452,11 +556,9 @@ enum Theme {
     static let cardRestRadius: CGFloat = 3
     static let cardRestY: CGFloat = 1
 
-    /// Dark-mode card elevation — Figma "Card Lift Dark": an inner top
-    /// highlight (white 6%, y1, blur 0) plus a drop shadow (black 40%, y4,
-    /// Figma blur 12 → SwiftUI radius 6). No hairline in dark.
-    static let cardLiftHighlight = Color.white.opacity(0.06)
-    static let cardLiftHighlightY: CGFloat = 1
+    /// Dark-mode card elevation: a drop shadow (black 40%, y4, Figma blur 12
+    /// → SwiftUI radius 6), plus the card's light (`cardSheenTop` and the
+    /// `cardEdge…` stroke — see `CardLift`). No hairline in dark.
     static let cardLiftShadowColor = shadowInk.opacity(0.40)
     static let cardLiftShadowRadius: CGFloat = 6
     static let cardLiftShadowY: CGFloat = 4
@@ -640,8 +742,8 @@ enum Theme {
     }
 }
 
-/// Which light-mode shadow a card keeps under `cardLift` — dark is always
-/// Card Lift Dark.
+/// Which light-mode shadow a card keeps under `cardLift` — dark always takes
+/// the shadow plus the card's light.
 enum CardLightElevation {
     /// Figma "Card Float" (the detail hero, the metric cards).
     case float
@@ -649,25 +751,40 @@ enum CardLightElevation {
     case rest
 }
 
+/// Whether dark cards draw their own light (sheen and edge). The Activity
+/// page turns it off: its cards stay flat over its own, stronger background
+/// light (owner, 2026-12-14).
+private struct ShowsCardLightKey: EnvironmentKey {
+    static let defaultValue = true
+}
+
+extension EnvironmentValues {
+    var showsCardLight: Bool {
+        get { self[ShowsCardLightKey.self] }
+        set { self[ShowsCardLightKey.self] = newValue }
+    }
+}
+
 /// Card elevation for both modes: light = the chosen light shadow + the
-/// 0.5pt hairline; dark = Card Lift Dark (1pt inner top highlight + black
-/// 40% drop), no hairline (owner ruling 2026-10-06 #6).
+/// 0.5pt hairline; dark = the black 40% drop shadow plus the card's light —
+/// a top sheen and a 1pt gradient edge — which `showsCardLight` can switch
+/// off. A card that carries the blue selected stroke leaves the edge off
+/// (`showsEdge`), so two outlines never stack. No hairline in dark.
 private struct CardLift: ViewModifier {
     let cornerRadius: CGFloat
     let light: CardLightElevation
+    let showsEdge: Bool
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.showsCardLight) private var showsCardLight
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         if colorScheme == .dark {
             content
                 .overlay {
-                    // The inner shadow, literally: the card's shape minus
-                    // itself moved down 1pt leaves a 1pt crescent along the
-                    // top edge that tapers into the corners.
-                    shape.subtracting(shape.offset(y: Theme.cardLiftHighlightY))
-                        .fill(Theme.cardLiftHighlight)
-                        .allowsHitTesting(false)
+                    if showsCardLight {
+                        cardLight(in: shape)
+                    }
                 }
                 .shadow(color: Theme.cardLiftShadowColor, radius: Theme.cardLiftShadowRadius,
                         x: 0, y: Theme.cardLiftShadowY)
@@ -685,6 +802,25 @@ private struct CardLift: ViewModifier {
             }
         }
     }
+
+    /// The sheen fades white to white-at-0% (never through grey).
+    private func cardLight(in shape: RoundedRectangle) -> some View {
+        ZStack {
+            shape.fill(LinearGradient(
+                stops: [.init(color: Theme.cardSheenTop, location: 0),
+                        .init(color: Theme.cardSheenTop.opacity(0), location: Theme.cardSheenEndLocation)],
+                startPoint: .top, endPoint: .bottom))
+            if showsEdge {
+                shape.strokeBorder(LinearGradient(
+                    stops: [.init(color: Theme.cardEdgeTop, location: 0),
+                            .init(color: Theme.cardEdgeMiddle, location: 0.5),
+                            .init(color: Theme.cardEdgeBottom, location: 1)],
+                    startPoint: .top, endPoint: .bottom),
+                                   lineWidth: Theme.cardEdgeWidth)
+            }
+        }
+        .allowsHitTesting(false)
+    }
 }
 
 extension View {
@@ -695,8 +831,9 @@ extension View {
 
     /// A card's elevation in either mode — after the card's background and
     /// clip, in place of a shadow + hairline pair.
-    func cardLift(cornerRadius: CGFloat, light: CardLightElevation = .float) -> some View {
-        modifier(CardLift(cornerRadius: cornerRadius, light: light))
+    func cardLift(cornerRadius: CGFloat, light: CardLightElevation = .float,
+                  showsEdge: Bool = true) -> some View {
+        modifier(CardLift(cornerRadius: cornerRadius, light: light, showsEdge: showsEdge))
     }
 }
 
@@ -709,9 +846,102 @@ extension View {
     /// screen's ground in dark instead of the system grouped greys.
     func appGroundedList() -> some View {
         scrollContentBackground(.hidden)
-            .background(Theme.appBackground.ignoresSafeArea())
+            .appGround()
     }
 
     /// Rows on the app's card surface.
+    /// Flat card colour: a system list draws each row on its own and exposes
+    /// neither a row's place in its section nor the grouped card's shape, so
+    /// it cannot draw one sheen and edge per card (the card light is not
+    /// drawn on grouped lists).
     func appCardRows() -> some View { listRowBackground(Theme.cardBackground) }
+}
+
+// MARK: Depth light behind the content (dark only)
+
+/// One stop of a background light's radial gradient: white at the token's
+/// alpha, `location` 0 (centre) to 1 (the ellipse's edge).
+struct BackgroundLightStop {
+    let color: UIColor
+    let location: Double
+}
+
+/// The two background lights (Figma "Depth treatment" and the approved
+/// Activity page frame): an elliptical radial gradient of white over the
+/// black ground, centred horizontally, `centreY` below the screen's top.
+enum BackgroundLightStyle {
+    /// Every dark screen except the Activity page.
+    case weak
+    /// The Activity page: stronger, because its cards stay flat.
+    case activity
+
+    var centreY: CGFloat { 380 }
+
+    var horizontalRadius: CGFloat {
+        switch self {
+        case .weak: return 420
+        case .activity: return 480
+        }
+    }
+
+    var verticalRadius: CGFloat {
+        switch self {
+        case .weak: return 560
+        case .activity: return 620
+        }
+    }
+
+    var stops: [BackgroundLightStop] {
+        typealias Colors = Theme.UIColors
+        switch self {
+        case .weak:
+            return [BackgroundLightStop(color: Colors.backgroundLightPeak, location: 0),
+                    BackgroundLightStop(color: Colors.backgroundLightMid, location: 0.5),
+                    BackgroundLightStop(color: Colors.depthLightClear, location: 1)]
+        case .activity:
+            return [BackgroundLightStop(color: Colors.activityLightPeak, location: 0),
+                    BackgroundLightStop(color: Colors.activityLightInner, location: 0.40),
+                    BackgroundLightStop(color: Colors.activityLightMiddle, location: 0.65),
+                    BackgroundLightStop(color: Colors.activityLightOuter, location: 0.85),
+                    BackgroundLightStop(color: Colors.depthLightClear, location: 1)]
+        }
+    }
+}
+
+/// The light behind a screen's content: behind everything, over the ground,
+/// full-screen, never hit-testable. Every colour is clear in light, so light
+/// mode draws nothing visible.
+struct BackgroundLight: View {
+    let style: BackgroundLightStyle
+
+    var body: some View {
+        GeometryReader { screen in
+            // A circle scaled into the ellipse: SwiftUI has no radial
+            // gradient with two radii.
+            Circle()
+                .fill(RadialGradient(
+                    stops: style.stops.map { Gradient.Stop(color: Color(uiColor: $0.color), location: CGFloat($0.location)) },
+                    center: .center, startRadius: 0, endRadius: style.horizontalRadius))
+                .frame(width: style.horizontalRadius * 2, height: style.horizontalRadius * 2)
+                .scaleEffect(x: 1, y: style.verticalRadius / style.horizontalRadius)
+                .position(x: screen.size.width / 2, y: style.centreY)
+        }
+        .clipped()
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+extension View {
+    /// A screen's ground: `appBackground` with the background light over it.
+    func appGround(light style: BackgroundLightStyle = .weak) -> some View {
+        background {
+            ZStack {
+                Theme.appBackground
+                BackgroundLight(style: style)
+            }
+            .ignoresSafeArea()
+        }
+    }
 }
