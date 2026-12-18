@@ -105,6 +105,27 @@ final class FloatingPlusUITests: XCTestCase {
                           "the same swipe also moved the list")
     }
 
+    /// Owner ruling 18 December: with the button open, a pull on the list
+    /// closes the button and refreshes. No call was made in the last 60
+    /// seconds (the launch fetch does not go through the refresh limit), so
+    /// the pull calls the server.
+    func testAPullWhileOpenClosesTheButtonAndRefreshes() {
+        let app = launchDashboard()
+        let card = app.buttons["card.cycling"]
+        XCTAssertTrue(card.waitForExistence(timeout: 8))
+        XCTAssertTrue(waitForRatingCallCount("1", in: app), "the launch rates once")
+
+        app.buttons["floatingPlus"].tap()
+        XCTAssertTrue(app.buttons["floatingPlus.refresh"].waitForExistence(timeout: 3))
+
+        let start = card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 320)))
+
+        XCTAssertTrue(app.buttons["floatingPlus.refresh"].waitForNonExistence(timeout: 3),
+                      "the pull closed the button")
+        XCTAssertTrue(waitForRatingCallCount("2", in: app), "the same pull refreshed")
+    }
+
     /// A tap outside the three buttons closes the button and reaches nothing
     /// else: a tap on a card does not open its detail.
     func testATapOnACardWhileOpenOnlyClosesTheButton() {

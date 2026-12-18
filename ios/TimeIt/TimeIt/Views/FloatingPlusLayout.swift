@@ -50,6 +50,20 @@ enum FloatingPlusLayout {
             + smallButtonCount * smallButtonDiameter
             + gapsBetweenSmallButtons * betweenSmallButtons
     }
+
+    /// The closed "+" disc's centre inside the small buttons' frame (their
+    /// stack plus its trailing and bottom margins), as a unit point. The
+    /// small buttons grow out of this point on opening and shrink back into
+    /// it on closing, so the closed "+" covers them at the end.
+    static func closedPlusCentre(inSmallButtonsFrameWithBell showsBell: Bool) -> UnitPoint {
+        let frameWidth = edgeMargin + smallButtonCentringInset + smallButtonDiameter
+        let smallButtonsStackHeight = riseWhenOpen(showsBell: showsBell) - plusToSmallButtons
+        let frameHeight = bottomMargin + smallButtonsStackHeight
+        let plusCentreFromTrailingEdge = edgeMargin + plusDiameter / 2
+        let plusCentreFromBottomEdge = bottomMargin + plusDiameter / 2
+        return UnitPoint(x: 1 - plusCentreFromTrailingEdge / frameWidth,
+                         y: 1 - plusCentreFromBottomEdge / frameHeight)
+    }
 }
 
 /// What VoiceOver reads on the floating "+" button (owner-approved words).

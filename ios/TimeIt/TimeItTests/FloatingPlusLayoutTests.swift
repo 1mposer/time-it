@@ -39,6 +39,25 @@ final class FloatingPlusLayoutTests: XCTestCase {
         XCTAssertEqual(Layout.riseWhenOpen(showsBell: false), 60)
     }
 
+    // MARK: Where the small buttons grow from
+
+    func testTheSmallButtonsGrowFromTheClosedPlusCentreWithTheBell() {
+        // Frame: 16 + 6 + 44 = 66 wide; 16 + 44 + 12 + 44 = 116 high.
+        // Closed "+" centre: 16 + 28 = 44 from the trailing edge and from
+        // the bottom edge, so 22 from the leading edge and 72 from the top.
+        let anchor = Layout.closedPlusCentre(inSmallButtonsFrameWithBell: true)
+        XCTAssertEqual(anchor.x, 22.0 / 66.0, accuracy: 0.0001)
+        XCTAssertEqual(anchor.y, 72.0 / 116.0, accuracy: 0.0001)
+    }
+
+    func testTheSmallButtonGrowsFromTheClosedPlusCentreWithoutTheBell() {
+        // Frame: 66 wide; 16 + 44 = 60 high. Centre 44 above the bottom:
+        // 16 from the top.
+        let anchor = Layout.closedPlusCentre(inSmallButtonsFrameWithBell: false)
+        XCTAssertEqual(anchor.x, 22.0 / 66.0, accuracy: 0.0001)
+        XCTAssertEqual(anchor.y, 16.0 / 60.0, accuracy: 0.0001)
+    }
+
     // MARK: The bell
 
     func testTheBellShowsExactlyWhenNotificationsAreOff() {

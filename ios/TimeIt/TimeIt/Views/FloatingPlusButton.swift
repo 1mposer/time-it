@@ -32,8 +32,6 @@ struct FloatingPlusButton: View {
     @State private var refreshPressCount = 0
 
     private static let smallGlyphSize: CGFloat = 17
-    /// The small discs' size while closed: a dot behind the "+".
-    private static let closedScale: CGFloat = 0.01
 
     private var plusGlyphSize: CGFloat {
         min(scaledPlusGlyphSize, DashboardLayout.addGlyphMax)
@@ -41,19 +39,18 @@ struct FloatingPlusButton: View {
 
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
+            // The small buttons exist only while the button is open (and
+            // during the closing motion). Kept in the tree while closed, they
+            // stayed in the UI-test element tree although accessibility was
+            // hidden on them, and a disc scaled to a dot still drew a speck. Drawn behind the "+", so the "+" covers them as they
+            // shrink back into its centre.
+            if isOpen {
+                smallButtons
+                    .padding(.trailing, FloatingPlusLayout.edgeMargin + FloatingPlusLayout.smallButtonCentringInset)
+                    .padding(.bottom, FloatingPlusLayout.bottomMargin)
+                    .transition(smallButtonsTransition)
+            }
             placedPlus
-            smallButtons
-                .padding(.trailing, FloatingPlusLayout.edgeMargin + FloatingPlusLayout.smallButtonCentringInset)
-                .padding(.bottom, FloatingPlusLayout.bottomMargin)
-                // The glass discs stay in the tree and never fade as glass
-                // (a glass surface inserted under an opacity transition pops
-                // in late — the old bell's flaw, PR-085). They grow from a
-                // dot and their glyphs fade. Reduce Motion: no travel, the
-                // whole disc cross-fades.
-                .scaleEffect(isOpen || reduceMotion ? 1 : Self.closedScale)
-                .opacity(reduceMotion && !isOpen ? 0 : 1)
-                .allowsHitTesting(isOpen)
-                .accessibilityHidden(!isOpen)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
         // Its own accessibility container, so the sort priorities below order
@@ -77,6 +74,18 @@ struct FloatingPlusButton: View {
             plusButton(rise: isOpen ? FloatingPlusLayout.riseWhenOpen(showsBell: showsBell) : 0)
                 .animation(Theme.Motion.reveal, value: isOpen)
         }
+    }
+
+    /// With motion: the small buttons grow out of the closed "+" centre and
+    /// shrink back into it — a scale only. Their glass is never faded: a
+    /// glass surface under an opacity transition pops in late (the old
+    /// bell's flaw, PR-085). Reduce Motion: no travel and no growth, a
+    /// cross-fade.
+    private var smallButtonsTransition: AnyTransition {
+        if reduceMotion {
+            return .opacity
+        }
+        return .scale(scale: 0, anchor: FloatingPlusLayout.closedPlusCentre(inSmallButtonsFrameWithBell: showsBell))
     }
 
     // MARK: Open and close
@@ -170,7 +179,6 @@ struct FloatingPlusButton: View {
         Image(systemName: symbolName)
             .font(.system(size: Self.smallGlyphSize, weight: .semibold))
             .foregroundStyle(Theme.accentBrand)
-            .opacity(isOpen ? 1 : 0)
             .frame(width: FloatingPlusLayout.smallButtonDiameter, height: FloatingPlusLayout.smallButtonDiameter)
             .roundGlassSurface()
             .contentShape(Circle())
