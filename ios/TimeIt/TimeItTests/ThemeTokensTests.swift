@@ -304,6 +304,14 @@ final class ThemeTokensTests: XCTestCase {
         XCTAssertEqual(Theme.cardEdgeWidth, 1)
     }
 
+    /// The card's inner shadow: white 6%, one point down, no blur. It is the
+    /// faint light line just inside a dark card's top edge.
+    func testCardInnerShadowToken() {
+        typealias T = Theme.UIColors
+        assertToken(T.cardInnerShadow, light: 0xffffff, dark: 0xffffff, lightAlpha: 0, darkAlpha: 6, "card inner shadow")
+        XCTAssertEqual(Theme.cardInnerShadowOffsetY, 1)
+    }
+
     /// Round glass buttons in dark: fill #2C2C2E and a white 22% stroke.
     func testRaisedControlTokens() {
         typealias T = Theme.UIColors
@@ -321,6 +329,7 @@ final class ThemeTokensTests: XCTestCase {
             ("activityLightMiddle", T.activityLightMiddle), ("activityLightOuter", T.activityLightOuter),
             ("cardSheenTop", T.cardSheenTop), ("cardEdgeTop", T.cardEdgeTop),
             ("cardEdgeMiddle", T.cardEdgeMiddle), ("cardEdgeBottom", T.cardEdgeBottom),
+            ("cardInnerShadow", T.cardInnerShadow),
             ("raisedControlFill", T.raisedControlFill), ("raisedControlStroke", T.raisedControlStroke),
         ]
         for (name, token) in depthTokens {

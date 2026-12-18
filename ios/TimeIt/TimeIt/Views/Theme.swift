@@ -172,6 +172,9 @@ enum Theme {
                                                     lightAlpha: 0, darkAlpha: 0.06)
         static let cardEdgeBottom = UIColor.dynamic(light: 0xffffff, dark: 0xffffff,
                                                     lightAlpha: 0, darkAlpha: 0.04)
+        /// Placeholder value; the real one lands in the next commit.
+        static let cardInnerShadow = UIColor.dynamic(light: 0xffffff, dark: 0xffffff,
+                                                     lightAlpha: 0, darkAlpha: 0)
         /// Round glass buttons in dark: a raised #2C2C2E fill with a white
         /// 22% stroke. Clear in light, where the system glass draws alone.
         static let raisedControlFill = UIColor.dynamic(light: 0x2c2c2e, dark: 0x2c2c2e,
@@ -280,6 +283,9 @@ enum Theme {
     static let cardSheenEndLocation: CGFloat = 0.6
     /// The card edge's inside stroke width.
     static let cardEdgeWidth: CGFloat = 1
+    static let cardInnerShadow = Color(uiColor: UIColors.cardInnerShadow)
+    /// Placeholder value; the real one lands in the next commit.
+    static let cardInnerShadowOffsetY: CGFloat = 0
     static let raisedControlFill = Color(uiColor: UIColors.raisedControlFill)
     static let raisedControlStroke = Color(uiColor: UIColors.raisedControlStroke)
     static let raisedControlStrokeWidth: CGFloat = 1
