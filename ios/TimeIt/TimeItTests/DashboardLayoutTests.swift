@@ -28,12 +28,8 @@ final class DashboardLayoutTests: XCTestCase {
     func testTheCardListStartsTwentyFourBelowTheHeader() {
         // Owner, 18 December 2026: the first card is 24 below the header, in
         // light and dark, whatever the header's height (three town-name
-        // lengths change it).
-        XCTAssertEqual(L.cardListTopInset, 24)
-    }
-
-    func testTheCardListsTopInsetHasOneHome() {
-        XCTAssertEqual(L.cardListTopInset, Theme.Spacing.listBelowHeader)
+        // lengths change it). The one pin of this value.
+        XCTAssertEqual(Theme.Spacing.listBelowHeader, 24)
     }
 
     func testATallHeaderNeverPushesTheFirstLaunchHeroFurtherDown() {

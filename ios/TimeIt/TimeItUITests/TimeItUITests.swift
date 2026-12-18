@@ -563,6 +563,15 @@ final class TimeItUITests: XCTestCase {
 
         XCTAssertTrue(limitAlert.waitForNonExistence(timeout: 3))
         XCTAssertFalse(app.textFields["editor.name"].waitForExistence(timeout: 2), "OK opens no wizard")
+        // Still 10 Activities. The list is lazy, so not every card exists
+        // on screen: a second add attempt raising the alert again proves the
+        // list is still full.
+        XCTAssertGreaterThanOrEqual(cardCount(in: app), 1, "the list still shows its cards")
+        plus.tap()
+        XCTAssertTrue(app.buttons["floatingPlus.refresh"].waitForExistence(timeout: 3))
+        plus.tap()
+        XCTAssertTrue(limitAlert.waitForExistence(timeout: 5), "still at the cap: the alert comes again")
+        limitAlert.buttons["OK"].tap()
         attachElementScreenshot(plus.screenshot(), named: "floating-plus-at-cap-after-alert")
     }
 

@@ -8,10 +8,10 @@ final class FloatingPlusUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func launchDashboard() -> XCUIApplication {
+    private func launchDashboard(extraArguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["UITEST_MOCK_SUCCESS", "UITEST_RESET", "UITEST_SEED_LIVE", "UITEST_LOCATION",
-                               "UITEST_SKIP_OPENING", "UITEST_NOW=2026-06-19T00:30:00Z"]
+                               "UITEST_SKIP_OPENING", "UITEST_NOW=2026-06-19T00:30:00Z"] + extraArguments
         app.launch()
         return app
     }
@@ -74,5 +74,65 @@ final class FloatingPlusUITests: XCTestCase {
         app.buttons["Done"].tap()
         XCTAssertTrue(plus.waitForExistence(timeout: 5))
         XCTAssertFalse(bell.exists, "the button closed when Settings opened")
+    }
+
+    /// Owner ruling 9: a user who chose "Don't show again" in an earlier
+    /// version sees the bell again. `UITEST_OLD_DONT_SHOW_AGAIN` stores that
+    /// old choice before the app reads its preferences.
+    func testTheBellShowsForAUserWhoChoseDontShowAgainInTheOldVersion() {
+        let app = launchDashboard(extraArguments: ["UITEST_OLD_DONT_SHOW_AGAIN"])
+        XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 8))
+        app.buttons["floatingPlus"].tap()
+        XCTAssertTrue(app.buttons["floatingPlus.bell"].waitForExistence(timeout: 3),
+                      "the stored old choice must not hide the bell")
+    }
+
+    /// Owner ruling 18 December: with the button open, one swipe on the list
+    /// closes the button AND scrolls the list in the same move.
+    func testOneSwipeOnTheListClosesTheOpenButtonAndScrollsTheList() {
+        let app = launchDashboard(extraArguments: ["UITEST_SEED_AT_CAP"])
+        let card = app.buttons["card.cycling"]
+        XCTAssertTrue(card.waitForExistence(timeout: 8))
+        let topBeforeTheSwipe = card.frame.minY
+
+        app.buttons["floatingPlus"].tap()
+        XCTAssertTrue(app.buttons["floatingPlus.refresh"].waitForExistence(timeout: 3))
+        app.swipeUp()
+
+        XCTAssertTrue(app.buttons["floatingPlus.refresh"].waitForNonExistence(timeout: 3),
+                      "the swipe closed the small buttons")
+        XCTAssertLessThan(card.frame.minY, topBeforeTheSwipe - 20,
+                          "the same swipe also moved the list")
+    }
+
+    /// A tap outside the three buttons closes the button and reaches nothing
+    /// else: a tap on a card does not open its detail.
+    func testATapOnACardWhileOpenOnlyClosesTheButton() {
+        let app = launchDashboard()
+        let card = app.buttons["card.cycling"]
+        XCTAssertTrue(card.waitForExistence(timeout: 8))
+        app.buttons["floatingPlus"].tap()
+        XCTAssertTrue(app.buttons["floatingPlus.refresh"].waitForExistence(timeout: 3))
+
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.25)).tap()
+
+        XCTAssertTrue(app.buttons["floatingPlus.refresh"].waitForNonExistence(timeout: 3), "the tap closed it")
+        XCTAssertFalse(app.navigationBars["Cycling"].waitForExistence(timeout: 1.5),
+                       "and did not open the card's detail")
+    }
+
+    /// The same for the header: a tap on the appearance toggle only closes.
+    func testATapOnTheHeaderWhileOpenOnlyClosesTheButton() {
+        let app = launchDashboard()
+        XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 8))
+        let toggle = app.buttons["appearanceToggle"]
+        let labelBefore = toggle.label
+        app.buttons["floatingPlus"].tap()
+        XCTAssertTrue(app.buttons["floatingPlus.refresh"].waitForExistence(timeout: 3))
+
+        toggle.tap()
+
+        XCTAssertTrue(app.buttons["floatingPlus.refresh"].waitForNonExistence(timeout: 3))
+        XCTAssertEqual(toggle.label, labelBefore, "the tap did not switch the appearance")
     }
 }
