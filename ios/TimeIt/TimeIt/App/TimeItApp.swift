@@ -31,6 +31,11 @@ struct TimeItApp: App {
            let data = try? JSONEncoder().encode([PreviewFixtures.cycling, PreviewFixtures.fishingLite]) {
             UserDefaults.standard.set(data, forKey: ActivityStore.storageKey)
         }
+        // A user who chose "Don't show again" in an earlier version: the old
+        // choice is stored, and the floating button's bell must still show.
+        if ProcessInfo.processInfo.arguments.contains("UITEST_OLD_DONT_SHOW_AGAIN") {
+            UserDefaults.standard.set(true, forKey: PreferencesStore.pushCalloutDismissedKey)
+        }
         // A full list (the soft cap), so the Activity-limit UI test starts at
         // the cap instead of walking the wizard once per Activity.
         if ProcessInfo.processInfo.arguments.contains("UITEST_SEED_AT_CAP"),

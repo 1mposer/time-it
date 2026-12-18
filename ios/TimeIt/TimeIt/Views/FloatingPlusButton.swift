@@ -6,8 +6,9 @@ import SwiftUI
 /// Closed: one 56pt "+" disc. A tap opens it: the "+" rises and the small
 /// buttons appear below it, in this order from the top: "+", the bell (only
 /// while notifications are off), Refresh. A tap on "+" while open adds an
-/// Activity. A tap outside the three buttons, or the start of a scroll,
-/// closes it and does nothing else.
+/// Activity. A tap outside the three buttons closes it and does nothing
+/// else; a scroll or pull closes it and still scrolls (the two modifiers at
+/// the end of this file, applied by the screen to its lists and header).
 ///
 /// The view holds no rules of its own: sizes and spacing come from
 /// `FloatingPlusLayout`, what the buttons do comes from the closures.
@@ -29,8 +30,8 @@ struct FloatingPlusButton: View {
     @State private var refreshPressCount = 0
 
     private static let smallGlyphSize: CGFloat = 17
-    /// How far a drag must travel before it counts as the start of a scroll.
-    private static let scrollStartDistance: CGFloat = 8
+    /// The small discs' size while closed: a dot behind the "+".
+    private static let closedScale: CGFloat = 0.01
 
     private var plusGlyphSize: CGFloat {
         min(scaledPlusGlyphSize, DashboardLayout.addGlyphMax)
@@ -38,24 +39,38 @@ struct FloatingPlusButton: View {
 
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
-            if isOpen {
-                outsideCatcher
-            }
-            plusButton
-                .padding(.trailing, FloatingPlusLayout.edgeMargin)
+            placedPlus
+            smallButtons
+                .padding(.trailing, FloatingPlusLayout.edgeMargin + FloatingPlusLayout.smallButtonCentringInset)
                 .padding(.bottom, FloatingPlusLayout.bottomMargin)
-                .offset(y: isOpen ? -FloatingPlusLayout.riseWhenOpen(showsBell: showsBell) : 0)
-                // Reduce Motion: no travel — the "+" changes place at once
-                // while the small buttons cross-fade.
-                .animation(plusTravelAnimation, value: isOpen)
-            if isOpen {
-                smallButtons
-                    .padding(.trailing, FloatingPlusLayout.edgeMargin + FloatingPlusLayout.smallButtonCentringInset)
-                    .padding(.bottom, FloatingPlusLayout.bottomMargin)
-                    .transition(smallButtonsTransition)
-            }
+                // The glass discs stay in the tree and never fade as glass
+                // (a glass surface inserted under an opacity transition pops
+                // in late — the old bell's flaw, PR-085). They grow from a
+                // dot and their glyphs fade. Reduce Motion: no travel, the
+                // whole disc cross-fades.
+                .scaleEffect(isOpen || reduceMotion ? 1 : Self.closedScale)
+                .opacity(reduceMotion && !isOpen ? 0 : 1)
+                .allowsHitTesting(isOpen)
+                .accessibilityHidden(!isOpen)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+    }
+
+    /// The "+" in its closed or its open place. With motion it travels; under
+    /// Reduce Motion the two places cross-fade with no travel.
+    @ViewBuilder private var placedPlus: some View {
+        if reduceMotion {
+            if isOpen {
+                plusButton(rise: FloatingPlusLayout.riseWhenOpen(showsBell: showsBell))
+                    .transition(.opacity)
+            } else {
+                plusButton(rise: 0)
+                    .transition(.opacity)
+            }
+        } else {
+            plusButton(rise: isOpen ? FloatingPlusLayout.riseWhenOpen(showsBell: showsBell) : 0)
+                .animation(Theme.Motion.reveal, value: isOpen)
+        }
     }
 
     // MARK: Open and close
@@ -81,30 +96,16 @@ struct FloatingPlusButton: View {
         close()
     }
 
-    /// Nil under Reduce Motion: the "+" does not travel.
-    private var plusTravelAnimation: Animation? {
-        reduceMotion ? nil : Theme.Motion.reveal
-    }
-
-    private var smallButtonsTransition: AnyTransition {
-        reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.6, anchor: .top))
-    }
-
     // MARK: Parts
 
-    /// Fills the screen behind the three buttons while open, so a tap outside
-    /// them closes the button and reaches nothing else, and a drag (the start
-    /// of a scroll or a pull) closes it.
-    private var outsideCatcher: some View {
-        Color.clear
-            .contentShape(Rectangle())
-            .ignoresSafeArea()
-            .onTapGesture { close() }
-            .gesture(DragGesture(minimumDistance: Self.scrollStartDistance).onChanged { _ in close() })
-            .accessibilityHidden(true)
+    private func plusButton(rise: CGFloat) -> some View {
+        plusDisc
+            .padding(.trailing, FloatingPlusLayout.edgeMargin)
+            .padding(.bottom, FloatingPlusLayout.bottomMargin)
+            .offset(y: -rise)
     }
 
-    private var plusButton: some View {
+    private var plusDisc: some View {
         // The light tap only when the tap adds an Activity (opens a sheet).
         GlassControl(presentsSheet: isOpen,
                      identifier: "floatingPlus",
@@ -122,6 +123,8 @@ struct FloatingPlusButton: View {
         // Works in both states: adds an Activity without opening first.
         .accessibilityAction(named: FloatingPlusCopy.plusLabel) { addActivity() }
         .accessibilityAction(.escape) { close() }
+        // Reading order: "+", bell, Refresh.
+        .accessibilitySortPriority(3)
     }
 
     private var smallButtons: some View {
@@ -144,6 +147,7 @@ struct FloatingPlusButton: View {
             smallDisc(symbolName: "bell.fill")
         }
         .accessibilityHint(FloatingPlusCopy.bellHint)
+        .accessibilitySortPriority(2)
     }
 
     private var refreshButton: some View {
@@ -157,14 +161,75 @@ struct FloatingPlusButton: View {
         }
         .accessibilityValue(refreshAccessibilityValue)
         .sensoryFeedback(.impact(weight: .light), trigger: refreshPressCount)
+        .accessibilitySortPriority(1)
     }
 
     private func smallDisc(symbolName: String) -> some View {
         Image(systemName: symbolName)
             .font(.system(size: Self.smallGlyphSize, weight: .semibold))
             .foregroundStyle(Theme.accentBrand)
+            .opacity(isOpen ? 1 : 0)
             .frame(width: FloatingPlusLayout.smallButtonDiameter, height: FloatingPlusLayout.smallButtonDiameter)
             .roundGlassSurface()
             .contentShape(Circle())
+    }
+}
+
+// MARK: Outside taps and scrolls (owner, 18 December 2026)
+
+/// How far (points) a list must move before it counts as a scroll.
+private let scrollStartDistance: CGFloat = 4
+
+extension View {
+    /// For the content INSIDE a `ScrollView`. While the button is open its
+    /// taps do nothing (a tap outside the three buttons only closes it), and
+    /// the list moving closes it. The ScrollView itself is never covered, so
+    /// the same swipe still scrolls and a pull still pulls. The move is read
+    /// from the content's frame in the scroll view's space, which works from
+    /// iOS 17 (the project's target).
+    func closesFloatingPlusWhenScrolled(isOpen: Bool, onClose: @escaping () -> Void) -> some View {
+        modifier(ClosesFloatingPlusWhenScrolled(isOpen: isOpen, onClose: onClose))
+    }
+
+    /// For the `ScrollView` itself: a tap on it while the button is open
+    /// closes it. Card taps are off while open (above), so the tap lands here.
+    func closesFloatingPlusOnTap(isOpen: Bool, onClose: @escaping () -> Void) -> some View {
+        self.contentShape(Rectangle())
+            .gesture(TapGesture().onEnded { onClose() }, including: isOpen ? .all : .none)
+    }
+
+    /// For a screen part that never scrolls (the header): while open, a tap
+    /// on it only closes the button.
+    func closesFloatingPlusOnTapAndBlocksTaps(isOpen: Bool, onClose: @escaping () -> Void) -> some View {
+        overlay {
+            if isOpen {
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onTapGesture { onClose() }
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+}
+
+private struct ClosesFloatingPlusWhenScrolled: ViewModifier {
+    let isOpen: Bool
+    let onClose: () -> Void
+
+    @State private var contentTopInScrollView: CGFloat = 0
+    @State private var contentTopWhenOpened: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .allowsHitTesting(!isOpen)
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .scrollView).minY } action: { newTop in
+                contentTopInScrollView = newTop
+                if isOpen, abs(newTop - contentTopWhenOpened) > scrollStartDistance {
+                    onClose()
+                }
+            }
+            .onChange(of: isOpen) { _, nowOpen in
+                if nowOpen { contentTopWhenOpened = contentTopInScrollView }
+            }
     }
 }

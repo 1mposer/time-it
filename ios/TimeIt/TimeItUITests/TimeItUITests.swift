@@ -419,7 +419,7 @@ final class TimeItUITests: XCTestCase {
         XCTAssertFalse(app.buttons["card.cycling"].exists)
     }
 
-    // MARK: - Editor wizard flows (ghost add-card straight into the wizard)
+    // MARK: - Editor wizard flows (the floating + straight into the wizard)
 
     func testFloatingPlusSitsOverTheListAndOpensTheWizardOnItsSecondTap() {
         let app = launchApp()
@@ -2130,7 +2130,7 @@ final class TimeItUITests: XCTestCase {
     func testPolishScreenTourDark() { polishScreenTour(appearance: "dark") }
 
     /// The surfaces the owner rules on from screenshots: home at the default
-    /// size and at AX-XXXL, the add slot after the list, and the detail page
+    /// size and at AX-XXXL, the closed floating +, and the detail page
     /// (top and scrolled to its containers).
     private func polishScreenTour(appearance: String) {
         let base = ["UITEST_MOCK_SUCCESS", "UITEST_RESET", "UITEST_SEED_LIVE", "UITEST_LOCATION",

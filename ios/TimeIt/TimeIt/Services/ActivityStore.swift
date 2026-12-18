@@ -2,7 +2,7 @@ import Foundation
 
 /// The single source of truth for the user's authored Activity list.
 /// Ordered (store order = request order = card order), EMPTY on first launch
-/// (the dashboard's Add card is the only path in — the template showcase was
+/// (the Add Activity controls are the only path in — the template showcase was
 /// removed 2026-09-01), persisted to UserDefaults on every mutation.
 @MainActor
 final class ActivityStore: ObservableObject {

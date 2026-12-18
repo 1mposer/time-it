@@ -47,19 +47,14 @@ struct DashboardView: View {
 
     /// The first list item's resting top below the header, per state — the
     /// melt's anchor. The card and dormant lists put the first Activity card
-    /// 24pt below the header (`DashboardLayout.cardListTopInset`); the
+    /// 24pt below the header (`Theme.Spacing.listBelowHeader`); the
     /// first-launch hero's top is its capsule's eye level less the hero's
     /// own padding above the capsule.
     private var firstItemInset: CGFloat {
         if !viewModel.hasActivities {
             return Theme.Spacing.lg + firstLaunchHeroTop
         }
-        return listTopInset
-    }
-
-    /// The card / dormant list's top padding below the header.
-    private var listTopInset: CGFloat {
-        DashboardLayout.cardListTopInset
+        return Theme.Spacing.listBelowHeader
     }
 
     /// The Add-Activity hero's top padding: its capsule's glass top lands at
@@ -119,6 +114,7 @@ struct DashboardView: View {
                 // words stop growing at xxxLarge — the cards below keep the
                 // full Dynamic Type range (owner, build 10 POLISH item 6).
                 .dynamicTypeSize(...Self.headerTypeCap)
+                .closesFloatingPlusOnTapAndBlocksTaps(isOpen: floatingPlusIsOpen, onClose: closeFloatingPlus)
                 // The header is pinned (outside every ScrollView) — its
                 // bottom edge is where each state's list begins.
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: {
@@ -319,8 +315,8 @@ struct DashboardView: View {
 
     /// Legacy edge case (pre-template-removal installs): a stored Activity
     /// with no confirmed Range. Nothing rates and no request is made, so the
-    /// list renders "Set your range →" cards with the ghost add-card after —
-    /// never a dead end.
+    /// list renders "Set your range →" cards — never a dead end (the floating
+    /// "+" adds Activities here too).
     private var dormantList: some View {
         ScrollView {
             LazyVStack(spacing: Theme.Spacing.cardGap) {
@@ -328,10 +324,12 @@ struct DashboardView: View {
                     dormantCard(for: authored)
                 }
             }
-            .padding(.top, listTopInset)
+            .padding(.top, Theme.Spacing.listBelowHeader)
             .padding(.bottom, FloatingPlusLayout.listBottomInset)
             .padding(.horizontal, RethinkLayout.margin)
+            .closesFloatingPlusWhenScrolled(isOpen: floatingPlusIsOpen, onClose: closeFloatingPlus)
         }
+        .closesFloatingPlusOnTap(isOpen: floatingPlusIsOpen, onClose: closeFloatingPlus)
     }
 
     /// A dormant Activity's card: no weather, no timeline — the Range door
@@ -405,7 +403,11 @@ struct DashboardView: View {
                 locationActions
             }
             .padding(14)
+            // Room for the floating "+" at the largest text sizes.
+            .padding(.bottom, FloatingPlusLayout.listBottomInset)
+            .closesFloatingPlusWhenScrolled(isOpen: floatingPlusIsOpen, onClose: closeFloatingPlus)
         }
+        .closesFloatingPlusOnTap(isOpen: floatingPlusIsOpen, onClose: closeFloatingPlus)
     }
 
     /// The two location CTAs, shared by the no-location state and the
@@ -516,8 +518,11 @@ struct DashboardView: View {
                 .padding(.top, 8)
             }
             .padding(14)
+            .padding(.bottom, FloatingPlusLayout.listBottomInset)
             .frame(maxWidth: .infinity)
+            .closesFloatingPlusWhenScrolled(isOpen: floatingPlusIsOpen, onClose: closeFloatingPlus)
         }
+        .closesFloatingPlusOnTap(isOpen: floatingPlusIsOpen, onClose: closeFloatingPlus)
     }
 
     /// Iterates the store in store order (= request order): a live Activity
@@ -539,9 +544,10 @@ struct DashboardView: View {
                         .id(authored.id)
                     }
                 }
-                .padding(.top, listTopInset)
+                .padding(.top, Theme.Spacing.listBelowHeader)
                 .padding(.bottom, FloatingPlusLayout.listBottomInset)
                 .padding(.horizontal, RethinkLayout.margin)
+                .closesFloatingPlusWhenScrolled(isOpen: floatingPlusIsOpen, onClose: closeFloatingPlus)
                 // The top overscroll: the padded content's top in the scroll
                 // view's space rests at 0 and goes positive when pulled past
                 // the top. Clamped and deduplicated, so normal scrolling never
@@ -552,6 +558,7 @@ struct DashboardView: View {
                     if value != pullOverscroll { pullOverscroll = value }
                 }
             }
+            .closesFloatingPlusOnTap(isOpen: floatingPlusIsOpen, onClose: closeFloatingPlus)
             // Pull-to-refresh over the same overscroll the stagger reads,
             // firing only past `PullRefresh.threshold` (owner report
             // 2026-11-05: the system control fired too early); `refresh()`
@@ -625,18 +632,23 @@ struct DashboardView: View {
         FloatingPlusButton(isOpen: $floatingPlusIsOpen,
                            showsBell: FloatingPlusLayout.showsBell(notificationsAreOn: registration.isEnabled),
                            refreshAccessibilityValue: viewModel.updatedLabel ?? "",
-                           onAddActivity: addActivityFromFloatingPlus,
+                           onAddActivity: addActivityOrShowLimit,
                            onBell: { showSettings = true },
                            onRefresh: refreshFromFloatingPlus)
     }
 
-    /// "+" while open: the Add Activity sheet, or the cap alert at the cap.
-    private func addActivityFromFloatingPlus() {
+    /// The one add rule, for the floating "+" and the first-launch capsule:
+    /// the Add Activity sheet, or the limit alert at the cap.
+    private func addActivityOrShowLimit() {
         if store.isAtCap {
             showingCapAlert = true
         } else {
             showAdd = true
         }
+    }
+
+    private func closeFloatingPlus() {
+        withAnimation(Theme.Motion.reveal(reduceMotion: reduceMotion)) { floatingPlusIsOpen = false }
     }
 
     /// Refresh: a haptic on every press (the button gives it); the server is
@@ -676,20 +688,15 @@ struct DashboardView: View {
 
     /// "⊕ Add Activity" — a 40pt glass capsule (plus.circle + 16pt Semibold
     /// in `accentBrand`) inside a 44pt hit target (2pt above and below,
-    /// outside the glass) that opens the wizard; the first-launch hero
-    /// and the add slot after the list are the same control. At the soft cap
+    /// outside the glass) that opens the wizard; the first-launch hero's
+    /// control (the floating "+" does the same job once an Activity exists —
+    /// both use `addActivityOrShowLimit`). At the soft cap
     /// it reads "You can have up to N Activities." and is drawn at 50% like a
     /// disabled control, but a tap still answers: it raises the limit alert
     /// (title and "Delete one to add another.") instead of opening the wizard.
     private func addActivityCapsule(identifier: String) -> some View {
         let atCap = store.isAtCap
-        return GlassControl(presentsSheet: true, identifier: identifier) {
-            if atCap {
-                showingCapAlert = true
-            } else {
-                showAdd = true
-            }
-        } label: {
+        return GlassControl(presentsSheet: true, identifier: identifier, action: addActivityOrShowLimit) {
             HStack(spacing: DashboardLayout.addGlyphToWords) {
                 Image(systemName: "plus.circle")
                 Text(atCap ? ActivityCapCopy.limitSentence : AddActivityCopy.buttonTitle)
@@ -828,8 +835,9 @@ struct DetailRoute: Hashable {
 
 /// Where the dashboard's first item rests: the first-launch Add Activity
 /// capsule at eye level (build 10 POLISH item 2), the first Activity card 24pt
-/// below the header (owner, 18 December 2026). Pure, so the geometry is
-/// pinned by `DashboardLayoutTests`.
+/// below the header (owner, 18 December 2026; that value is
+/// `Theme.Spacing.listBelowHeader`). Pure, so the geometry is pinned by
+/// `DashboardLayoutTests`.
 enum DashboardLayout {
     /// Eye level, below the top safe-area inset (the first-launch hero's
     /// rule; the card list no longer uses it): the first-launch capsule's
@@ -850,12 +858,6 @@ enum DashboardLayout {
     /// The gap between the "+" and the words in the first-launch / at-cap
     /// Add Activity capsule.
     static let addGlyphToWords: CGFloat = 6
-
-    /// The card list's top padding below the header (owner, 18 December
-    /// 2026: the first card starts 24pt below it, in light and dark, at any
-    /// header height). `Theme.Spacing.listBelowHeader` is its one home; the
-    /// first-launch hero keeps its own eye-level rule below.
-    static let cardListTopInset: CGFloat = Theme.Spacing.listBelowHeader
 
     /// The first-launch hero's top padding so its capsule's glass top lands
     /// at eye level; never negative.

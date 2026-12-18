@@ -287,8 +287,7 @@ enum Theme {
         /// The card list's resting top below the header: the first card
         /// starts 24pt below it, in light and dark (owner, 2026-12-18; it was
         /// 14 with the card list sitting at eye level). The melt anchors on
-        /// it too (`BandMeltView.firstCardTop`). Read through
-        /// `DashboardLayout.cardListTopInset`.
+        /// it too (`BandMeltView.firstCardTop`).
         static let listBelowHeader: CGFloat = 24
         /// The gap between cards in the list (the 10pt md token; a 12pt
         /// try on 2026-11-05 was returned).
