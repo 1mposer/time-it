@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 
 /// The arrangement of the Settings root page (PR-076, owner-approved
 /// frames). Pure, so `SettingsLayoutTests` pins order, wording, glyphs and
@@ -130,4 +130,13 @@ enum SettingsRootLayout {
         [.notifications, .windSpeed, .appearance],
         [.feedback, .version, .privacyPolicy, .locationPolicy, .credits],
     ]
+}
+
+/// The hand-built Settings cards' measures (owner ruling 2026-12-18: card
+/// gap 16, the shine built by hand). STUB: wrong values until the next commit.
+enum SettingsLayoutMetrics {
+    static let cardGap: CGFloat = 0
+    /// Where a divider starts: under the row's words when the glyph sits
+    /// beside them, at the row's own inset when the row is stacked.
+    static func dividerLeadingInset(rowIsStacked: Bool) -> CGFloat { 0 }
 }

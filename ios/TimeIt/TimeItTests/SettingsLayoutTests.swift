@@ -115,4 +115,17 @@ final class SettingsLayoutTests: XCTestCase {
         XCTAssertNil(SettingsRootRow.appearance.accessibilityIdentifier,
                      "the segment inside the row already carries settings.appearance")
     }
+
+    /// Owner ruling 2026-12-18: the gap between Settings cards stays 16.
+    func testCardGapIsSixteen() {
+        XCTAssertEqual(SettingsLayoutMetrics.cardGap, 16)
+    }
+
+    /// The divider starts under the words: row inset 16 + icon column 24 +
+    /// icon-to-title gap 12. A stacked row has no icon beside its words, so
+    /// the divider starts at the inset.
+    func testDividerStartsUnderTheWordsOrAtTheInsetWhenStacked() {
+        XCTAssertEqual(SettingsLayoutMetrics.dividerLeadingInset(rowIsStacked: false), 52)
+        XCTAssertEqual(SettingsLayoutMetrics.dividerLeadingInset(rowIsStacked: true), 16)
+    }
 }
