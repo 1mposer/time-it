@@ -56,4 +56,24 @@ final class SettingsCopyTests: XCTestCase {
                        "Time it couldn't confirm the deletion. Check your connection and try again.")
         XCTAssertEqual(SettingsCopy.deleteFailureButton, "OK")
     }
+
+    /// The new Settings page: the Privacy Policy row carries the lock, the
+    /// Delete row the trash, and the Location Policy page its location glyph.
+    func testSettingsGlyphsOfTheNewPage() {
+        XCTAssertEqual(SettingsCopy.privacyPolicySymbol, "lock")
+        XCTAssertEqual(SettingsCopy.deleteMyDataSymbol, "trash")
+        XCTAssertEqual(SettingsCopy.locationPolicySymbol, "location")
+    }
+
+    /// The Notifications row reads On or Off beside its name.
+    func testNotificationsValueReadsOnOrOff() {
+        XCTAssertEqual(SettingsCopy.notificationsValue(isOn: true), "On")
+        XCTAssertEqual(SettingsCopy.notificationsValue(isOn: false), "Off")
+    }
+
+    /// The Location Policy page keeps today's location paragraph, word for word.
+    func testLocationPolicyKeepsTodaysParagraph() {
+        XCTAssertEqual(SettingsCopy.locationPolicy,
+                       "Time it uses your home location when set, otherwise your device location. Without either, it shows the last place it rated — or asks you to pick one.")
+    }
 }

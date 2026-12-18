@@ -24,9 +24,20 @@ enum SettingsCopy {
     /// non-tappable row — no link out.
     static let weatherCredit = "Weather data by Meteosource"
 
+    /// The Notifications row's value on the Settings root.
+    static func notificationsValue(isOn: Bool) -> String { "" }
+
+    /// The Location Policy page's text.
+    static let locationPolicy = ""
+
+    /// The Location Policy page's glyph.
+    static let locationPolicySymbol = ""
+
     /// "Delete my data" (owner ruling 29). The confirmation alert carries no
     /// message line — the owner's default while that line is unanswered.
     static let deleteMyDataRow = "Delete my data"
+    /// The "Delete my data" row's glyph.
+    static let deleteMyDataSymbol = ""
     static let deleteConfirmationTitle = "Are you sure you want to delete all your data?"
     static let deleteConfirmationButton = "Delete"
     static let deleteCancelButton = "Cancel"

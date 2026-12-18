@@ -1,0 +1,118 @@
+import XCTest
+@testable import TimeIt
+
+/// Pins the arrangement of the new Settings page (PR-076): which rows sit in
+/// which card, in which order, their wording, their glyphs and where each
+/// one leads. No screen is needed: the view only draws this model.
+final class SettingsLayoutTests: XCTestCase {
+
+    func testRootCardsAreInTheApprovedOrder() {
+        XCTAssertEqual(SettingsRootLayout.cards, [
+            [.home],
+            [.notifications, .windSpeed, .appearance],
+            [.feedback, .version, .privacyPolicy, .locationPolicy, .credits],
+        ])
+    }
+
+    func testEveryRootRowAppearsInExactlyOneCard() {
+        let placedRows = SettingsRootLayout.cards.flatMap { $0 }
+        XCTAssertEqual(placedRows.count, SettingsRootRow.allCases.count)
+        XCTAssertEqual(Set(placedRows), Set(SettingsRootRow.allCases))
+    }
+
+    /// Existing words stay as they are; only Feedback, Location Policy and
+    /// Credits are new.
+    func testRootRowTitles() {
+        let titles = Dictionary(uniqueKeysWithValues: SettingsRootRow.allCases.map { ($0, $0.title) })
+        XCTAssertEqual(titles, [
+            .home: "Home",
+            .notifications: "Notifications",
+            .windSpeed: "Wind speed",
+            .appearance: "Appearance",
+            .feedback: "Feedback",
+            .version: "Version",
+            .privacyPolicy: "Privacy Policy",
+            .locationPolicy: "Location Policy",
+            .credits: "Credits",
+        ])
+    }
+
+    /// The round-2 report's icon table, and each one must be a real SF Symbol.
+    func testRootRowGlyphsAreTheApprovedSymbols() {
+        let symbols = Dictionary(uniqueKeysWithValues: SettingsRootRow.allCases.map { ($0, $0.symbol) })
+        XCTAssertEqual(symbols, [
+            .home: "house",
+            .notifications: "bell",
+            .windSpeed: "wind",
+            .appearance: "circle.lefthalf.filled",
+            .feedback: "bubble.left",
+            .version: "info.circle",
+            .privacyPolicy: "lock",
+            .locationPolicy: "location",
+            .credits: "doc.text",
+        ])
+        for row in SettingsRootRow.allCases {
+            XCTAssertNotNil(UIImage(systemName: row.symbol), "\(row) needs a real SF Symbol")
+        }
+    }
+
+    func testFeedbackRowsKeepTheirWordsAndGlyphs() {
+        XCTAssertEqual(FeedbackKind.allCases.map(\.title), ["Send a suggestion", "What have you liked?"])
+        XCTAssertEqual(FeedbackKind.allCases.map(\.symbol), ["lightbulb", "heart"])
+    }
+
+    func testRowsThatOpenAPageNameIt() {
+        let pages = Dictionary(uniqueKeysWithValues: SettingsRootRow.allCases.map { ($0, $0.page) })
+        XCTAssertEqual(pages, [
+            .home: .home,
+            .notifications: .notifications,
+            .windSpeed: .windSpeed,
+            .appearance: nil,
+            .feedback: .feedback,
+            .version: nil,
+            .privacyPolicy: nil,
+            .locationPolicy: .locationPolicy,
+            .credits: .credits,
+        ])
+    }
+
+    func testSubPageTitles() {
+        XCTAssertEqual(SettingsPage.notifications.title, "Notifications")
+        XCTAssertEqual(SettingsPage.windSpeed.title, "Wind speed")
+        XCTAssertEqual(SettingsPage.feedback.title, "Feedback")
+        XCTAssertEqual(SettingsPage.locationPolicy.title, "Location Policy")
+        XCTAssertEqual(SettingsPage.credits.title, "Credits")
+        // Until the Location screen lands, the Home row opens today's home
+        // rows under the title the old section header carried.
+        XCTAssertEqual(SettingsPage.home.title, "Home location")
+    }
+
+    /// A chevron where a page opens, an outward arrow for the web page,
+    /// nothing on a plain value row.
+    func testTrailingGlyphs() {
+        for row in SettingsRootRow.allCases where row.page != nil {
+            XCTAssertEqual(row.accessory, .chevron, "\(row) opens a page")
+        }
+        XCTAssertEqual(SettingsRootRow.privacyPolicy.accessory, .externalLink)
+        XCTAssertEqual(SettingsRootRow.version.accessory, .none)
+        XCTAssertEqual(SettingsRootRow.appearance.accessory, .none)
+        XCTAssertEqual(SettingsRowAccessory.chevron.symbol, "chevron.right")
+        XCTAssertEqual(SettingsRowAccessory.externalLink.symbol, "arrow.up.right")
+        XCTAssertNil(SettingsRowAccessory.none.symbol)
+    }
+
+    /// The identifiers the UI tests (and VoiceOver users of switch control)
+    /// find rows by: today's names stay, new page rows get one each.
+    func testRowIdentifiers() {
+        XCTAssertEqual(SettingsRootRow.home.accessibilityIdentifier, "settings.row.home")
+        XCTAssertEqual(SettingsRootRow.notifications.accessibilityIdentifier, "settings.row.notifications")
+        XCTAssertEqual(SettingsRootRow.windSpeed.accessibilityIdentifier, "settings.row.windSpeed")
+        XCTAssertEqual(SettingsRootRow.feedback.accessibilityIdentifier, "settings.row.feedback")
+        XCTAssertEqual(SettingsRootRow.locationPolicy.accessibilityIdentifier, "settings.row.locationPolicy")
+        XCTAssertEqual(SettingsRootRow.credits.accessibilityIdentifier, "settings.row.credits")
+        XCTAssertEqual(SettingsRootRow.privacyPolicy.accessibilityIdentifier, "settings.privacyPolicy")
+        XCTAssertEqual(SettingsRootRow.version.accessibilityIdentifier, "settings.version")
+        XCTAssertNil(SettingsRootRow.appearance.accessibilityIdentifier,
+                     "the segment inside the row already carries settings.appearance")
+    }
+}
