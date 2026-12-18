@@ -436,13 +436,29 @@ private struct SettingsRowContent<Control: View>: View {
     let title: String
     let value: String?
     let accessory: SettingsRowAccessory
-    var showsProgress = false
-    var isDestructive = false
+    let showsProgress: Bool
+    let isDestructive: Bool
     /// The Appearance row's name is read by its segment, not twice.
-    var titleIsHiddenFromVoiceOver = false
-    @ViewBuilder var control: Control
+    let titleIsHiddenFromVoiceOver: Bool
+    let control: Control
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    // Written out because the private environment property above would make
+    // the automatic memberwise initialiser private.
+    init(symbol: String, title: String, value: String?, accessory: SettingsRowAccessory,
+         showsProgress: Bool = false, isDestructive: Bool = false,
+         titleIsHiddenFromVoiceOver: Bool = false,
+         @ViewBuilder control: () -> Control) {
+        self.symbol = symbol
+        self.title = title
+        self.value = value
+        self.accessory = accessory
+        self.showsProgress = showsProgress
+        self.isDestructive = isDestructive
+        self.titleIsHiddenFromVoiceOver = titleIsHiddenFromVoiceOver
+        self.control = control()
+    }
 
     private var textColor: Color { isDestructive ? Theme.accentDestructive : Theme.primaryText }
 
@@ -517,8 +533,8 @@ private struct SettingsRowContent<Control: View>: View {
 }
 
 extension SettingsRowContent where Control == EmptyView {
-    fileprivate init(symbol: String, title: String, value: String?, accessory: SettingsRowAccessory,
-                     showsProgress: Bool = false, isDestructive: Bool = false) {
+    init(symbol: String, title: String, value: String?, accessory: SettingsRowAccessory,
+         showsProgress: Bool = false, isDestructive: Bool = false) {
         self.init(symbol: symbol, title: title, value: value, accessory: accessory,
                   showsProgress: showsProgress, isDestructive: isDestructive,
                   titleIsHiddenFromVoiceOver: false, control: { EmptyView() })
