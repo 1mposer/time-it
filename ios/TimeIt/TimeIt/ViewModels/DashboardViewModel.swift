@@ -592,7 +592,8 @@ final class DashboardViewModel: ObservableObject {
             hasFix: (newFix ?? locationProvider.location) != nil,
             locationFailed: locationFailed,
             townIsKnown: currentTownName != nil,
-            townLookupIsRunning: townLookupsRunning > 0)
+            townLookupIsRunning: townLookupsRunning > 0,
+            townLookupHasEnded: true)
         locationStatus.update(authorization: newAuthorization ?? locationProvider.authorizationStatus,
                               currentTownName: currentTownName,
                               isFindingCurrentLocation: isFinding)

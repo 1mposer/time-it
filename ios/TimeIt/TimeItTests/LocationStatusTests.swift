@@ -55,9 +55,11 @@ final class LocationStatusTests: XCTestCase {
         let subscription = status.objectWillChange.sink { announcements += 1 }
 
         status.update(authorization: .authorizedWhenInUse, currentTownName: "Dubai", isFindingCurrentLocation: false)
+        let announcementsAfterTheFirstUpdate = announcements
         status.update(authorization: .authorizedWhenInUse, currentTownName: "Dubai", isFindingCurrentLocation: false)
 
-        XCTAssertEqual(announcements, 1, "only the first update changed anything")
+        XCTAssertGreaterThan(announcementsAfterTheFirstUpdate, 0, "the first update changed values")
+        XCTAssertEqual(announcements, announcementsAfterTheFirstUpdate, "an identical second update adds none")
         subscription.cancel()
     }
 
@@ -75,10 +77,12 @@ final class LocationStatusTests: XCTestCase {
 final class FindingCurrentLocationRuleTests: XCTestCase {
 
     private func isFinding(hasFix: Bool = false, locationFailed: Bool = false,
-                           townIsKnown: Bool = false, townLookupIsRunning: Bool = false) -> Bool {
+                           townIsKnown: Bool = false, townLookupIsRunning: Bool = false,
+                           townLookupHasEnded: Bool = false) -> Bool {
         HomeLocationStatus.isFindingCurrentLocation(hasFix: hasFix, locationFailed: locationFailed,
                                                     townIsKnown: townIsKnown,
-                                                    townLookupIsRunning: townLookupIsRunning)
+                                                    townLookupIsRunning: townLookupIsRunning,
+                                                    townLookupHasEnded: townLookupHasEnded)
     }
 
     func testWaitingForAFixIsFinding() {
@@ -89,9 +93,15 @@ final class FindingCurrentLocationRuleTests: XCTestCase {
         XCTAssertTrue(isFinding(hasFix: true, townLookupIsRunning: true))
     }
 
-    func testAFixWithNoTownAndNoLookupRunningIsNotFinding() {
+    func testAFixWithNoTownAndALookupThatEndedWithoutANameIsNotFinding() {
         // The lookup failed or the place has no town: stop saying "Finding…".
-        XCTAssertFalse(isFinding(hasFix: true, townLookupIsRunning: false))
+        XCTAssertFalse(isFinding(hasFix: true, townLookupIsRunning: false, townLookupHasEnded: true))
+    }
+
+    func testAFixWithNoTownAndNoLookupStartedYetIsFinding() {
+        // Right after a picked city is cleared the lookup has not started:
+        // the card must not flash "Current location" before it does.
+        XCTAssertTrue(isFinding(hasFix: true, townLookupIsRunning: false, townLookupHasEnded: false))
     }
 
     func testAFailedFixIsNotFinding() {

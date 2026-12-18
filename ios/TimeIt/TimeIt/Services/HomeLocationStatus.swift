@@ -100,7 +100,8 @@ extension HomeLocationStatus {
     static func isFindingCurrentLocation(hasFix: Bool,
                                          locationFailed: Bool,
                                          townIsKnown: Bool,
-                                         townLookupIsRunning: Bool) -> Bool {
+                                         townLookupIsRunning: Bool,
+                                         townLookupHasEnded: Bool) -> Bool {
         if townIsKnown { return false }
         if townLookupIsRunning { return true }
         return !hasFix && !locationFailed

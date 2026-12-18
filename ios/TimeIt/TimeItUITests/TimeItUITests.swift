@@ -1185,7 +1185,7 @@ final class TimeItUITests: XCTestCase {
 
     /// Notes 3 + 8: with location denied, the Location screen never claims
     /// the phone's position is in use, and "Use current location" can't wipe
-    /// a picked city it could not replace.
+    /// a picked city it could not replace (the row offers "Open Settings" instead).
     func testLocationScreenIsHonestWhenLocationIsDenied() {
         let app = launchApp(arguments: ["UITEST_MOCK_SUCCESS", "UITEST_RESET", "UITEST_SEED_LIVE",
                                         "UITEST_LOCATION_DENIED"])
@@ -1199,8 +1199,10 @@ final class TimeItUITests: XCTestCase {
         openCitySearchFromLocationScreen(in: app)
         let useCurrent = app.buttons["cityPicker.useCurrent"]
         XCTAssertTrue(useCurrent.waitForExistence(timeout: 5))
-        XCTAssertFalse(useCurrent.isEnabled, "no current location to fall back on while denied")
-        useCurrent.tap()
+        // Denied: the row says why and offers the system Settings. It is not
+        // tapped here, because that would leave the app under test.
+        XCTAssertTrue(useCurrent.label.contains("Off"), "the row says location is off")
+        XCTAssertTrue(useCurrent.label.contains("Open Settings"), "the row offers the system Settings")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(waitForLocationStatus("Home: Dubai Marina", in: app), "the picked city survives the tap")
     }

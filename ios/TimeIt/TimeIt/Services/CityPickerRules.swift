@@ -141,3 +141,17 @@ enum CityPickerRules {
         }
     }
 }
+
+/// The city search's row measures that depend on the row's content. STUB.
+enum CityPickerLayoutMetrics {
+    /// Above and below a row's words: 12 for one line.
+    static let oneLineRowVerticalPadding: CGFloat = 12
+    /// Above and below a row's words when a second line is drawn.
+    static let twoLineRowVerticalPadding: CGFloat = 12
+    /// The words of a two-line row (label and second line with their gap).
+    static let twoLineWordsHeight: CGFloat = 38
+
+    static func rowVerticalPadding(hasSecondLine: Bool) -> CGFloat {
+        hasSecondLine ? twoLineRowVerticalPadding : oneLineRowVerticalPadding
+    }
+}

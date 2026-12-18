@@ -140,4 +140,31 @@ final class DashboardLocationStatusTests: XCTestCase {
 
         await waitUntil { rig.viewModel.locationStatus.currentTownName == "Springfield" }
     }
+
+    func testClearingAPickedCityNeverFlashesCurrentLocationBeforeTheTown() async {
+        let lookup = FakePlaceNameLookup()
+        lookup.holdsAnswers = true
+        let rig = makeRig(location: dubai, lookup: lookup, home: SavedLocation(name: "Paris", lat: 48.86, lon: 2.35))
+
+        rig.preferences.homeLocation = nil
+
+        // Read at once, as the open screen does in the same frame the home clears.
+        XCTAssertEqual(rig.viewModel.locationStatus.summary(homeName: nil).value, "Finding…")
+        await waitUntil { lookup.calls.count == 1 }
+        XCTAssertEqual(rig.viewModel.locationStatus.summary(homeName: nil).value, "Finding…")
+        lookup.releaseHeldAnswers()
+        await waitUntil { rig.viewModel.locationStatus.summary(homeName: nil).value == "Springfield" }
+    }
+
+    func testWithNoTownLookupAtAllTheCurrentLocationIsNotFinding() {
+        let provider = FakeLocationProvider(location: dubai, authorization: .authorizedWhenInUse)
+        let viewModel = DashboardViewModel(api: EchoRatingService(), locationProvider: provider,
+                                           store: ActivityStore(defaults: defaults, seeds: Fixtures.liveSeeds),
+                                           preferences: PreferencesStore(defaults: defaults),
+                                           cache: ForecastCache(fileURL: cacheFile),
+                                           townNames: nil,
+                                           deviceTimeZone: TimeZone(identifier: "Asia/Dubai")!)
+
+        XCTAssertEqual(viewModel.locationStatus.summary(homeName: nil).value, "Current location")
+    }
 }
