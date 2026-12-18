@@ -2,8 +2,7 @@ import CoreLocation
 import Foundation
 
 /// The rules behind Set Location (the city search), kept out of the view so
-/// they can be tested without a screen. STUB — the rules are written in the
-/// next commit.
+/// they can be tested without a screen.
 enum CityPickerRules {
 
     /// What tapping the "Use current location" row does.
@@ -28,7 +27,33 @@ enum CityPickerRules {
 
     static func useCurrentLocationRow(homeName: String?,
                                       authorization: CLAuthorizationStatus) -> UseCurrentLocationRow {
-        UseCurrentLocationRow(subtitle: "stub", linkText: "stub", showsCheckmark: true, tap: .nothing)
+        switch authorization {
+        case .denied:
+            // Never offers to drop a picked city: with location off the app
+            // would be left with no location at all (note 8).
+            return UseCurrentLocationRow(subtitle: LocationScreenCopy.offSubtitle,
+                                         linkText: LocationScreenCopy.openSettingsLink,
+                                         showsCheckmark: false,
+                                         tap: .openSystemSettings)
+        case .restricted:
+            // Settings cannot lift a restriction, so there is nothing to open.
+            return UseCurrentLocationRow(subtitle: LocationScreenCopy.restrictedSubtitle,
+                                         linkText: nil,
+                                         showsCheckmark: false,
+                                         tap: .nothing)
+        default:
+            let pickedCity = homeName?.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let pickedCity, !pickedCity.isEmpty {
+                return UseCurrentLocationRow(
+                    subtitle: LocationScreenCopy.replacesSubtitle(homeName: pickedCity),
+                    linkText: nil, showsCheckmark: false, tap: .clearPickedCity)
+            }
+            // The tick means the phone's position is the one in use, which
+            // needs permission; before the question is asked it is not.
+            return UseCurrentLocationRow(subtitle: nil, linkText: nil,
+                                         showsCheckmark: authorization != .notDetermined,
+                                         tap: .clearPickedCity)
+        }
     }
 
     /// One search result, split the way the approved frames draw it:
@@ -44,7 +69,20 @@ enum CityPickerRules {
     }
 
     static func resultRow(for place: SavedLocation, pickedHome: SavedLocation?) -> CityResultRow {
-        CityResultRow(countryPrefix: "stub", city: "", trailingRegion: "stub", isPickedHome: true)
+        // `SavedLocation.region` is the geocoder's disambiguation line, most
+        // specific part first and the country last ("Texas, United States").
+        // The frames draw the country before the city and the rest on the
+        // right. A region with no comma is a country alone.
+        let regionParts = (place.region ?? "")
+            .split(separator: ",")
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+        let countryPrefix = regionParts.last
+        let trailingRegion = regionParts.count > 1 ? regionParts.dropLast().joined(separator: ", ") : nil
+        return CityResultRow(countryPrefix: countryPrefix,
+                             city: place.name,
+                             trailingRegion: trailingRegion,
+                             isPickedHome: place == pickedHome)
     }
 
     /// The last finished search, as the view needs to word it.
@@ -54,6 +92,10 @@ enum CityPickerRules {
 
     /// The line under the search field after a search; nil when there is nothing to say.
     static func message(for outcome: SearchOutcome) -> String? {
-        "stub"
+        switch outcome {
+        case .idle, .found: return nil
+        case .empty: return LocationScreenCopy.noPlacesFoundMessage
+        case .errored: return LocationScreenCopy.searchFailedMessage
+        }
     }
 }
