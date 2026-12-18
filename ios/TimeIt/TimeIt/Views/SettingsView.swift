@@ -98,23 +98,24 @@ struct SettingsView: View {
         }
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                // The approved frames draw a round glass ✕ at top left. Its
-                // VoiceOver word stays today's "Done".
-                GlassControl(identifier: "settingsDone", accessibilityLabel: "Done",
-                             action: { dismiss() }) {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Theme.primaryText)
-                        .frame(width: SettingsSpacing.closeControlDiameter,
-                               height: SettingsSpacing.closeControlDiameter)
-                        .roundGlassSurface()
-                }
-                // Mid-erase, closing would orphan the failure alert.
-                .disabled(dataEraseFlow.isErasing)
-            }
+        .modifier(LeadingToolbarControlWithoutSystemGlass(control: closeControl))
+    }
+
+    /// The approved frames draw one round glass ✕ at top left: the app's own
+    /// disc, the same as the editor's ✕. Its VoiceOver word stays today's
+    /// "Done".
+    private var closeControl: some View {
+        GlassControl(identifier: "settingsDone", accessibilityLabel: "Done",
+                     action: { dismiss() }) {
+            Image(systemName: "xmark")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Theme.primaryText)
+                .frame(width: SettingsSpacing.closeControlDiameter,
+                       height: SettingsSpacing.closeControlDiameter)
+                .roundGlassSurface()
         }
+        // Mid-erase, closing would orphan the failure alert.
+        .disabled(dataEraseFlow.isErasing)
     }
 
     @ViewBuilder
@@ -448,6 +449,29 @@ private enum SettingsSpacing {
     static let rowMinimumHeight = Theme.Detail.minHitTarget + RethinkLayout.Grid.x2
         /// The list's side margin.
     static let pageSideMargin = RethinkLayout.margin
+}
+
+/// Puts `control` at the navigation bar's top left. From iOS 26 the system
+/// wraps every toolbar item in its own shared glass; the control already
+/// draws its own round glass disc, so that shared glass is hidden there,
+/// leaving one disc instead of a disc inside a second glass shape. The
+/// availability check sits in a view modifier, not in the toolbar builder,
+/// so the iOS 17 target compiles.
+private struct LeadingToolbarControlWithoutSystemGlass<Control: View>: ViewModifier {
+    let control: Control
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content.toolbar {
+                ToolbarItem(placement: .topBarLeading) { control }
+                    .sharedBackgroundVisibility(.hidden)
+            }
+        } else {
+            content.toolbar {
+                ToolbarItem(placement: .topBarLeading) { control }
+            }
+        }
+    }
 }
 
 /// A scrolling page of cards on the app's ground (with the weak background
