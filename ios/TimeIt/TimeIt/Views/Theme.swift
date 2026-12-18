@@ -122,6 +122,28 @@ enum Theme {
         static let cardHairline = UIColor.dynamic(light: 0x000000, dark: 0x000000,
                                                   lightAlpha: 0.06, darkAlpha: 0)
 
+        // COMPILE STUB (test-first commit): the new-look tokens below exist so
+        // the tests build; their real values arrive in the next commit.
+        static let editorProgressTrack = UIColor.clear
+        static let wizardFill = UIColor.clear
+        static let wizardFillPressed = UIColor.clear
+        static let wizardSelectedStroke = UIColor.clear
+        static let wizardSelectedGlyph = UIColor.clear
+        static let wizardSelectedTint = UIColor.clear
+        static let backgroundLightPeak = UIColor.clear
+        static let backgroundLightMid = UIColor.clear
+        static let depthLightClear = UIColor.clear
+        static let activityLightPeak = UIColor.clear
+        static let activityLightInner = UIColor.clear
+        static let activityLightMiddle = UIColor.clear
+        static let activityLightOuter = UIColor.clear
+        static let cardSheenTop = UIColor.clear
+        static let cardEdgeTop = UIColor.clear
+        static let cardEdgeMiddle = UIColor.clear
+        static let cardEdgeBottom = UIColor.clear
+        static let raisedControlFill = UIColor.clear
+        static let raisedControlStroke = UIColor.clear
+
         /// chip/<tier>/text — light: a darker high-contrast variant; dark:
         /// the rating colour itself.
         static func chipText(_ tier: MetricTier) -> UIColor {
@@ -187,6 +209,8 @@ enum Theme {
     /// The cards' 0.5pt hairline (light only — clear in dark).
     static let cardHairline = Color(uiColor: UIColors.cardHairline)
     static let cardHairlineWidth: CGFloat = 0.5
+    static let cardSheenEndLocation: CGFloat = 0 // compile stub
+    static let cardEdgeWidth: CGFloat = 0 // compile stub
     /// Shadows, scrims and drops — black in both modes (they darken; they
     /// are not surfaces).
     static let shadowInk = Color.black
@@ -714,4 +738,21 @@ extension View {
 
     /// Rows on the app's card surface.
     func appCardRows() -> some View { listRowBackground(Theme.cardBackground) }
+}
+
+
+/// COMPILE STUB (test-first commit): the real shapes arrive in the next commit.
+struct BackgroundLightStop {
+    let color: UIColor
+    let location: Double
+}
+
+enum BackgroundLightStyle {
+    case weak
+    case activity
+
+    var centreY: CGFloat { 0 }
+    var horizontalRadius: CGFloat { 0 }
+    var verticalRadius: CGFloat { 0 }
+    var stops: [BackgroundLightStop] { [] }
 }
