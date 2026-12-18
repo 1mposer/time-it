@@ -1,0 +1,26 @@
+id: PR-085
+title: The bell's closing animation breaks off at the end
+type: Bug
+priority: High
+status: Scheduled
+triaged: yes
+area: Dashboard
+owner: Yaas
+effort: S
+reported: 2026-12-17
+found_in: 1.0 (14)
+fixed_in: null
+issue: null
+source:
+  - Owner, 2026-12-17, point 3 of his list for this update: "3. Bell fix (Mac): the end of the bell's closing animation breaks off. Fix it, then verify the bell is hidden when notifications are on."
+summary: |
+  When the notifications bell closes, the end of its animation breaks off.
+proposal: |
+  Fix the end of the closing animation (needs the Mac). Then check that the bell is hidden when notifications are on. In the new layout the bell moves into the floating "+" button (PR-084), so the check is repeated there.
+acceptance: |
+  - the bell's closing animation plays to its end without breaking off
+  - the bell is hidden when notifications are on
+decision_needed: null
+links:
+  - docs/post-release/items/PR-084-floating-plus-button.yaml
+  - docs/issues/ROADMAP.md (item 29)

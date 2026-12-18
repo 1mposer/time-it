@@ -18,7 +18,8 @@ source:
   - Owner, 2026-12-14 (afternoon): buttons as drawn (bell and gear share the add button's glass style, no green tint): "Yes, correct", approved
   - 2026-12-14: the information button he asked to move into Settings does not exist in the app: the code removed it on 2026-11-18 with the test-build menu, and its two feedback rows already live in Settings. The drawing was older than the app
   - 2026-12-14 (evening): the approved buttons are part of the screens on the Screens pages (FIGMA.md §16); design approved, code pending
-  - Owner, 2026-12-14 (evening): "yes, go." to starting the code for the new look (colours, Settings, Location screen, main-screen buttons) on a branch on top of the second update; work started, nothing merged
+  - Owner, 2026-12-14 (evening): "yes, go." to starting the code for the new look (colours, Settings, Location screen, main-screen buttons) on a branch on top of the second update; work was set up on a branch on 2026-12-14 and stopped before any code was written; it resumes after he approves the screens in the design file (ROADMAP item 29)
+  - Owner, 2026-12-18: version 1.0.1 ships the floating "+" button in place of the add button under the cards (PR-084). The floating button replaces the add control it covered; the one-glass-style rule still holds for every round button, the floating one included
 summary: |
   On the main screen the round buttons do not look alike. The owner wants every button to share the liquid glass look of the add button.
 proposal: |
@@ -28,4 +29,5 @@ acceptance: |
 decision_needed: null
 links:
   - docs/post-release/items/PR-076-settings-screen-layout.yaml
+  - docs/post-release/items/PR-084-floating-plus-button.yaml
   - docs/design/FIGMA.md

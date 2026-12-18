@@ -1,0 +1,25 @@
+id: PR-087
+title: Variable library with light and dark modes for the design file
+type: Enhancement
+priority: Low
+status: Backlog
+triaged: no
+area: Docs
+owner: Yaas
+effort: M
+reported: 2026-12-18
+found_in: 1.0 (14)
+fixed_in: null
+issue: null
+source:
+  - Owner, 2026-12-18: a variable library for the design file goes to the product backlog ("product backlog")
+summary: |
+  The owner wants a variable library, with light and dark modes, built from his spacing and radius rules, in the design file. It is a build job, not a clean-up, so it is its own item and not a line in PR-083.
+proposal: |
+  Not decided. Not part of version 1.0.1.
+acceptance: |
+  - to be written when the item is picked up
+decision_needed: null
+links:
+  - docs/post-release/items/PR-083-figma-file-is-stale-prune-and-update.yaml
+  - docs/design/FIGMA.md
