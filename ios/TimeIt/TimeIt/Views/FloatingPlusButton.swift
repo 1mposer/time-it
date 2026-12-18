@@ -186,7 +186,13 @@ struct FloatingPlusButton: View {
     /// inside it the rising disc showed a second edge in dark.
     private var plusDisc: some View {
         Button {
-            plusLiftTick += 1
+            // No lift under Reduce Motion, where its keyframes hold still
+            // anyway: a "+" tapped open must reach its new place in one
+            // frame, and the move lasted as long as these keyframes run
+            // (about half a second, the same at any animation speed).
+            if !reduceMotion {
+                plusLiftTick += 1
+            }
             // The light tap only when the tap adds an Activity (opens a
             // sheet). Read before the tap changes the state.
             if isOpen {
@@ -292,13 +298,8 @@ struct FloatingPlusButton: View {
     /// fill in dark) with the glass's edge. The glyph stays when the
     /// surface fades out over the glass.
     private func smallDisc(symbolName: String) -> some View {
-        Image(systemName: symbolName)
-            .font(.system(size: Self.smallGlyphSize, weight: .semibold))
-            .foregroundStyle(Theme.accentBrand)
+        DrawnSymbol(systemName: symbolName, pointSize: Self.smallGlyphSize, color: Theme.accentBrand)
             .frame(width: FloatingPlusLayout.smallButtonDiameter, height: FloatingPlusLayout.smallButtonDiameter)
-            // Only drawn: the buttons above carry the names, and a hidden
-            // glyph leaves no empty image element in the closed tree.
-            .accessibilityHidden(true)
             .background {
                 ZStack {
                     Circle().fill(Theme.cardBackground)
@@ -309,6 +310,31 @@ struct FloatingPlusButton: View {
                 .opacity(smallSolidDiscSurfaceOpacity)
                 .animation(smallSolidDiscSurfaceAnimation, value: smallSolidDiscSurfaceOpacity)
             }
+    }
+}
+
+/// An SF Symbol drawn into a canvas, so it is a picture only. As an `Image`
+/// it was an accessibility element named by the symbol ("Notifications",
+/// "Refresh") even under `accessibilityHidden`, closed and open; the
+/// buttons over the discs carry the names.
+private struct DrawnSymbol: View {
+    let systemName: String
+    let pointSize: CGFloat
+    let color: Color
+
+    private static let symbolTag = "symbol"
+
+    var body: some View {
+        Canvas { context, size in
+            guard let symbol = context.resolveSymbol(id: Self.symbolTag) else { return }
+            context.draw(symbol, at: CGPoint(x: size.width / 2, y: size.height / 2), anchor: .center)
+        } symbols: {
+            Image(systemName: systemName)
+                .font(.system(size: pointSize, weight: .semibold))
+                .foregroundStyle(color)
+                .tag(Self.symbolTag)
+        }
+        .accessibilityHidden(true)
     }
 }
 
