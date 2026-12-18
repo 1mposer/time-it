@@ -838,25 +838,6 @@ extension View {
 }
 
 
-// MARK: Grouped lists on the app's ground (owner ruling 18a, 2026-11-11)
-
-extension View {
-    /// A `List` / `Form` drawn on the app's ground (its rows take
-    /// `appCardRows()`), so Settings and its sheets share every other
-    /// screen's ground in dark instead of the system grouped greys.
-    func appGroundedList() -> some View {
-        scrollContentBackground(.hidden)
-            .appGround()
-    }
-
-    /// Rows on the app's card surface.
-    /// Flat card colour: a system list draws each row on its own and exposes
-    /// neither a row's place in its section nor the grouped card's shape, so
-    /// it cannot draw one sheen and edge per card (the card light is not
-    /// drawn on grouped lists).
-    func appCardRows() -> some View { listRowBackground(Theme.cardBackground) }
-}
-
 // MARK: Depth light behind the content (dark only)
 
 /// One stop of a background light's radial gradient: white at the token's

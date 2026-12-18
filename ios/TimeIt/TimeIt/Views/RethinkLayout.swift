@@ -161,3 +161,37 @@ enum RethinkLayout {
         static let averageFont: CGFloat = 11
     }
 }
+
+/// The hairline between two rows of a card, starting `leadingInset` from the
+/// card's left edge (under the row's words, not under its icon).
+struct RethinkRowDivider: View {
+    let leadingInset: CGFloat
+
+    var body: some View {
+        Rectangle()
+            .fill(Theme.divider)
+            .frame(height: Theme.cardHairlineWidth)
+            .padding(.leading, leadingInset)
+            .accessibilityHidden(true)
+    }
+}
+
+extension View {
+    /// Inside a card row: the 16-point side inset, a vertical padding and a
+    /// least height (12 and 52 unless a row says otherwise).
+    func rethinkRowPadding(verticalPadding: CGFloat = RethinkLayout.Grid.x3,
+                           minHeight: CGFloat = 52) -> some View {
+        padding(.horizontal, RethinkLayout.inset)
+            .padding(.vertical, verticalPadding)
+            .frame(minHeight: minHeight)
+    }
+
+    /// A card: the app's card colour in the 24-point superellipse, clipping
+    /// its content, with the shared light and edge (`cardLift`). The one
+    /// card of the Location screen and Set Location.
+    func rethinkCard() -> some View {
+        background(Theme.cardBackground, in: RethinkLayout.shape())
+            .clipShape(RethinkLayout.shape())
+            .cardLift(cornerRadius: RethinkLayout.outerRadius)
+    }
+}
