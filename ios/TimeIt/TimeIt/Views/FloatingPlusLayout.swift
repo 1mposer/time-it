@@ -66,6 +66,28 @@ enum FloatingPlusLayout {
     }
 }
 
+/// Whether the open floating "+" has finished its opening motion, so its
+/// small discs may turn from solid to glass (owner: glass when at rest).
+/// Each open or close is a new motion with its own number, and only the
+/// newest motion's completion may set "at rest".
+struct FloatingPlusRestTracker {
+    private(set) var isAtRestOpen = false
+    private var newestMotionNumber = 0
+
+    /// Called in the update that starts an open or a close. Returns the
+    /// number the motion's completion must give back.
+    mutating func motionStarted() -> Int {
+        isAtRestOpen = false
+        return newestMotionNumber
+    }
+
+    /// The completion of motion `motionNumber`. `isOpenNow` is the button's
+    /// state at that moment.
+    mutating func motionEnded(motionNumber: Int, isOpenNow: Bool) {
+        isAtRestOpen = isOpenNow
+    }
+}
+
 /// What VoiceOver reads on the floating "+" button (owner-approved words).
 enum FloatingPlusCopy {
     static let plusLabel = AddActivityCopy.buttonTitle
