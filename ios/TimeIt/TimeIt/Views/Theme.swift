@@ -67,6 +67,7 @@ enum Theme {
                 ? detailContainer.resolvedColor(with: traits)
                 : cardBackground.resolvedColor(with: traits)
         }
+        static let detailHighlightOutline = UIColor.clear // COMPILE STUB
         /// The band behind the Activity detail's highlighted "Your hours" row.
         /// Light is lighter than the shared `accentTint` (12% instead of
         /// 18%, ruling 59); dark is `accentTint`'s dark value exactly.
@@ -246,6 +247,13 @@ enum Theme {
     /// The cards' 0.5pt hairline (light only — clear in dark).
     static let cardHairline = Color(uiColor: UIColors.cardHairline)
     static let cardHairlineWidth: CGFloat = 0.5
+    static let detailHighlightOutlineWidth: CGFloat = 0 // COMPILE STUB
+
+    /// COMPILE STUB (test-first commit): real widths in the next commit.
+    enum SelectionStroke {
+        static func ringWidth(for scheme: ColorScheme) -> CGFloat { 1.5 }
+        static func outlineWidth(for scheme: ColorScheme) -> CGFloat { 2 }
+    }
 
     // Activity creation (the wizard): the quieter dark blue.
     static let editorProgressTrack = Color(uiColor: UIColors.editorProgressTrack)
