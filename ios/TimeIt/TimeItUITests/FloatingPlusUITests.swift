@@ -156,4 +156,33 @@ final class FloatingPlusUITests: XCTestCase {
         XCTAssertTrue(app.buttons["floatingPlus.refresh"].waitForNonExistence(timeout: 3))
         XCTAssertEqual(toggle.label, labelBefore, "the tap did not switch the appearance")
     }
+
+    /// The drawn discs are pictures only. Closed, the button offers the "+"
+    /// alone; open, the "+", the bell and Refresh, and no loose pictures of
+    /// a bell or an arrow (an SF Symbol reads "Notifications" or "Refresh").
+    func testTheButtonOffersOnlyItsButtonsToAccessibility() {
+        let app = launchDashboard()
+        XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 8))
+        let plus = app.buttons["floatingPlus"]
+        XCTAssertTrue(plus.waitForExistence(timeout: 5))
+        attachAccessibilityTree(of: app, named: "floating-plus-tree-closed")
+        XCTAssertFalse(app.images["Notifications"].exists, "closed: no picture of the bell")
+        XCTAssertFalse(app.images["Refresh"].exists, "closed: no picture of the Refresh arrow")
+
+        plus.tap()
+        XCTAssertTrue(app.buttons["floatingPlus.refresh"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["floatingPlus.bell"].exists)
+        attachAccessibilityTree(of: app, named: "floating-plus-tree-open")
+        XCTAssertFalse(app.images["Notifications"].exists, "open: the bell is a button, not a picture")
+        XCTAssertFalse(app.images["Refresh"].exists, "open: Refresh is a button, not a picture")
+    }
+
+    /// Keeps the whole element tree with the result, so any other loose
+    /// element can be traced to its parent.
+    private func attachAccessibilityTree(of app: XCUIApplication, named name: String) {
+        let attachment = XCTAttachment(string: app.debugDescription)
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
 }
