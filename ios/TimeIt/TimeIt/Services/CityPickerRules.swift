@@ -31,37 +31,33 @@ enum CityPickerRules {
 
     static func useCurrentLocationRow(homeName: String?,
                                       authorization: CLAuthorizationStatus) -> UseCurrentLocationRow {
-        switch authorization {
-        case .denied:
-            // Never offers to drop a picked city: with location off the app
-            // would be left with no location at all (note 8).
+        // The never-drop rule lives in one place: HomeLocationStatus. When it
+        // says the phone's position cannot be used, the row never offers to
+        // drop a picked city (with location off the app would be left with
+        // no location at all, note 8).
+        guard HomeLocationStatus.canUseCurrentLocation(authorization: authorization) else {
+            if authorization == .restricted {
+                // Settings cannot lift a restriction, so there is nothing to open.
+                return UseCurrentLocationRow(subtitle: LocationScreenCopy.restrictedSubtitle,
+                                             linkText: nil, showsCheckmark: false,
+                                             isUsable: false, tap: .nothing)
+            }
             return UseCurrentLocationRow(subtitle: LocationScreenCopy.offSubtitle,
                                          linkText: LocationScreenCopy.openSettingsLink,
                                          showsCheckmark: false,
-                                         isUsable: true,
-                                         tap: .openSystemSettings)
-        case .restricted:
-            // Settings cannot lift a restriction, so there is nothing to open.
-            return UseCurrentLocationRow(subtitle: LocationScreenCopy.restrictedSubtitle,
-                                         linkText: nil,
-                                         showsCheckmark: false,
-                                         isUsable: true,
-                                         tap: .nothing)
-        default:
-            let pickedCity = homeName?.trimmingCharacters(in: .whitespacesAndNewlines)
-            if let pickedCity, !pickedCity.isEmpty {
-                return UseCurrentLocationRow(
-                    subtitle: LocationScreenCopy.replacesSubtitle(homeName: pickedCity),
-                    linkText: nil, showsCheckmark: false, isUsable: true,
-                    tap: .clearPickedCity)
-            }
-            // The tick means the phone's position is the one in use, which
-            // needs permission; before the question is asked it is not.
-            return UseCurrentLocationRow(subtitle: nil, linkText: nil,
-                                         showsCheckmark: authorization != .notDetermined,
-                                         isUsable: true,
-                                         tap: .clearPickedCity)
+                                         isUsable: false, tap: .openSystemSettings)
         }
+        let pickedCity = homeName?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let pickedCity, !pickedCity.isEmpty {
+            return UseCurrentLocationRow(
+                subtitle: LocationScreenCopy.replacesSubtitle(homeName: pickedCity),
+                linkText: nil, showsCheckmark: false, isUsable: true, tap: .clearPickedCity)
+        }
+        // The tick means the phone's position is the one in use, which
+        // needs permission; before the question is asked it is not.
+        return UseCurrentLocationRow(subtitle: nil, linkText: nil,
+                                     showsCheckmark: authorization != .notDetermined,
+                                     isUsable: true, tap: .clearPickedCity)
     }
 
     /// One search result, split the way the approved frames draw it:
@@ -76,22 +72,31 @@ enum CityPickerRules {
         let isPickedHome: Bool
     }
 
-    /// Country names as the device words them. STUB — empty until the next commit.
-    static let deviceCountryNames: Set<String> = []
+    /// Every country name in the device's language ("France", "Frankreich").
+    /// The geocoder words the country in the device's language too. Used to
+    /// tell a trailing country from a trailing state in a region line.
+    static let deviceCountryNames: Set<String> = Set(
+        Locale.isoRegionCodes.compactMap { Locale.current.localizedString(forRegionCode: $0) })
 
     static func resultRow(for place: SavedLocation,
                           pickedHome: SavedLocation?,
                           countryNames: Set<String> = CityPickerRules.deviceCountryNames) -> CityResultRow {
         // `SavedLocation.region` is the geocoder's disambiguation line, most
-        // specific part first and the country last ("Texas, United States").
-        // The frames draw the country before the city and the rest on the
-        // right. A region with no comma is a country alone.
+        // specific part first ("Texas, United States"). The frames draw the
+        // country before the city and the other parts on the right. The
+        // string alone cannot say whether its last part is a country or a
+        // state, so the last part counts as the country only when it is a
+        // country name the device knows. Otherwise the whole region goes on
+        // the right and nothing is printed before the city.
         let regionParts = (place.region ?? "")
             .split(separator: ",")
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
-        let countryPrefix = regionParts.last
-        let trailingRegion = regionParts.count > 1 ? regionParts.dropLast().joined(separator: ", ") : nil
+        let lowercasedCountryNames = Set(countryNames.map { $0.lowercased() })
+        let lastPartIsACountry = regionParts.last.map { lowercasedCountryNames.contains($0.lowercased()) } ?? false
+        let countryPrefix = lastPartIsACountry ? regionParts.last : nil
+        let partsOnTheRight = lastPartIsACountry ? Array(regionParts.dropLast()) : regionParts
+        let trailingRegion = partsOnTheRight.isEmpty ? nil : partsOnTheRight.joined(separator: ", ")
         return CityResultRow(countryPrefix: countryPrefix,
                              city: place.name,
                              trailingRegion: trailingRegion,

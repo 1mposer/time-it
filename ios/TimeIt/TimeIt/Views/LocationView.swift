@@ -34,7 +34,6 @@ struct LocationView<ChangeLocationDestination: View>: View {
                 ToolbarItem(placement: .topBarLeading) { closeButton }
             }
         }
-        .accessibilityIdentifier(LocationScreenCopy.Identifier.screen)
     }
 
     // MARK: status card
@@ -51,7 +50,7 @@ struct LocationView<ChangeLocationDestination: View>: View {
                 Image(systemName: summary.symbolName)
                     .font(.title3)
                     .foregroundStyle(iconColor)
-                    .frame(minWidth: Self.iconColumnWidth)
+                    .frame(minWidth: LocationScreenMetrics.iconColumnWidth)
                     .accessibilityHidden(true)
                 Text(summary.value)
                     .font(.body)
@@ -60,7 +59,7 @@ struct LocationView<ChangeLocationDestination: View>: View {
                 Spacer(minLength: 0)
             }
             .rowPadding()
-            .locationCard()
+            .rethinkCard()
         }
         // One VoiceOver stop: "Location: Dubai". The UI test reads this label.
         .accessibilityElement(children: .ignore)
@@ -88,7 +87,7 @@ struct LocationView<ChangeLocationDestination: View>: View {
                     Image(systemName: LocationScreenCopy.changeLocationSymbol)
                         .font(.title3)
                         .foregroundStyle(Theme.primaryText)
-                        .frame(minWidth: Self.iconColumnWidth)
+                        .frame(minWidth: LocationScreenMetrics.iconColumnWidth)
                         .accessibilityHidden(true)
                     Text(LocationScreenCopy.changeLocationRow)
                         .font(.body)
@@ -101,7 +100,7 @@ struct LocationView<ChangeLocationDestination: View>: View {
                         .accessibilityHidden(true)
                 }
                 .rowPadding()
-                .locationCard()
+                .rethinkCard()
                 .contentShape(Rectangle())
             }
             .buttonStyle(PressStyle())
@@ -110,7 +109,7 @@ struct LocationView<ChangeLocationDestination: View>: View {
             NavigationLink(destination: changeLocationDestination) {
                 Text(LocationScreenCopy.chooseLocationButton)
                     .font(.system(.subheadline, weight: .semibold))
-                    .frame(maxWidth: .infinity, minHeight: Self.primaryButtonHeight)
+                    .frame(maxWidth: .infinity, minHeight: LocationScreenMetrics.primaryButtonHeight)
             }
             .buttonStyle(PrimaryGlassButtonStyle())
             .accessibilityIdentifier(LocationScreenCopy.Identifier.chooseLocation)
@@ -135,13 +134,6 @@ struct LocationView<ChangeLocationDestination: View>: View {
             .accessibilityIdentifier(LocationScreenCopy.Identifier.close)
         }
     }
-
-    // MARK: measurements (frame values, see the report's spacing table)
-
-    /// The icon's column: 28 wide in the frames, growing with the icon.
-    private static let iconColumnWidth: CGFloat = 28
-    /// The filled button's height in the frame; larger text may push it taller.
-    private static let primaryButtonHeight: CGFloat = RethinkLayout.Grid.x12
 }
 
 private extension View {
@@ -149,16 +141,19 @@ private extension View {
     func rowPadding() -> some View {
         padding(.horizontal, RethinkLayout.inset)
             .padding(.vertical, Theme.Spacing.lg)
-            .frame(minHeight: 52)
+            .frame(minHeight: LocationScreenMetrics.rowMinHeight)
     }
+}
 
-    /// The card: the app's card colour in the 24-point superellipse with its
-    /// light and edge (`cardLift`), like every other card in the app.
-    func locationCard() -> some View {
-        background(Theme.cardBackground, in: RethinkLayout.shape())
-            .clipShape(RethinkLayout.shape())
-            .cardLift(cornerRadius: RethinkLayout.outerRadius)
-    }
+/// Frame measurements of the Location screen. A plain enum, because Swift
+/// does not allow stored static properties inside the generic `LocationView`.
+private enum LocationScreenMetrics {
+    /// The icon's column: 28 wide in the frames, growing with the icon.
+    static let iconColumnWidth: CGFloat = 28
+    /// The filled button's height in the frame; larger text may push it taller.
+    static let primaryButtonHeight: CGFloat = RethinkLayout.Grid.x12
+    /// A row's least height in the frame.
+    static let rowMinHeight: CGFloat = 52
 }
 
 #if DEBUG

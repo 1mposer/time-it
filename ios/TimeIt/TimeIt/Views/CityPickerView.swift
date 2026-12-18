@@ -76,8 +76,10 @@ struct CityPickerView: View {
                 Text(LocationScreenCopy.searchFooter)
                     .font(.footnote)
                     .foregroundStyle(Theme.secondaryText)
-                    // Frame: the footer's text sits at the card text's inset.
+                    // Frame: the footer's text sits at the card text's inset,
+                    // 10 under the card (the 16 gap minus 6).
                     .padding(.horizontal, RethinkLayout.inset)
+                    .padding(.top, -Self.cardToFooterTrim)
                     .accessibilityIdentifier(LocationScreenCopy.Identifier.footer)
             }
             .padding(.horizontal, RethinkLayout.margin)
@@ -106,20 +108,20 @@ struct CityPickerView: View {
 
     private var useCurrentLocationCard: some View {
         let row = useCurrentLocationRow
-        let isAvailable = row.tap != .nothing
+        let isUsable = row.isUsable
         return Button {
             useCurrentLocationTapped(row.tap)
         } label: {
             HStack(spacing: Self.rowContentGap) {
                 Image(systemName: LocationScreenCopy.useCurrentLocationSymbol)
                     .font(.body)
-                    .foregroundStyle(isAvailable ? Theme.accentBrand : Theme.secondaryText)
+                    .foregroundStyle(isUsable ? Theme.accentBrand : Theme.secondaryText)
                     .frame(minWidth: 24)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: Self.subtitleLineGap) {
                     Text(LocationScreenCopy.useCurrentLocationRow)
                         .font(.body)
-                        .foregroundStyle(isAvailable ? Theme.primaryText : Theme.secondaryText)
+                        .foregroundStyle(isUsable ? Theme.primaryText : Theme.secondaryText)
                     if row.subtitle != nil || row.linkText != nil {
                         subtitleLine(row)
                     }
@@ -143,7 +145,7 @@ struct CityPickerView: View {
             .padding(.vertical, Self.rowVerticalPadding)
             .frame(minHeight: Self.rowHeight, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .pickerCard()
+            .rethinkCard()
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
@@ -225,7 +227,7 @@ struct CityPickerView: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .pickerCard()
+        .rethinkCard()
     }
 
     /// The hairline between rows, starting under the text (not the icon).
@@ -272,7 +274,9 @@ struct CityPickerView: View {
     private func cityText(_ row: CityPickerRules.CityResultRow) -> Text {
         let city = Text(row.city).foregroundStyle(Theme.primaryText)
         guard let countryPrefix = row.countryPrefix else { return city }
-        return Text("\(countryPrefix), ").foregroundStyle(Theme.secondaryText) + city
+        // Both parts are regular weight in the frame; only the colour differs.
+        let country = Text("\(countryPrefix), ").foregroundStyle(Theme.secondaryText)
+        return Text("\(country)\(city)")
     }
 
     // MARK: measurements (frame values, see the report's spacing table)
@@ -283,6 +287,9 @@ struct CityPickerView: View {
     private static let rowVerticalPadding: CGFloat = RethinkLayout.Grid.x3
     /// Label → its subtitle line: 2 in the frame (off the 4-point grid).
     private static let subtitleLineGap: CGFloat = 2
+    /// The gap between containers is 16; the frame puts the footer 10 under
+    /// the card, so it is pulled up by the difference.
+    private static let cardToFooterTrim: CGFloat = RethinkLayout.gap - Theme.Spacing.md
     /// Search field and result rows: 48 tall in the frames.
     private static let searchFieldHeight: CGFloat = RethinkLayout.Grid.x12
     /// The "Use current location" row: 52 tall without a subtitle line.
@@ -311,16 +318,6 @@ struct CityPickerView: View {
             results = []
             outcome = .errored
         }
-    }
-}
-
-private extension View {
-    /// A card: the app's card colour in the 24-point superellipse with its
-    /// light and edge, clipping its rows.
-    func pickerCard() -> some View {
-        background(Theme.cardBackground, in: RethinkLayout.shape())
-            .clipShape(RethinkLayout.shape())
-            .cardLift(cornerRadius: RethinkLayout.outerRadius)
     }
 }
 

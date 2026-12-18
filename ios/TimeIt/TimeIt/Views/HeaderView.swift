@@ -122,7 +122,7 @@ struct HeaderView: View {
             }
             .onChange(of: shownName) { _, _ in nameReveal.hide() }
             .accessibilityIdentifier("headerLocation")
-            .modifier(OpensLocationTrait(isButton: onLocationNameTap != nil))
+            .modifier(OpensLocationTrait(onOpenLocation: onLocationNameTap))
     }
 
     /// True when the line limit is hiding part of the name right now.
@@ -288,13 +288,16 @@ struct HeaderView: View {
 /// With the Location screen connected, the top line is a button for
 /// VoiceOver; without it the line keeps its plain-text role.
 private struct OpensLocationTrait: ViewModifier {
-    let isButton: Bool
+    let onOpenLocation: (() -> Void)?
 
     func body(content: Content) -> some View {
-        if isButton {
+        if let onOpenLocation {
+            // A VoiceOver user with a cut name opens the screen directly
+            // instead of double-tapping twice (show in full, then open).
             content
                 .accessibilityAddTraits(.isButton)
                 .accessibilityHint(LocationScreenCopy.headerLocationHint)
+                .accessibilityAction(named: LocationScreenCopy.headerOpenLocationAction, onOpenLocation)
         } else {
             content
         }

@@ -161,3 +161,14 @@ enum RethinkLayout {
         static let averageFont: CGFloat = 11
     }
 }
+
+extension View {
+    /// A card: the app's card colour in the 24-point superellipse, clipping
+    /// its content, with the shared light and edge (`cardLift`). The one
+    /// card of the Location screen and Set Location.
+    func rethinkCard() -> some View {
+        background(Theme.cardBackground, in: RethinkLayout.shape())
+            .clipShape(RethinkLayout.shape())
+            .cardLift(cornerRadius: RethinkLayout.outerRadius)
+    }
+}

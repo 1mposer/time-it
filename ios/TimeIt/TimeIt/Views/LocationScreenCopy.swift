@@ -27,6 +27,8 @@ enum LocationScreenCopy {
     static let closeButtonLabel = "Close"
     /// VoiceOver hint on the main screen's top line once it opens this screen.
     static let headerLocationHint = "Opens your location"
+    /// VoiceOver action on the top line: opens the Location screen at once.
+    static let headerOpenLocationAction = "Open location"
 
     // MARK: SF Symbols (all system symbols, no drawn shapes)
 
@@ -69,10 +71,7 @@ enum LocationScreenCopy {
     // MARK: Accessibility identifiers
 
     enum Identifier {
-        static let screen = "location.screen"
         static let statusCard = "location.status"
-        static let statusTitle = "location.statusTitle"
-        static let statusValue = "location.statusValue"
         static let changeLocation = "location.change"
         static let chooseLocation = "location.choose"
         static let close = "location.close"
