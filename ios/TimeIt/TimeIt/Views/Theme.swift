@@ -850,10 +850,11 @@ extension View {
     }
 
     /// Rows on the app's card surface.
-    /// In dark each row also takes the card sheen (a system list draws its
-    /// rows as separate pieces, so the 1pt card edge cannot wrap the grouped
-    /// card; see `CardRowBackground`).
-    func appCardRows() -> some View { listRowBackground(CardRowBackground()) }
+    /// Flat card colour: a system list draws each row on its own and exposes
+    /// neither a row's place in its section nor the grouped card's shape, so
+    /// it cannot draw one sheen and edge per card (the card light is not
+    /// drawn on grouped lists).
+    func appCardRows() -> some View { listRowBackground(Theme.cardBackground) }
 }
 
 // MARK: Depth light behind the content (dark only)
@@ -941,23 +942,6 @@ extension View {
                 BackgroundLight(style: style)
             }
             .ignoresSafeArea()
-        }
-    }
-}
-
-/// A grouped-list row's background: the card colour plus, in dark, the card
-/// sheen (white 5% at the top fading out 60% down). The sheen repeats per
-/// row, because a system list draws each row on its own; the gradient card
-/// edge needs the whole card's shape, which the list does not expose, so it
-/// is not drawn here. The sheen token is clear in light.
-struct CardRowBackground: View {
-    var body: some View {
-        ZStack {
-            Theme.cardBackground
-            LinearGradient(
-                stops: [.init(color: Theme.cardSheenTop, location: 0),
-                        .init(color: Theme.cardSheenTop.opacity(0), location: Theme.cardSheenEndLocation)],
-                startPoint: .top, endPoint: .bottom)
         }
     }
 }
