@@ -58,7 +58,7 @@ struct LocationView<ChangeLocationDestination: View>: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
-            .rowPadding()
+            .rethinkRowPadding(verticalPadding: Theme.Spacing.lg, minHeight: LocationScreenMetrics.rowMinHeight)
             .rethinkCard()
         }
         // One VoiceOver stop: "Location: Dubai". The UI test reads this label.
@@ -99,7 +99,7 @@ struct LocationView<ChangeLocationDestination: View>: View {
                         .foregroundStyle(Theme.secondaryText)
                         .accessibilityHidden(true)
                 }
-                .rowPadding()
+                .rethinkRowPadding(verticalPadding: Theme.Spacing.lg, minHeight: LocationScreenMetrics.rowMinHeight)
                 .rethinkCard()
                 .contentShape(Rectangle())
             }
@@ -133,15 +133,6 @@ struct LocationView<ChangeLocationDestination: View>: View {
             .accessibilityLabel(LocationScreenCopy.closeButtonLabel)
             .accessibilityIdentifier(LocationScreenCopy.Identifier.close)
         }
-    }
-}
-
-private extension View {
-    /// Inside a row: 16 across, 14 down, at least 52 tall (frame).
-    func rowPadding() -> some View {
-        padding(.horizontal, RethinkLayout.inset)
-            .padding(.vertical, Theme.Spacing.lg)
-            .frame(minHeight: LocationScreenMetrics.rowMinHeight)
     }
 }
 

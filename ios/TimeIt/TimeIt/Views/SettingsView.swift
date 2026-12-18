@@ -85,22 +85,17 @@ struct SettingsView: View {
     // MARK: the root page
 
     private var rootPage: some View {
-        List {
-            Group {
-                ForEach(Array(SettingsRootLayout.cards.enumerated()), id: \.offset) { _, rows in
-                    Section {
-                        ForEach(rows, id: \.self) { row in
-                            rootRow(row)
-                        }
+        SettingsScrollPage {
+            ForEach(Array(SettingsRootLayout.cards.enumerated()), id: \.offset) { _, rows in
+                SettingsCard {
+                    ForEach(Array(rows.enumerated()), id: \.element) { index, row in
+                        if index > 0 { SettingsDivider() }
+                        rootRow(row)
                     }
                 }
-                deleteMyDataSection
             }
-            .appCardRows()
-            .settingsRowFrame()
+            deleteMyDataCard
         }
-        .settingsListFrame()
-        .appGroundedList()
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -146,6 +141,7 @@ struct SettingsView: View {
                 SettingsRowContent(symbol: row.symbol, title: row.title, value: nil,
                                    accessory: row.accessory)
             }
+            .buttonStyle(PressStyle())
             .accessibilityIdentifier(row.accessibilityIdentifier ?? "")
         }
     }
@@ -158,6 +154,7 @@ struct SettingsView: View {
             SettingsRowContent(symbol: row.symbol, title: row.title, value: value,
                                accessory: row.accessory)
         }
+        .buttonStyle(PressStyle())
         .accessibilityIdentifier(row.accessibilityIdentifier ?? "")
     }
 
@@ -188,18 +185,12 @@ struct SettingsView: View {
         }
     }
 
-    /// A pushed page: a list on the app's ground under the page's title.
+    /// A pushed page: cards on the app's ground under the page's title.
     private func subPage<Content: View>(_ page: SettingsPage,
                                         @ViewBuilder content: () -> Content) -> some View {
-        List {
-            content()
-                .appCardRows()
-                .settingsRowFrame()
-        }
-        .settingsListFrame()
-        .appGroundedList()
-        .navigationTitle(page.title)
-        .navigationBarTitleDisplayMode(.inline)
+        SettingsScrollPage(content: content)
+            .navigationTitle(page.title)
+            .navigationBarTitleDisplayMode(.inline)
     }
 
     /// Today's home rows, unchanged, until the Location screen replaces this
@@ -207,7 +198,7 @@ struct SettingsView: View {
     /// picked — "Use current location".
     private var homePage: some View {
         subPage(.home) {
-            Section {
+            SettingsCard {
                 HStack {
                     Text(SettingsRootRow.home.title)
                     Spacer()
@@ -215,14 +206,19 @@ struct SettingsView: View {
                                                   authorization: registration.locationAuthorization))
                         .foregroundStyle(.secondary)
                 }
+                .settingsPlainRow()
+                SettingsDivider()
                 Button {
                     showCityPicker = true
                 } label: {
                     Label("Set home location", systemImage: "mappin.and.ellipse")
                         .foregroundStyle(Theme.primaryText)
+                        .settingsPlainRow()
                 }
+                .buttonStyle(PressStyle())
                 .accessibilityIdentifier("settings.setHome")
                 if preferences.homeLocation != nil {
+                    SettingsDivider()
                     // Disabled while location is off: clearing the city then
                     // would leave no location at all (note 8).
                     Button {
@@ -232,7 +228,9 @@ struct SettingsView: View {
                             // An explicit colour would hide the system's disabled
                             // look, so the disabled row dims itself.
                             .foregroundStyle(canUseCurrentLocation ? Theme.primaryText : Theme.secondaryText)
+                            .settingsPlainRow()
                     }
+                    .buttonStyle(PressStyle())
                     .disabled(!canUseCurrentLocation)
                     .accessibilityIdentifier("settings.useCurrentLocation")
                 }
@@ -244,18 +242,23 @@ struct SettingsView: View {
     /// 2026-11-12: what arrives, and when).
     private var notificationsPage: some View {
         subPage(.notifications) {
-            Section {
-                Toggle(isOn: notificationsBinding) {
-                    Label {
-                        Text(SettingsRootRow.notifications.title)
-                    } icon: {
-                        Image(systemName: SettingsRootRow.notifications.symbol)
-                            .foregroundStyle(Theme.primaryText)
+            VStack(alignment: .leading, spacing: RethinkLayout.Grid.x2) {
+                SettingsCard {
+                    Toggle(isOn: notificationsBinding) {
+                        Label {
+                            Text(SettingsRootRow.notifications.title)
+                        } icon: {
+                            Image(systemName: SettingsRootRow.notifications.symbol)
+                                .foregroundStyle(Theme.primaryText)
+                        }
                     }
+                    .settingsPlainRow()
+                    .accessibilityIdentifier("settings.notifications")
                 }
-                .accessibilityIdentifier("settings.notifications")
-            } footer: {
                 Text(SettingsCopy.notificationsFooter)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.secondaryText)
+                    .padding(.horizontal, RethinkLayout.inset)
             }
         }
     }
@@ -264,29 +267,45 @@ struct SettingsView: View {
     /// the header and the threshold editor convert on the way in and out.
     private var windSpeedPage: some View {
         subPage(.windSpeed) {
-            Section {
-                Picker(SettingsRootRow.windSpeed.title, selection: $preferences.windSpeedUnit) {
-                    ForEach(WindSpeedUnit.allCases) { unit in
-                        Text(unit.displayName).tag(unit)
+            SettingsCard {
+                ForEach(Array(WindSpeedUnit.allCases.enumerated()), id: \.element) { index, unit in
+                    if index > 0 { SettingsDivider(startsAtInset: true) }
+                    Button {
+                        preferences.windSpeedUnit = unit
+                    } label: {
+                        HStack {
+                            Text(unit.displayName)
+                                .foregroundStyle(Theme.primaryText)
+                            Spacer()
+                            if preferences.windSpeedUnit == unit {
+                                Image(systemName: "checkmark")
+                                    .font(.body.weight(.semibold))
+                                    .foregroundStyle(Color.accentColor)
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                        .settingsPlainRow()
                     }
+                    .buttonStyle(PressStyle())
+                    .accessibilityAddTraits(preferences.windSpeedUnit == unit ? .isSelected : [])
+                    .accessibilityIdentifier("settings.windSpeedUnit.\(unit.rawValue)")
                 }
-                .pickerStyle(.inline)
-                .labelsHidden()
-                .accessibilityIdentifier("settings.windSpeedUnit")
             }
         }
     }
 
     private var feedbackPage: some View {
         subPage(.feedback) {
-            Section {
-                ForEach(FeedbackKind.allCases) { kind in
+            SettingsCard {
+                ForEach(Array(FeedbackKind.allCases.enumerated()), id: \.element) { index, kind in
+                    if index > 0 { SettingsDivider() }
                     Button {
                         feedbackKind = kind
                     } label: {
                         SettingsRowContent(symbol: kind.symbol, title: kind.title, value: nil,
                                            accessory: .chevron)
                     }
+                    .buttonStyle(PressStyle())
                     .accessibilityIdentifier("settings.feedback.\(kind.rawValue)")
                 }
             }
@@ -295,7 +314,7 @@ struct SettingsView: View {
 
     private var locationPolicyPage: some View {
         subPage(.locationPolicy) {
-            Section {
+            SettingsCard {
                 Label {
                     Text(SettingsCopy.locationPolicy)
                         .font(.subheadline)
@@ -307,6 +326,7 @@ struct SettingsView: View {
                         .font(.footnote)
                         .foregroundStyle(Theme.secondaryText)
                 }
+                .settingsPlainRow()
             }
         }
     }
@@ -314,8 +334,9 @@ struct SettingsView: View {
     /// Owner ruling 28: static text — no link, not a button.
     private var creditsPage: some View {
         subPage(.credits) {
-            Section {
+            SettingsCard {
                 Text(SettingsCopy.weatherCredit)
+                    .settingsPlainRow()
                     .accessibilityIdentifier("settings.weatherCredit")
             }
         }
@@ -368,8 +389,8 @@ struct SettingsView: View {
     /// The last card, on its own: one destructive row. The system alert
     /// asks first (title only, Delete / Cancel); while the call runs the
     /// row is disabled and a spinner takes its trailing side.
-    private var deleteMyDataSection: some View {
-        Section {
+    private var deleteMyDataCard: some View {
+        SettingsCard {
             Button(role: .destructive) {
                 dataEraseFlow.askToErase()
             } label: {
@@ -379,6 +400,7 @@ struct SettingsView: View {
                                    showsProgress: dataEraseFlow.isErasing,
                                    isDestructive: true)
             }
+            .buttonStyle(PressStyle())
             .disabled(dataEraseFlow.isErasing)
             .accessibilityIdentifier("settings.deleteMyData")
             .alert(SettingsCopy.deleteConfirmationTitle, isPresented: $dataEraseFlow.isConfirmationPresented) {
@@ -423,28 +445,67 @@ private enum SettingsSpacing {
     static let appearanceRowHeight = RethinkLayout.Grid.x12 + RethinkLayout.Grid.x3
     /// The round close control (44, the minimum target).
     static let closeControlDiameter = Theme.Detail.minHitTarget
-    /// A row's side inset — the app's one padding inside a container.
-    static let rowSideInset = RethinkLayout.inset
     /// A row is never shorter than a 44-point target plus its own breathing room.
     static let rowMinimumHeight = Theme.Detail.minHitTarget + RethinkLayout.Grid.x2
-    /// Between two cards — the app's one gap between containers.
-    static let cardGap = RethinkLayout.gap
-    /// The list's side margin.
+        /// The list's side margin.
     static let pageSideMargin = RethinkLayout.margin
 }
 
-private extension View {
-    /// Row inset and height for every Settings row.
-    func settingsRowFrame() -> some View {
-        listRowInsets(EdgeInsets(top: 0, leading: SettingsSpacing.rowSideInset,
-                                 bottom: 0, trailing: SettingsSpacing.rowSideInset))
-    }
+/// A scrolling page of cards on the app's ground (with the weak background
+/// light), 20 under the navigation bar as the frames draw it.
+private struct SettingsScrollPage<Content: View>: View {
+    @ViewBuilder let content: Content
 
-    /// Card gap, side margin and minimum row height for a Settings list.
-    func settingsListFrame() -> some View {
-        listSectionSpacing(.custom(SettingsSpacing.cardGap))
-            .contentMargins(.horizontal, SettingsSpacing.pageSideMargin, for: .scrollContent)
-            .environment(\.defaultMinListRowHeight, SettingsSpacing.rowMinimumHeight)
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: SettingsLayoutMetrics.cardGap) {
+                content
+            }
+            .padding(.horizontal, SettingsSpacing.pageSideMargin)
+            .padding(.top, RethinkLayout.Grid.x5)
+            .padding(.bottom, SettingsSpacing.pageSideMargin)
+        }
+        .appGround()
+    }
+}
+
+/// One card: the app's one hand-built card (`rethinkCard`), rows inside
+/// separated by dividers.
+private struct SettingsCard<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(spacing: 0) {
+            content
+        }
+        .frame(maxWidth: .infinity)
+        .rethinkCard()
+    }
+}
+
+/// The hairline between two Settings rows (the shared `RethinkRowDivider`
+/// with the inset the row layout calls for).
+private struct SettingsDivider: View {
+    /// True for rows with no glyph (the wind-speed choices).
+    var startsAtInset = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        let rowIsStacked = dynamicTypeSize.isAccessibilitySize
+        RethinkRowDivider(leadingInset: startsAtInset
+                          ? RethinkLayout.inset
+                          : SettingsLayoutMetrics.dividerLeadingInset(rowIsStacked: rowIsStacked))
+    }
+}
+
+private extension View {
+    /// A full-width row of the given minimum height with the row inset,
+    /// for rows that are not a `SettingsRowContent`.
+    func settingsPlainRow() -> some View {
+        rethinkRowPadding(verticalPadding: SettingsSpacing.inlineRowVerticalPadding,
+                          minHeight: SettingsSpacing.rowMinimumHeight)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
     }
 }
 
@@ -490,12 +551,16 @@ private struct SettingsRowContent<Control: View>: View {
         Group {
             if dynamicTypeSize.isAccessibilitySize {
                 stackedLayout
-                    .padding(.vertical, SettingsSpacing.stackedRowVerticalPadding)
             } else {
                 inlineLayout
-                    .padding(.vertical, SettingsSpacing.inlineRowVerticalPadding)
             }
         }
+        .rethinkRowPadding(verticalPadding: dynamicTypeSize.isAccessibilitySize
+                           ? SettingsSpacing.stackedRowVerticalPadding
+                           : SettingsSpacing.inlineRowVerticalPadding,
+                           minHeight: SettingsSpacing.rowMinimumHeight)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
         // An explicit colour hides the system's disabled look, so a
         // disabled row dims itself (the erase in progress).
         .opacity(isEnabled ? 1 : 0.4)

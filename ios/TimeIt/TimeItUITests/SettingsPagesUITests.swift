@@ -36,7 +36,7 @@ final class SettingsPagesUITests: XCTestCase {
 
         let subPages: [(row: String, title: String, content: String)] = [
             ("settings.row.notifications", "Notifications", "settings.notifications"),
-            ("settings.row.windSpeed", "Wind speed", "settings.windSpeedUnit"),
+            ("settings.row.windSpeed", "Wind speed", "settings.windSpeedUnit.kmh"),
             ("settings.row.feedback", "Feedback", "settings.feedback.suggestion"),
             ("settings.row.locationPolicy", "Location Policy", "settings.locationPolicy"),
             ("settings.row.credits", "Credits", "settings.weatherCredit"),

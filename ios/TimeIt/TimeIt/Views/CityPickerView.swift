@@ -141,9 +141,7 @@ struct CityPickerView: View {
                         .accessibilityHidden(true)
                 }
             }
-            .padding(.horizontal, RethinkLayout.inset)
-            .padding(.vertical, Self.rowVerticalPadding)
-            .frame(minHeight: Self.rowHeight, alignment: .leading)
+            .rethinkRowPadding(verticalPadding: Self.rowVerticalPadding, minHeight: Self.rowHeight)
             .frame(maxWidth: .infinity, alignment: .leading)
             .rethinkCard()
             .contentShape(Rectangle())
@@ -206,37 +204,25 @@ struct CityPickerView: View {
                     .focused($searchFocused)
                     .accessibilityIdentifier("cityPicker.search")
             }
-            .padding(.horizontal, RethinkLayout.inset)
-            .padding(.vertical, Self.rowVerticalPadding)
-            .frame(minHeight: Self.searchFieldHeight)
+            .rethinkRowPadding(verticalPadding: Self.rowVerticalPadding, minHeight: Self.searchFieldHeight)
 
             if let message = CityPickerRules.message(for: outcome) {
-                separator
+                RethinkRowDivider(leadingInset: Self.separatorInset)
                 Text(message)
                     .font(.footnote)
                     .foregroundStyle(Theme.secondaryText)
-                    .padding(.horizontal, RethinkLayout.inset)
-                    .padding(.vertical, Self.rowVerticalPadding)
-                    .frame(maxWidth: .infinity, minHeight: Self.searchFieldHeight, alignment: .leading)
+                    .rethinkRowPadding(verticalPadding: Self.rowVerticalPadding, minHeight: Self.searchFieldHeight)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier(LocationScreenCopy.Identifier.searchMessage)
             }
 
             ForEach(Array(results.enumerated()), id: \.offset) { index, place in
-                separator
+                RethinkRowDivider(leadingInset: Self.separatorInset)
                 resultRow(index: index, place: place)
             }
         }
         .frame(maxWidth: .infinity)
         .rethinkCard()
-    }
-
-    /// The hairline between rows, starting under the text (not the icon).
-    private var separator: some View {
-        Rectangle()
-            .fill(Theme.divider)
-            .frame(height: Theme.cardHairlineWidth)
-            .padding(.leading, Self.separatorInset)
-            .accessibilityHidden(true)
     }
 
     private func resultRow(index: Int, place: SavedLocation) -> some View {
@@ -260,9 +246,7 @@ struct CityPickerView: View {
                         .foregroundStyle(Theme.secondaryText)
                 }
             }
-            .padding(.horizontal, RethinkLayout.inset)
-            .padding(.vertical, Self.rowVerticalPadding)
-            .frame(minHeight: Self.searchFieldHeight)
+            .rethinkRowPadding(verticalPadding: Self.rowVerticalPadding, minHeight: Self.searchFieldHeight)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

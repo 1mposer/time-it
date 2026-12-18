@@ -133,10 +133,13 @@ enum SettingsRootLayout {
 }
 
 /// The hand-built Settings cards' measures (owner ruling 2026-12-18: card
-/// gap 16, the shine built by hand). STUB: wrong values until the next commit.
+/// gap 16, the shine built by hand).
 enum SettingsLayoutMetrics {
-    static let cardGap: CGFloat = 0
+    static let cardGap: CGFloat = RethinkLayout.gap
     /// Where a divider starts: under the row's words when the glyph sits
     /// beside them, at the row's own inset when the row is stacked.
-    static func dividerLeadingInset(rowIsStacked: Bool) -> CGFloat { 0 }
+    static func dividerLeadingInset(rowIsStacked: Bool) -> CGFloat {
+        if rowIsStacked { return RethinkLayout.inset }
+        return RethinkLayout.inset + RethinkLayout.Grid.x6 + RethinkLayout.Grid.x3
+    }
 }
