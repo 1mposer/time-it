@@ -121,11 +121,15 @@ final class SettingsLayoutTests: XCTestCase {
         XCTAssertEqual(SettingsLayoutMetrics.cardGap, 16)
     }
 
-    /// The divider starts under the words: row inset 16 + icon column 24 +
-    /// icon-to-title gap 12. A stacked row has no icon beside its words, so
-    /// the divider starts at the inset.
-    func testDividerStartsUnderTheWordsOrAtTheInsetWhenStacked() {
-        XCTAssertEqual(SettingsLayoutMetrics.dividerLeadingInset(rowIsStacked: false), 52)
-        XCTAssertEqual(SettingsLayoutMetrics.dividerLeadingInset(rowIsStacked: true), 16)
+    /// The divider starts under the words: row inset 16 + the icon column
+    /// (24 at the Large text size, larger as the text grows) + the 12-point
+    /// icon-to-title gap. A stacked row has no icon beside its words, so the
+    /// divider starts at the inset.
+    func testDividerStartsUnderTheWordsAtEveryTextSize() {
+        XCTAssertEqual(SettingsLayoutMetrics.dividerLeadingInset(rowIsStacked: false, iconColumnWidth: 24), 52)
+        XCTAssertEqual(SettingsLayoutMetrics.dividerLeadingInset(rowIsStacked: false, iconColumnWidth: 30), 58)
+        XCTAssertGreaterThan(SettingsLayoutMetrics.dividerLeadingInset(rowIsStacked: false, iconColumnWidth: 30),
+                             SettingsLayoutMetrics.dividerLeadingInset(rowIsStacked: false, iconColumnWidth: 24))
+        XCTAssertEqual(SettingsLayoutMetrics.dividerLeadingInset(rowIsStacked: true, iconColumnWidth: 44), 16)
     }
 }
