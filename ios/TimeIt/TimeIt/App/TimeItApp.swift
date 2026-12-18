@@ -97,6 +97,8 @@ struct TimeItApp: App {
             let pinnedNow = ProcessInfo.uiTestNow(from: ProcessInfo.processInfo.arguments)
             return DashboardViewModel(api: MockRatingService(mode: mode),
                                       locationProvider: uiTestLocationProvider(),
+                                      townNames: UITestPlaceNameLookup.resolver(
+                                          from: ProcessInfo.processInfo.arguments),
                                       deviceTimeZone: TimeZone(identifier: "Asia/Dubai")!,
                                       now: pinnedNow.map { pinned in { pinned } } ?? Date.init)
         }
@@ -124,7 +126,9 @@ struct TimeItApp: App {
 
     #if DEBUG
     /// UITEST_LOCATION = a fixed fix; UITEST_LOCATION_DENIED = denied status;
-    /// neither = the provider never resolves (the no-location path).
+    /// UITEST_LOCATION_RESTRICTED = restricted status (a parental or device
+    /// policy); none = permission not asked yet and the provider never
+    /// resolves (the no-location path).
     @MainActor
     private static func uiTestLocationProvider() -> StaticLocationProvider {
         let arguments = ProcessInfo.processInfo.arguments
@@ -133,6 +137,9 @@ struct TimeItApp: App {
         }
         if arguments.contains("UITEST_LOCATION_DENIED") {
             return StaticLocationProvider(authorization: .denied)
+        }
+        if arguments.contains("UITEST_LOCATION_RESTRICTED") {
+            return StaticLocationProvider(authorization: .restricted)
         }
         return StaticLocationProvider()
     }

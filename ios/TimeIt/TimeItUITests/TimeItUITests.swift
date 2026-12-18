@@ -2170,6 +2170,126 @@ final class TimeItUITests: XCTestCase {
         }
     }
 
+    // MARK: - Location screen tour (Part D)
+
+    func testLocationScreenTourLight() { locationScreenTour(appearance: "light") }
+    func testLocationScreenTourDark() { locationScreenTour(appearance: "dark") }
+
+    /// Every state of the Location screen, its city search, the main
+    /// screen's top line and the Settings Home row, one screenshot each,
+    /// named "location-<appearance>-<number>-<state>". Each launch sets up
+    /// the states its arguments allow.
+    private func locationScreenTour(appearance: String) {
+        let base = ["UITEST_MOCK_SUCCESS", "UITEST_RESET", "UITEST_SEED_LIVE",
+                    "UITEST_APPEARANCE=\(appearance)"]
+        func shot(_ app: XCUIApplication, _ name: String) {
+            sleep(1)
+            attachScreenshot(app, named: "location-\(appearance)-\(name)")
+        }
+
+        // Launch 1: location allowed, the town found is "Dubai".
+        var app = launchApp(arguments: base + ["UITEST_LOCATION", "UITEST_TOWN=Dubai"])
+        XCTAssertTrue(waitForHeaderName("DUBAI", in: app), "the town names the top line")
+        assertAppearance(app, appearance)
+        let oneLineHeight = headerLocationLine(in: app).frame.height
+        shot(app, "01-main-short-name")
+        headerLocationLine(in: app).tap()
+        XCTAssertTrue(waitForLocationStatus("Location: Dubai", in: app))
+        shot(app, "02-location-current-town")
+        openCitySearchFromLocationScreen(in: app)
+        shot(app, "03-search-no-query")
+        pickCity("Paris", in: app)
+        XCTAssertTrue(waitForLocationStatus("Home: Paris", in: app))
+        shot(app, "04-location-home-set")
+        openCitySearchFromLocationScreen(in: app)
+        app.textFields["cityPicker.search"].typeText("Abu Dhabi")
+        XCTAssertTrue(app.buttons["cityPicker.result.0"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["cityPicker.useCurrent"].label.contains("Replaces Paris"))
+        shot(app, "05-search-results-replaces")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(waitForLocationStatus("Home: Paris", in: app))
+        app.buttons["location.close"].tap()
+        XCTAssertTrue(waitForHeaderName("PARIS", in: app))
+
+        // The top line's other heights: a name on two lines, then a cut one.
+        let twoLineName = "Jumeirah Lake Towers Cluster Residences"
+        setHomeThroughSettings(twoLineName, in: app)
+        closeLocationScreen(in: app)
+        shot(app, "06-settings-home-picked-city")
+        app.buttons["Done"].tap()
+        XCTAssertTrue(waitForHeaderName(twoLineName.uppercased(), in: app))
+        let twoLineHeight = headerLocationLine(in: app).frame.height
+        XCTAssertGreaterThan(twoLineHeight, oneLineHeight + 5, "the name takes two lines")
+        shot(app, "07-main-two-line-name")
+
+        let cutName = "Mohammed Bin Rashid Al Maktoum City District One Crystal Lagoon Villas East Gate"
+        setHomeThroughSettings(cutName, in: app)
+        closeLocationScreen(in: app)
+        app.buttons["Done"].tap()
+        XCTAssertTrue(waitForHeaderName(cutName.uppercased(), in: app))
+        let cutHeight = headerLocationLine(in: app).frame.height
+        shot(app, "08-main-cut-name")
+        headerLocationLine(in: app).tap()
+        XCTAssertFalse(app.navigationBars["Location"].waitForExistence(timeout: 1),
+                       "the first tap on a cut name shows it in full instead of opening the screen")
+        XCTAssertGreaterThan(headerLocationLine(in: app).frame.height, cutHeight + 5, "the full name is taller")
+        attachScreenshot(app, named: "location-\(appearance)-09-main-cut-name-shown-in-full")
+        app.terminate()
+
+        // Launch 2: allowed, but the town lookup never ends.
+        app = launchApp(arguments: base + ["UITEST_LOCATION", "UITEST_TOWN_LOOKUP_HANGS"])
+        openLocationScreenFromSettings(in: app)
+        XCTAssertTrue(waitForLocationStatus("Location: Finding…", in: app))
+        shot(app, "10-location-finding")
+        app.terminate()
+
+        // Launch 3: permission not asked yet.
+        app = launchApp(arguments: base)
+        openLocationScreenFromSettings(in: app)
+        XCTAssertTrue(waitForLocationStatus("Location: Not set", in: app))
+        shot(app, "11-location-not-asked")
+        app.terminate()
+
+        // Launch 4: denied.
+        app = launchApp(arguments: base + ["UITEST_LOCATION_DENIED"])
+        XCTAssertTrue(app.buttons["settingsGear"].waitForExistence(timeout: 5))
+        app.buttons["settingsGear"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        shot(app, "12-settings-home-location-off")
+        app.openSettingsRow("settings.row.home")
+        XCTAssertTrue(waitForLocationStatus("Location: Off", in: app))
+        shot(app, "13-location-denied")
+        openCitySearchFromLocationScreen(in: app)
+        XCTAssertTrue(app.buttons["cityPicker.useCurrent"].label.contains("Open Settings"))
+        shot(app, "14-search-denied")
+        app.terminate()
+
+        // Launch 5: restricted.
+        app = launchApp(arguments: base + ["UITEST_LOCATION_RESTRICTED"])
+        openLocationScreenFromSettings(in: app)
+        XCTAssertTrue(waitForLocationStatus("Location: Restricted", in: app))
+        shot(app, "15-location-restricted")
+        app.terminate()
+
+        // Launches 6 and 7: a search that finds nothing, and one that fails.
+        for (geocodeArgument, expectedMessage, name) in [
+            ("UITEST_GEOCODE=empty", "No places found — try a different search.", "16-search-no-places"),
+            ("UITEST_GEOCODE=fail", "Search failed — check your connection and try again.", "17-search-failed"),
+        ] {
+            app = launchApp(arguments: base + ["UITEST_LOCATION", geocodeArgument])
+            openLocationScreenFromSettings(in: app)
+            openCitySearchFromLocationScreen(in: app)
+            let search = app.textFields["cityPicker.search"]
+            XCTAssertTrue(search.waitForExistence(timeout: 5))
+            search.typeText("Atlantis")
+            let message = app.descendants(matching: .any)["cityPicker.message"]
+            XCTAssertTrue(message.waitForExistence(timeout: 5))
+            XCTAssertEqual(message.label, expectedMessage)
+            shot(app, name)
+            app.terminate()
+        }
+    }
+
     // MARK: - Lane POLISH screen tour (build 10, mini-edits lane)
 
     /// Note 36 / POLISH item 6: at AX-XXXL the header (location, numeral,
