@@ -1,17 +1,10 @@
 import CoreLocation
 
-/// What Settings' Home row says, and whether "Use current location" can be
-/// offered (fresh-eyes notes 3 + 8). Pure, so the truth table is pinned by
-/// `HomeLocationStatusTests`.
+/// What the Location screen and Settings' Home row say, and whether "Use
+/// current location" can be offered (fresh-eyes notes 3 + 8). Pure, so the
+/// truth table is pinned by `HomeLocationStatusTests` and
+/// `LocationSummaryTests`.
 enum HomeLocationStatus {
-
-    /// The row's value: the picked city when there is one; otherwise the
-    /// truth about device location — never "Using current location" when
-    /// access is denied or restricted.
-    static func label(homeName: String?, authorization: CLAuthorizationStatus) -> String {
-        if let homeName { return homeName }
-        return canUseCurrentLocation(authorization: authorization) ? "Using current location" : "Location off"
-    }
 
     /// False while location is denied or restricted: clearing the picked
     /// city then would leave the app with no location at all (note 8).
@@ -98,13 +91,19 @@ extension HomeLocationStatus {
         }
     }
 
-    /// Whether the app is still waiting for the phone's position or its town
-    /// name. STUB — the rule is written in the next commit.
+    /// Whether the app is still waiting for the phone's position or for its
+    /// town name, so the card says "Finding…" rather than "Current location".
+    /// A known town ends the wait. A running lookup is a wait. With no fix,
+    /// the wait lasts until the fix fails. With a fix and no town, a lookup
+    /// that is not running has failed (or the place has no town): the
+    /// position is in use, so the card must not say "Finding…" forever.
     static func isFindingCurrentLocation(hasFix: Bool,
                                          locationFailed: Bool,
                                          townIsKnown: Bool,
                                          townLookupIsRunning: Bool) -> Bool {
-        false
+        if townIsKnown { return false }
+        if townLookupIsRunning { return true }
+        return !hasFix && !locationFailed
     }
 
     private static func currentLocationSummary(value: String) -> Summary {

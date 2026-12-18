@@ -72,13 +72,31 @@ enum CityPickerRules {
         let isPickedHome: Bool
     }
 
-    /// Country names for the given languages, plus English always. STUB.
-    /// `regionName(languageIdentifier, regionCode)` is injectable for tests.
+    /// Every country name in the given languages, plus English always (the
+    /// geocoder words a country in the device's language, and an English
+    /// name must still be known when the language list is short). Built from
+    /// the ISO 3166 regions. `regionName(languageIdentifier, regionCode)`
+    /// answers one name; tests inject it. Empty or blank names are dropped,
+    /// because an empty name would match the empty text after a trailing comma.
     static func countryNames(
         forLanguages languageIdentifiers: [String],
-        regionName: (String, String) -> String? = { _, _ in nil }
+        regionName: (String, String) -> String? = { languageIdentifier, regionCode in
+            Locale(identifier: languageIdentifier).localizedString(forRegionCode: regionCode)
+        }
     ) -> Set<String> {
-        []
+        var languages: [String] = []
+        for language in languageIdentifiers + ["en"] where !languages.contains(language) {
+            languages.append(language)
+        }
+        var names = Set<String>()
+        for language in languages {
+            for region in Locale.Region.isoRegions {
+                guard let name = regionName(language, region.identifier) else { continue }
+                let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmedName.isEmpty { names.insert(trimmedName) }
+            }
+        }
+        return names
     }
 
     /// The device's own country names (its preferred languages, plus English).

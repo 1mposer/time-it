@@ -1054,14 +1054,17 @@ final class TimeItUITests: XCTestCase {
                       "the picked city's coordinates are what was rated")
 
         // …then clear home, so on relaunch only the cache can feed the chain.
-        app.buttons["settingsGear"].tap()
-        app.openSettingsRow("settings.row.home")
-        let clear = app.buttons["settings.useCurrentLocation"]
+        openLocationScreenFromSettings(in: app)
+        XCTAssertTrue(waitForLocationStatus("Home: Dubai Marina", in: app))
+        openCitySearchFromLocationScreen(in: app)
+        let clear = app.buttons["cityPicker.useCurrent"]
         XCTAssertTrue(clear.waitForExistence(timeout: 5))
         clear.tap()
-        XCTAssertTrue(app.staticTexts["Dubai Marina"].waitForNonExistence(timeout: 5),
-                      "the home is really cleared before Settings closes")
-        app.leaveSettingsPage()
+        XCTAssertTrue(app.navigationBars["Location"].waitForExistence(timeout: 5),
+                      "choosing the current location leaves the search")
+        XCTAssertFalse(waitForLocationStatus("Home: Dubai Marina", in: app, timeout: 1),
+                       "the home is really cleared before Settings closes")
+        closeLocationScreen(in: app)
         app.buttons["Done"].tap()
 
         app.terminate()
@@ -1089,18 +1092,60 @@ final class TimeItUITests: XCTestCase {
         result.tap()
     }
 
-    func testHomeLocationPersistsAcrossRelaunchAndClears() {
-        var app = launchApp()
+
+    // MARK: Location screen helpers
+
+    /// Settings, then its Home row: the Location screen opens as a sheet.
+    private func openLocationScreenFromSettings(in app: XCUIApplication) {
         XCTAssertTrue(app.buttons["settingsGear"].waitForExistence(timeout: 5))
         app.buttons["settingsGear"].tap()
         app.openSettingsRow("settings.row.home")
+        XCTAssertTrue(app.navigationBars["Location"].waitForExistence(timeout: 5),
+                      "the Home row opens the Location screen")
+    }
 
-        let setHome = app.buttons["settings.setHome"]
-        XCTAssertTrue(setHome.waitForExistence(timeout: 5))
-        setHome.tap()
-        pickCity("Dubai Marina", in: app)
-        XCTAssertTrue(app.staticTexts["Dubai Marina"].waitForExistence(timeout: 5), "home location is set")
-        app.leaveSettingsPage()
+    /// The status card's spoken label, e.g. "Location: Off" or "Home: Paris".
+    private func locationStatusCard(in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any)["location.status"]
+    }
+
+    /// Waits until the status card reads `expectedLabel` (it changes live).
+    private func waitForLocationStatus(_ expectedLabel: String, in app: XCUIApplication,
+                                       timeout: TimeInterval = 5) -> Bool {
+        let predicate = NSPredicate(format: "label == %@", expectedLabel)
+        let expectation = XCTNSPredicateExpectation(predicate: predicate, object: locationStatusCard(in: app))
+        return XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed
+    }
+
+    /// Taps whichever action the Location screen offers ("Change location"
+    /// or "Choose location"); the city search is pushed.
+    private func openCitySearchFromLocationScreen(in app: XCUIApplication) {
+        let action = app.buttons.matching(NSPredicate(
+            format: "identifier == 'location.change' OR identifier == 'location.choose'")).firstMatch
+        XCTAssertTrue(action.waitForExistence(timeout: 5))
+        action.tap()
+        XCTAssertTrue(app.navigationBars["Set Location"].waitForExistence(timeout: 5))
+    }
+
+    /// Leaves the Location screen through its close button.
+    private func closeLocationScreen(in app: XCUIApplication) {
+        app.buttons["location.close"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+    }
+
+    /// Settings, Home row, "Change location", pick a city, back on the
+    /// Location screen with the new home shown.
+    private func setHomeThroughSettings(_ name: String, in app: XCUIApplication) {
+        openLocationScreenFromSettings(in: app)
+        openCitySearchFromLocationScreen(in: app)
+        pickCity(name, in: app)
+        XCTAssertTrue(waitForLocationStatus("Home: \(name)", in: app), "home location is set")
+    }
+
+    func testHomeLocationPersistsAcrossRelaunchAndClears() {
+        var app = launchApp()
+        setHomeThroughSettings("Dubai Marina", in: app)
+        closeLocationScreen(in: app)
         app.buttons["Done"].tap()
 
         app.terminate()
@@ -1108,13 +1153,13 @@ final class TimeItUITests: XCTestCase {
         XCTAssertTrue(app.buttons["settingsGear"].waitForExistence(timeout: 5))
         XCTAssertTrue(waitForSwitchValue(probe("uitest.lastCoordinates", in: app), Self.pickedCityCoordinates),
                       "the home, not the GPS fix, is what is rated")
-        app.buttons["settingsGear"].tap()
-        app.openSettingsRow("settings.row.home")
-        XCTAssertTrue(app.staticTexts["Dubai Marina"].waitForExistence(timeout: 5), "home location survives a relaunch")
+        openLocationScreenFromSettings(in: app)
+        XCTAssertTrue(waitForLocationStatus("Home: Dubai Marina", in: app), "home location survives a relaunch")
 
-        app.buttons["settings.useCurrentLocation"].tap()
-        XCTAssertTrue(app.staticTexts["Using current location"].waitForExistence(timeout: 5), "clearing returns to GPS")
-        app.leaveSettingsPage()
+        openCitySearchFromLocationScreen(in: app)
+        app.buttons["cityPicker.useCurrent"].tap()
+        XCTAssertTrue(waitForLocationStatus("Location: Current location", in: app), "clearing returns to GPS")
+        closeLocationScreen(in: app)
         app.buttons["Done"].tap()
         XCTAssertTrue(waitForSwitchValue(probe("uitest.lastCoordinates", in: app), Self.gpsFixCoordinates),
                       "with home cleared the GPS fix is what is rated")
@@ -1124,12 +1169,8 @@ final class TimeItUITests: XCTestCase {
     /// result the geocoder returns is listed — not just the first.
     func testCityPickerFocusesSearchAndListsEveryResult() {
         let app = launchApp()
-        XCTAssertTrue(app.buttons["settingsGear"].waitForExistence(timeout: 5))
-        app.buttons["settingsGear"].tap()
-        app.openSettingsRow("settings.row.home")
-        let setHome = app.buttons["settings.setHome"]
-        XCTAssertTrue(setHome.waitForExistence(timeout: 5))
-        setHome.tap()
+        openLocationScreenFromSettings(in: app)
+        openCitySearchFromLocationScreen(in: app)
 
         let search = app.textFields["cityPicker.search"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
@@ -1142,29 +1183,56 @@ final class TimeItUITests: XCTestCase {
         XCTAssertTrue(app.buttons["cityPicker.result.1"].exists, "the second result is listed too")
     }
 
-    /// Notes 3 + 8: with location denied, Settings never claims "Using
-    /// current location", and "Use current location" can't wipe a picked
-    /// city it could not replace.
-    func testSettingsHomeRowIsHonestWhenLocationIsDenied() {
+    /// Notes 3 + 8: with location denied, the Location screen never claims
+    /// the phone's position is in use, and "Use current location" can't wipe
+    /// a picked city it could not replace.
+    func testLocationScreenIsHonestWhenLocationIsDenied() {
         let app = launchApp(arguments: ["UITEST_MOCK_SUCCESS", "UITEST_RESET", "UITEST_SEED_LIVE",
                                         "UITEST_LOCATION_DENIED"])
-        XCTAssertTrue(app.buttons["settingsGear"].waitForExistence(timeout: 5))
-        app.buttons["settingsGear"].tap()
-        app.openSettingsRow("settings.row.home")
+        openLocationScreenFromSettings(in: app)
+        XCTAssertTrue(waitForLocationStatus("Location: Off", in: app), "denied + no city reads the truth")
 
-        XCTAssertTrue(app.staticTexts["Location off"].waitForExistence(timeout: 5),
-                      "denied + no city reads the truth")
-        XCTAssertFalse(app.staticTexts["Using current location"].exists)
-
-        app.buttons["settings.setHome"].tap()
+        openCitySearchFromLocationScreen(in: app)
         pickCity("Dubai Marina", in: app)
-        XCTAssertTrue(app.staticTexts["Dubai Marina"].waitForExistence(timeout: 5))
+        XCTAssertTrue(waitForLocationStatus("Home: Dubai Marina", in: app))
 
-        let useCurrent = app.buttons["settings.useCurrentLocation"]
-        XCTAssertTrue(useCurrent.exists)
+        openCitySearchFromLocationScreen(in: app)
+        let useCurrent = app.buttons["cityPicker.useCurrent"]
+        XCTAssertTrue(useCurrent.waitForExistence(timeout: 5))
         XCTAssertFalse(useCurrent.isEnabled, "no current location to fall back on while denied")
         useCurrent.tap()
-        XCTAssertTrue(app.staticTexts["Dubai Marina"].exists, "the picked city survives the tap")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(waitForLocationStatus("Home: Dubai Marina", in: app), "the picked city survives the tap")
+    }
+
+    /// Criterion 7: the status card is read each time. With the permission on,
+    /// a picked city and then the phone's position again. (The denied half,
+    /// "Off" then a picked city, is `testLocationScreenIsHonestWhenLocationIsDenied`:
+    /// the stubbed permission cannot change mid-run, and "Use current location"
+    /// must stay refused while denied.)
+    func testLocationScreenFollowsPickedCityThenCurrentLocation() {
+        let app = launchApp(arguments: ["UITEST_MOCK_SUCCESS", "UITEST_RESET", "UITEST_SEED_LIVE",
+                                        "UITEST_LOCATION"])
+        openLocationScreenFromSettings(in: app)
+        XCTAssertTrue(waitForLocationStatus("Location: Current location", in: app))
+
+        openCitySearchFromLocationScreen(in: app)
+        pickCity("Dubai Marina", in: app)
+        XCTAssertTrue(waitForLocationStatus("Home: Dubai Marina", in: app))
+
+        openCitySearchFromLocationScreen(in: app)
+        app.buttons["cityPicker.useCurrent"].tap()
+        XCTAssertTrue(waitForLocationStatus("Location: Current location", in: app))
+    }
+
+    /// The main screen's top line opens the Location screen.
+    func testTappingTheTopLineOpensTheLocationScreen() {
+        let app = launchApp()
+        let topLine = app.buttons["headerLocation"]
+        XCTAssertTrue(topLine.waitForExistence(timeout: 5))
+        topLine.tap()
+        XCTAssertTrue(app.navigationBars["Location"].waitForExistence(timeout: 5))
+        XCTAssertTrue(waitForLocationStatus("Location: Current location", in: app))
     }
 
     // MARK: - No-location onboarding
@@ -1645,7 +1713,7 @@ final class TimeItUITests: XCTestCase {
         // 11pt location label grows past its default ~13pt line but never
         // to an accessibility size. The text size reaching the app is
         // checked on the detail's range line below.
-        let location = app.staticTexts["headerLocation"]
+        let location = app.buttons["headerLocation"]
         XCTAssertTrue(location.exists)
         XCTAssertGreaterThan(location.frame.height, 16, "the header still scales up to its cap")
         XCTAssertLessThan(location.frame.height, 30, "the header stops at xxxLarge")
@@ -2446,14 +2514,8 @@ final class TimeItUITests: XCTestCase {
                                         "UITEST_LOCATION", "UITEST_ERASE_FAIL"])
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
         // A home too, so its survival can be checked after a relaunch.
-        app.buttons["settingsGear"].tap()
-        app.openSettingsRow("settings.row.home")
-        let setHome = app.buttons["settings.setHome"]
-        XCTAssertTrue(setHome.waitForExistence(timeout: 5))
-        setHome.tap()
-        pickCity("Dubai Marina", in: app)
-        XCTAssertTrue(app.staticTexts["Dubai Marina"].waitForExistence(timeout: 5), "fixture: home is set")
-        app.leaveSettingsPage()
+        setHomeThroughSettings("Dubai Marina", in: app)
+        closeLocationScreen(in: app)
 
         scrollToSettingsRow("settings.deleteMyData", in: app).tap()
         let confirmation = app.alerts[Self.deleteConfirmationTitle]

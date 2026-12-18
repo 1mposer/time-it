@@ -22,6 +22,8 @@ struct DashboardView: View {
     @State private var showAdd = false
     @State private var showingCapAlert = false
     @State private var showCityPicker = false
+    /// The Location screen, opened by a tap on the header's top line.
+    @State private var showLocationScreen = false
     @State private var editing: AuthoredActivity?
     /// The card whose long-press Delete is awaiting confirmation.
     @State private var pendingDelete: AuthoredActivity?
@@ -106,7 +108,8 @@ struct DashboardView: View {
                            timezoneIdentifier: viewModel.forecast?.timezone,
                            windUnit: preferences.windSpeedUnit,
                            appearance: showingAppearance,
-                           onAppearanceTap: { preferences.toggleAppearance(showing: showingAppearance) }) {
+                           onAppearanceTap: { preferences.toggleAppearance(showing: showingAppearance) },
+                           onLocationNameTap: { showLocationScreen = true }) {
                     showSettings = true
                 }
                 // Note 36 (tester record): at the accessibility sizes the
@@ -156,7 +159,13 @@ struct DashboardView: View {
                 detailDestination(for: route)
             }
             .sheet(isPresented: $showSettings) {
-                SettingsView(registration: registration)
+                SettingsView(registration: registration, locationStatus: viewModel.locationStatus)
+            }
+            .sheet(isPresented: $showLocationScreen) {
+                LocationSheet(preferences: viewModel.preferences,
+                              locationStatus: viewModel.locationStatus,
+                              geocoder: nil,
+                              onClose: { showLocationScreen = false })
             }
             // "+" opens the wizard directly — the template chooser sheet is
             // gone (approved frame: First Launch, PROPOSED row).
@@ -181,7 +190,7 @@ struct DashboardView: View {
                 Text(ActivityCapCopy.alertMessage)
             }
             .sheet(isPresented: $showCityPicker) {
-                CityPickerView(preferences: viewModel.preferences)
+                CityPickerView(preferences: viewModel.preferences, locationStatus: viewModel.locationStatus)
             }
             .sheet(item: $editing) { activity in
                 NavigationStack {
@@ -231,6 +240,7 @@ struct DashboardView: View {
             showSettings = false
             showAdd = false
             showCityPicker = false
+            showLocationScreen = false
             floatingPlusIsOpen = false
             editing = nil
             navigationPath = []

@@ -18,16 +18,9 @@ final class SettingsCopyTests: XCTestCase {
 
     func testCityPickerOpenedElsewhereShowsNoReason() {
         XCTAssertNil(CityPickerReason.headline(for: nil),
-                     "the dashboard CTA and Set home location open the picker without a reason line")
+                     "the dashboard CTA opens the picker without a reason line")
         XCTAssertEqual(CityPickerReason.headline(for: .notifications),
                        "Pick a city so alerts know where to look.")
-    }
-
-    /// Fresh-eyes row 21a: the row carries the `location` glyph, aligned
-    /// with the iconed "Set home location" row above it.
-    func testUseCurrentLocationRowCarriesTheLocationGlyph() {
-        XCTAssertEqual(SettingsCopy.useCurrentLocationSymbol, "location")
-        XCTAssertNotNil(UIImage(systemName: SettingsCopy.useCurrentLocationSymbol))
     }
 
     /// Owner ruling 28: the provider credit, one plain row on the Credits page.

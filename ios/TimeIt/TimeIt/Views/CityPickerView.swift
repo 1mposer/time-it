@@ -6,20 +6,20 @@ import SwiftUI
 /// current location" card, then one card holding the search field and its
 /// results, then the footer line. Picking a result saves it as the home
 /// location. Reachable from the dashboard's no-location CTA and from
-/// Settings; stage 2 pushes it from the Location screen (`isPushed`).
+/// the Location screen (which pushes it, `isPushed`), and from the
+/// Notifications switch's detour in Settings. The permission it shows comes
+/// from the app's one `LocationStatus`, never from a manager of its own.
 ///
 /// What each row says and does is decided by `CityPickerRules`; this view
 /// draws it.
 struct CityPickerView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var preferences: PreferencesStore
-    @ObservedObject private var locationManager: LocationManager
+    @ObservedObject private var locationStatus: LocationStatus
     private let geocoder: GeocodingProviding
     /// Why the picker opened — the Notifications switch's detour names it in
     /// a headline line (row 2a); nil shows none.
     private let reason: CityPickerReason?
-    /// Fixes the permission shown, in place of the live one (tests, previews).
-    private let authorizationOverride: CLAuthorizationStatus?
     /// True when the Location screen pushed this one: the navigation bar's
     /// own back button leaves it, so it draws no Cancel.
     private let isPushed: Bool
@@ -33,19 +33,22 @@ struct CityPickerView: View {
     @MainActor
     init(preferences: PreferencesStore? = nil, geocoder: GeocodingProviding? = nil,
          reason: CityPickerReason? = nil,
-         locationManager: LocationManager? = nil,
-         authorization: CLAuthorizationStatus? = nil,
+         locationStatus: LocationStatus? = nil,
          isPushed: Bool = false) {
         _preferences = ObservedObject(wrappedValue: preferences ?? PreferencesStore.shared)
-        _locationManager = ObservedObject(wrappedValue: locationManager ?? LocationManager.shared)
+        // Every real caller passes the app's one status (so the permission is
+        // the one the rest of the app reads, and a UI test's stubbed
+        // permission reaches the picker). The fallback is a one-time read of
+        // the system's, for a caller with no status to hand.
+        _locationStatus = ObservedObject(
+            wrappedValue: locationStatus ?? LocationStatus(authorization: LocationManager.shared.authorizationStatus))
         self.geocoder = geocoder ?? GeocoderFactory.makeDefault()
         self.reason = reason
-        self.authorizationOverride = authorization
         self.isPushed = isPushed
     }
 
     private var authorization: CLAuthorizationStatus {
-        authorizationOverride ?? locationManager.authorizationStatus
+        locationStatus.authorization
     }
 
     private var useCurrentLocationRow: CityPickerRules.UseCurrentLocationRow {
@@ -62,44 +65,32 @@ struct CityPickerView: View {
     }
 
     private var screen: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: RethinkLayout.gap) {
-                if let headline = CityPickerReason.headline(for: reason) {
-                    Text(headline)
-                        .font(.subheadline)
-                        .foregroundStyle(Theme.primaryText)
-                        .padding(.horizontal, RethinkLayout.inset)
-                        .accessibilityIdentifier("cityPicker.reason")
-                }
-                useCurrentLocationCard
+        // Frame: the first card sits 10 under the bar's round controls.
+        RethinkScrollPage(gapBelowBarControls: Self.firstCardGapBelowBarControls) {
+            if let headline = CityPickerReason.headline(for: reason) {
+                Text(headline)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.primaryText)
+                    .padding(.horizontal, RethinkLayout.inset)
+                    .accessibilityIdentifier("cityPicker.reason")
+            }
+            useCurrentLocationCard
+            // The footer belongs to the search card: its own stack with the
+            // frame's 10-point gap, inside the page's 16-point card gap.
+            VStack(alignment: .leading, spacing: Self.cardToFooterGap) {
                 searchCard
                 Text(LocationScreenCopy.searchFooter)
                     .font(.footnote)
                     .foregroundStyle(Theme.secondaryText)
-                    // Frame: the footer's text sits at the card text's inset,
-                    // 10 under the card (the 16 gap minus 6).
+                    // Frame: the footer's text sits at the card text's inset.
                     .padding(.horizontal, RethinkLayout.inset)
-                    .padding(.top, -Self.cardToFooterTrim)
                     .accessibilityIdentifier(LocationScreenCopy.Identifier.footer)
             }
-            .padding(.horizontal, RethinkLayout.margin)
-            // Frame: the first card sits 10 under the bar's title row
-            // (112 − 102); the sheet's own bar already leaves that gap.
-            .padding(.top, Theme.Spacing.md)
-            .padding(.bottom, RethinkLayout.margin)
         }
         .scrollDismissesKeyboard(.interactively)
-        .appGround()
         .navigationTitle(LocationScreenCopy.setLocationTitle)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            if !isPushed {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button(LocationScreenCopy.cancelButton) { dismiss() }
-                        .accessibilityIdentifier("cityPicker.cancel")
-                }
-            }
-        }
+        .modifier(CancelControlWhenPresentedAlone(isPushed: isPushed) { dismiss() })
         .task(id: query) { await search() }
         .onAppear { searchFocused = true }
     }
@@ -271,9 +262,10 @@ struct CityPickerView: View {
     private static let rowVerticalPadding: CGFloat = RethinkLayout.Grid.x3
     /// Label → its subtitle line: 2 in the frame (off the 4-point grid).
     private static let subtitleLineGap: CGFloat = 2
-    /// The gap between containers is 16; the frame puts the footer 10 under
-    /// the card, so it is pulled up by the difference.
-    private static let cardToFooterTrim: CGFloat = RethinkLayout.gap - Theme.Spacing.md
+    /// The search card to its footer line: 10 in the frames.
+    private static let cardToFooterGap: CGFloat = Theme.Spacing.md
+    /// The first card under the bar's round controls: 10 in the frames.
+    private static let firstCardGapBelowBarControls: CGFloat = Theme.Spacing.md
     /// Search field and result rows: 48 tall in the frames.
     private static let searchFieldHeight: CGFloat = RethinkLayout.Grid.x12
     /// The "Use current location" row: 52 tall without a subtitle line.
@@ -305,17 +297,36 @@ struct CityPickerView: View {
     }
 }
 
+/// The ✕ that cancels the search when it opened as its own sheet. Pushed
+/// inside the Location screen, the navigation bar's back button leaves it
+/// and no ✕ is drawn. Same ✕ as Settings and the Location screen.
+private struct CancelControlWhenPresentedAlone: ViewModifier {
+    let isPushed: Bool
+    let cancel: () -> Void
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if isPushed {
+            content
+        } else {
+            content.leadingCloseControl(identifier: "cityPicker.cancel",
+                                        accessibilityLabel: LocationScreenCopy.cancelButton,
+                                        action: cancel)
+        }
+    }
+}
+
 #if DEBUG
 #Preview("City picker") {
     CityPickerView(preferences: PreviewFixtures.preferences(home: nil),
                    geocoder: PreviewFixtures.CannedGeocoder(),
-                   authorization: .authorizedWhenInUse)
+                   locationStatus: LocationStatus(authorization: .authorizedWhenInUse))
 }
 
 #Preview("City picker — denied, dark") {
     CityPickerView(preferences: PreviewFixtures.preferences(home: PreviewFixtures.dubai),
                    geocoder: PreviewFixtures.CannedGeocoder(),
-                   authorization: .denied)
+                   locationStatus: LocationStatus(authorization: .denied))
         .preferredColorScheme(.dark)
 }
 #endif

@@ -187,28 +187,93 @@ extension View {
     }
 
     /// A card: the app's card colour in the 24-point superellipse, clipping
-    /// its content, with the shared light and edge (`cardLift`). The one
-    /// card of the Location screen and Set Location.
+    /// its content, with the shared light and edge (`cardLift`), its rows
+    /// kept inside the edge as the frames draw them (`RethinkPage.cardEdgeInset`).
+    /// The one card of Settings, the Location screen and Set Location.
     func rethinkCard() -> some View {
-        background(Theme.cardBackground, in: RethinkLayout.shape())
-            .clipShape(RethinkLayout.shape())
-            .cardLift(cornerRadius: RethinkLayout.outerRadius)
+        modifier(RethinkCard())
     }
 }
 
-/// The page frame shared by Settings and the Location screens: the space
-/// above the first element and the edge inset of a card. STUB — written in
-/// the next commit.
+/// The page frame shared by Settings, the Location screen and the city
+/// search: the space above the first element, and how far a card keeps its
+/// rows inside its edge.
 enum RethinkPage {
-    /// How far below its round controls the sheet's navigation bar reaches
-    /// from iOS 26.
-    static let barDepthBelowControlsFromIOS26: CGFloat = 0
+    /// The first element's usual gap under the bar's round controls
+    /// (Settings' first card, in the frames).
+    static let usualGapBelowBarControls: CGFloat = RethinkLayout.Grid.x4
 
+    /// From iOS 26 the sheet's navigation bar reaches this far below its
+    /// round controls (measured on the iOS 26.5 simulator: 10.2), and the
+    /// page's content starts under the bar, not under the controls. Below
+    /// iOS 26 the bar ends with its controls.
+    static let barDepthBelowControlsFromIOS26: CGFloat = 10
+
+    /// The page's own space above its first element, so the element sits
+    /// `gapBelowBarControls` under the bar's controls (a frame value:
+    /// Settings 16, the Location screen 20, the city search 10).
     static func topPadding(gapBelowBarControls: CGFloat, barReachesBelowItsControls: Bool) -> CGFloat {
-        gapBelowBarControls
+        guard barReachesBelowItsControls else { return gapBelowBarControls }
+        return max(0, gapBelowBarControls - barDepthBelowControlsFromIOS26)
     }
 
+    /// The frames keep a card's rows inside its edge stroke, so the card is
+    /// that much taller above its first row and below its last: the 1-point
+    /// edge in dark, the 0.5-point hairline in light (`cardLift`).
     static func cardEdgeInset(isDarkAppearance: Bool) -> CGFloat {
-        0
+        isDarkAppearance ? Theme.cardEdgeWidth : Theme.cardHairlineWidth
+    }
+}
+
+/// A scrolling page on the app's ground (with the weak background light),
+/// its first element `gapBelowBarControls` under the bar's round controls as
+/// the frames draw it. One frame for Settings, the Location screen and the
+/// city search.
+struct RethinkScrollPage<Content: View>: View {
+    private let gapBelowBarControls: CGFloat
+    private let spacing: CGFloat
+    private let content: Content
+
+    init(gapBelowBarControls: CGFloat = RethinkPage.usualGapBelowBarControls,
+         spacing: CGFloat = RethinkLayout.gap,
+         @ViewBuilder content: () -> Content) {
+        self.gapBelowBarControls = gapBelowBarControls
+        self.spacing = spacing
+        self.content = content()
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: spacing) {
+                content
+            }
+            .padding(.horizontal, RethinkLayout.margin)
+            .padding(.top, topPadding)
+            .padding(.bottom, RethinkLayout.margin)
+        }
+        .appGround()
+    }
+
+    /// From iOS 26 the bar reaches below its controls, so less of the page's
+    /// own space is needed (see `RethinkPage`).
+    private var topPadding: CGFloat {
+        if #available(iOS 26, *) {
+            return RethinkPage.topPadding(gapBelowBarControls: gapBelowBarControls,
+                                          barReachesBelowItsControls: true)
+        }
+        return RethinkPage.topPadding(gapBelowBarControls: gapBelowBarControls,
+                                      barReachesBelowItsControls: false)
+    }
+}
+
+private struct RethinkCard: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        content
+            .padding(.vertical, RethinkPage.cardEdgeInset(isDarkAppearance: colorScheme == .dark))
+            .background(Theme.cardBackground, in: RethinkLayout.shape())
+            .clipShape(RethinkLayout.shape())
+            .cardLift(cornerRadius: RethinkLayout.outerRadius)
     }
 }

@@ -6,10 +6,15 @@ import Foundation
 /// whether it is still being found. The main screen's model keeps it up to
 /// date; the Location screen, Settings' Home row and the city search read it,
 /// so all of them answer "where does this app think I am?" the same way and
-/// change while they are open. STUB — written in the next commit.
+/// change while they are open.
+///
+/// The picked home city is not held here: it lives in `PreferencesStore`,
+/// and the readers pass its name to `summary(homeName:)`.
 @MainActor
 final class LocationStatus: ObservableObject {
     @Published private(set) var authorization: CLAuthorizationStatus
+    /// The town found for the phone's own position; nil when no real name is
+    /// known (never the word "Current location").
     @Published private(set) var currentTownName: String?
     @Published private(set) var isFindingCurrentLocation: Bool
 
@@ -21,15 +26,28 @@ final class LocationStatus: ObservableObject {
         self.isFindingCurrentLocation = isFindingCurrentLocation
     }
 
-    func update(authorization: CLAuthorizationStatus,
-                currentTownName: String?,
-                isFindingCurrentLocation: Bool) {
+    /// Replaces what is known. A value that did not change publishes
+    /// nothing, so an open screen is not redrawn for no reason.
+    func update(authorization newAuthorization: CLAuthorizationStatus,
+                currentTownName newCurrentTownName: String?,
+                isFindingCurrentLocation newIsFindingCurrentLocation: Bool) {
+        if authorization != newAuthorization { authorization = newAuthorization }
+        if currentTownName != newCurrentTownName { currentTownName = newCurrentTownName }
+        if isFindingCurrentLocation != newIsFindingCurrentLocation {
+            isFindingCurrentLocation = newIsFindingCurrentLocation
+        }
     }
 
     /// Whether "Use current location" may be offered (the never-drop rule).
-    var canUseCurrentLocation: Bool { true }
+    var canUseCurrentLocation: Bool {
+        HomeLocationStatus.canUseCurrentLocation(authorization: authorization)
+    }
 
+    /// The card's state, title, value, icon and action.
     func summary(homeName: String?) -> HomeLocationStatus.Summary {
-        HomeLocationStatus.Summary(state: .notAsked, title: "", value: "", symbolName: "", action: .chooseLocation)
+        HomeLocationStatus.summary(homeName: homeName,
+                                   authorization: authorization,
+                                   currentTownName: currentTownName,
+                                   isFindingCurrentLocation: isFindingCurrentLocation)
     }
 }

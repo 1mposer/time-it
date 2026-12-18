@@ -8,8 +8,8 @@ import SwiftUI
 ///
 /// Self-contained: the presenter gives it the summary, a close callback and
 /// the screen "Change location" / "Choose location" push (Set Location).
-/// Nothing presents it yet; the main screen's top line and Settings' Home row
-/// do that in stage 2.
+/// `LocationSheet` presents it (from the main screen's top line and from
+/// Settings' Home row) and keeps the summary live.
 struct LocationView<ChangeLocationDestination: View>: View {
     let summary: HomeLocationStatus.Summary
     let onClose: () -> Void
@@ -17,22 +17,16 @@ struct LocationView<ChangeLocationDestination: View>: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: RethinkLayout.gap) {
-                    statusGroup
-                    actionControl
-                }
-                .padding(.horizontal, RethinkLayout.margin)
-                // Frame: the first group sits 20pt under the navigation bar.
-                .padding(.top, RethinkLayout.Grid.x5)
-                .padding(.bottom, RethinkLayout.margin)
+            // Frame: the first group sits 20 under the bar's round controls.
+            RethinkScrollPage(gapBelowBarControls: LocationScreenMetrics.firstGroupGapBelowBarControls) {
+                statusGroup
+                actionControl
             }
-            .appGround()
             .navigationTitle(LocationScreenCopy.screenTitle)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) { closeButton }
-            }
+            .leadingCloseControl(identifier: LocationScreenCopy.Identifier.close,
+                                 accessibilityLabel: LocationScreenCopy.closeButtonLabel,
+                                 action: onClose)
         }
     }
 
@@ -115,25 +109,6 @@ struct LocationView<ChangeLocationDestination: View>: View {
             .accessibilityIdentifier(LocationScreenCopy.Identifier.chooseLocation)
         }
     }
-
-    // MARK: close
-
-    /// iOS 26: the system glass ✕. Earlier: a plain ✕. Both are at least 44pt.
-    @ViewBuilder private var closeButton: some View {
-        if #available(iOS 26, *) {
-            Button(role: .close, action: onClose)
-                .accessibilityIdentifier(LocationScreenCopy.Identifier.close)
-        } else {
-            Button(action: onClose) {
-                Image(systemName: LocationScreenCopy.closeSymbol)
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Theme.primaryText)
-                    .frame(width: Theme.Detail.minHitTarget, height: Theme.Detail.minHitTarget)
-            }
-            .accessibilityLabel(LocationScreenCopy.closeButtonLabel)
-            .accessibilityIdentifier(LocationScreenCopy.Identifier.close)
-        }
-    }
 }
 
 /// Frame measurements of the Location screen. A plain enum, because Swift
@@ -143,6 +118,8 @@ private enum LocationScreenMetrics {
     static let iconColumnWidth: CGFloat = 28
     /// The filled button's height in the frame; larger text may push it taller.
     static let primaryButtonHeight: CGFloat = RethinkLayout.Grid.x12
+    /// The first group's gap under the bar's round controls in the frame.
+    static let firstGroupGapBelowBarControls: CGFloat = RethinkLayout.Grid.x5
     /// A row's least height in the frame.
     static let rowMinHeight: CGFloat = 52
 }

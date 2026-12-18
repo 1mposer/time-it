@@ -57,22 +57,22 @@ enum SettingsRootRow: CaseIterable, Hashable {
         }
     }
 
-    /// The page the row pushes, or nil for a row that opens nothing.
+    /// The page the row pushes, or nil for a row that opens nothing inside
+    /// Settings (Home opens the Location screen instead).
     var page: SettingsPage? {
         switch self {
-        case .home: return .home
         case .notifications: return .notifications
         case .windSpeed: return .windSpeed
         case .feedback: return .feedback
         case .locationPolicy: return .locationPolicy
         case .credits: return .credits
-        case .appearance, .version, .privacyPolicy: return nil
+        case .home, .appearance, .version, .privacyPolicy: return nil
         }
     }
 
     /// True for the one row that opens the Location screen (a sheet), not a
-    /// page of Settings. STUB.
-    var opensLocationScreen: Bool { false }
+    /// page of Settings.
+    var opensLocationScreen: Bool { self == .home }
 
     /// The glyph at the row's trailing edge.
     var accessory: SettingsRowAccessory {
@@ -104,10 +104,6 @@ enum SettingsRowAccessory: Equatable {
 
 /// A page pushed from the Settings root.
 enum SettingsPage: Hashable, CaseIterable {
-    /// Today's home rows (status, "Set home location", "Use current
-    /// location"). Transitional: the Location screen (a later part) takes
-    /// this page's place.
-    case home
     case notifications
     case windSpeed
     case feedback
@@ -116,7 +112,6 @@ enum SettingsPage: Hashable, CaseIterable {
 
     var title: String {
         switch self {
-        case .home: return "Home location"
         case .notifications: return SettingsRootRow.notifications.title
         case .windSpeed: return SettingsRootRow.windSpeed.title
         case .feedback: return SettingsRootRow.feedback.title
@@ -148,24 +143,6 @@ enum SettingsLayoutMetrics {
         return RethinkLayout.inset + iconColumnWidth + RethinkLayout.Grid.x3
     }
 
-    /// The frames put the first card 16 under the bar's round controls.
-    static let firstCardGapBelowBarControls: CGFloat = RethinkLayout.Grid.x4
-
-    /// From iOS 26 the Settings sheet's navigation bar reaches this far below
-    /// its round controls (measured on the iOS 26.5 simulator: 10.2), and
-    /// the page's content starts under the bar, not under the controls.
-    /// Below iOS 26 the bar ends with its controls.
-    static let barDepthBelowControlsFromIOS26: CGFloat = 10
-
-    /// The page's own space above the first card, so the card sits
-    /// `firstCardGapBelowBarControls` under the bar's controls.
-    static func firstCardTopPadding(barReachesBelowItsControls: Bool) -> CGFloat {
-        if barReachesBelowItsControls {
-            return firstCardGapBelowBarControls - barDepthBelowControlsFromIOS26
-        }
-        return firstCardGapBelowBarControls
-    }
-
     /// The height of the switch drawn in the approved frames (the classic
     /// iOS switch). From iOS 26 the system's switch is shorter (28), so the
     /// row keeps the drawn height on its own.
@@ -174,11 +151,4 @@ enum SettingsLayoutMetrics {
     /// The Notifications switch row: the row padding above and below the
     /// drawn switch, 14 + 31 + 14 = 59, as the frames draw it.
     static let switchRowHeight: CGFloat = Theme.Spacing.lg + drawnSwitchHeight + Theme.Spacing.lg
-
-    /// The frames keep a card's rows inside the card's edge stroke, so the
-    /// card is that much taller above its first row and below its last: the
-    /// 1-point edge in dark, the 0.5-point hairline in light (`cardLift`).
-    static func cardVerticalInset(isDarkAppearance: Bool) -> CGFloat {
-        isDarkAppearance ? Theme.cardEdgeWidth : Theme.cardHairlineWidth
-    }
 }

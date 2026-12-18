@@ -93,8 +93,8 @@ final class SettingsLayoutTests: XCTestCase {
     /// A chevron where a page opens, an outward arrow for the web page,
     /// nothing on a plain value row.
     func testTrailingGlyphs() {
-        for row in SettingsRootRow.allCases where row.page != nil {
-            XCTAssertEqual(row.accessory, .chevron, "\(row) opens a page")
+        for row in SettingsRootRow.allCases where row.page != nil || row.opensLocationScreen {
+            XCTAssertEqual(row.accessory, .chevron, "\(row) opens a page or the Location screen")
         }
         XCTAssertEqual(SettingsRootRow.privacyPolicy.accessory, .externalLink)
         XCTAssertEqual(SettingsRootRow.version.accessory, .noAccessory)
@@ -136,24 +136,9 @@ final class SettingsLayoutTests: XCTestCase {
         XCTAssertEqual(SettingsLayoutMetrics.dividerLeadingInset(rowIsStacked: true, iconColumnWidth: 44), 16)
     }
 
-    /// The frames put the first card 16 under the bar's controls. From iOS 26
-    /// the system bar reaches about 10 further down than its controls, so the
-    /// page's own top space shrinks by that much there; below iOS 26 it stays 16.
-    func testFirstCardSitsSixteenBelowTheBarControls() {
-        XCTAssertEqual(SettingsLayoutMetrics.firstCardTopPadding(barReachesBelowItsControls: false), 16)
-        XCTAssertEqual(SettingsLayoutMetrics.firstCardTopPadding(barReachesBelowItsControls: true), 6)
-    }
-
     /// The Notifications switch row keeps the drawn height whatever size the
     /// system draws its switch: 14 above and below the drawn 31-point switch.
     func testSwitchRowKeepsTheDrawnHeight() {
         XCTAssertEqual(SettingsLayoutMetrics.switchRowHeight, 59)
-    }
-
-    /// The frames keep each card's rows inside its edge stroke: 1 point in
-    /// dark, 0.5 in light, above the first row and below the last.
-    func testCardKeepsItsRowsInsideItsEdge() {
-        XCTAssertEqual(SettingsLayoutMetrics.cardVerticalInset(isDarkAppearance: true), 1)
-        XCTAssertEqual(SettingsLayoutMetrics.cardVerticalInset(isDarkAppearance: false), 0.5)
     }
 }
