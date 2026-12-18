@@ -13,57 +13,97 @@ final class CityPickerRulesTests: XCTestCase {
         XCTAssertEqual(
             CityPickerRules.useCurrentLocationRow(homeName: "Paris", authorization: .authorizedWhenInUse),
             CityPickerRules.UseCurrentLocationRow(subtitle: "Replaces Paris", linkText: nil,
-                                                  showsCheckmark: false, tap: .clearPickedCity))
+                                                  showsCheckmark: false, isUsable: true,
+                                                  tap: .clearPickedCity))
     }
 
     func testWithNoCityPickedAndLocationAllowedTheRowShowsOnlyATick() {
         XCTAssertEqual(
             CityPickerRules.useCurrentLocationRow(homeName: nil, authorization: .authorizedWhenInUse),
             CityPickerRules.UseCurrentLocationRow(subtitle: nil, linkText: nil,
-                                                  showsCheckmark: true, tap: .clearPickedCity))
+                                                  showsCheckmark: true, isUsable: true,
+                                                  tap: .clearPickedCity))
+    }
+
+    func testAlwaysAllowedGetsTheTickToo() {
+        XCTAssertEqual(
+            CityPickerRules.useCurrentLocationRow(homeName: nil, authorization: .authorizedAlways),
+            CityPickerRules.UseCurrentLocationRow(subtitle: nil, linkText: nil,
+                                                  showsCheckmark: true, isUsable: true,
+                                                  tap: .clearPickedCity))
     }
 
     func testBeforePermissionIsAskedTheRowShowsNothingExtra() {
         XCTAssertEqual(
             CityPickerRules.useCurrentLocationRow(homeName: nil, authorization: .notDetermined),
             CityPickerRules.UseCurrentLocationRow(subtitle: nil, linkText: nil,
-                                                  showsCheckmark: false, tap: .clearPickedCity))
+                                                  showsCheckmark: false, isUsable: true,
+                                                  tap: .clearPickedCity))
     }
 
-    func testWhenDeniedTheRowSaysOffAndOffersOpenSettings() {
+    func testWhenDeniedTheRowIsNotUsableSaysOffAndOffersOpenSettings() {
         XCTAssertEqual(
             CityPickerRules.useCurrentLocationRow(homeName: nil, authorization: .denied),
             CityPickerRules.UseCurrentLocationRow(subtitle: "Off", linkText: "Open Settings",
-                                                  showsCheckmark: false, tap: .openSystemSettings))
+                                                  showsCheckmark: false, isUsable: false,
+                                                  tap: .openSystemSettings))
     }
 
     func testWhenDeniedWithACityPickedTheRowStillSaysOffAndNeverOffersToDropTheCity() {
         XCTAssertEqual(
             CityPickerRules.useCurrentLocationRow(homeName: "Paris", authorization: .denied),
             CityPickerRules.UseCurrentLocationRow(subtitle: "Off", linkText: "Open Settings",
-                                                  showsCheckmark: false, tap: .openSystemSettings))
+                                                  showsCheckmark: false, isUsable: false,
+                                                  tap: .openSystemSettings))
     }
 
-    func testWhenRestrictedTheRowSaysRestrictedAndDoesNothing() {
+    func testWhenRestrictedTheRowIsNotUsableSaysRestrictedAndDoesNothing() {
         XCTAssertEqual(
             CityPickerRules.useCurrentLocationRow(homeName: nil, authorization: .restricted),
             CityPickerRules.UseCurrentLocationRow(subtitle: "Restricted", linkText: nil,
-                                                  showsCheckmark: false, tap: .nothing))
+                                                  showsCheckmark: false, isUsable: false,
+                                                  tap: .nothing))
     }
 
     func testWhenRestrictedWithACityPickedTheRowNeverOffersToDropTheCity() {
+        let row = CityPickerRules.useCurrentLocationRow(homeName: "Paris", authorization: .restricted)
+        XCTAssertEqual(row.tap, .nothing)
+        XCTAssertFalse(row.isUsable)
+    }
+
+    func testABlankPickedCityNameIsNotACityToReplace() {
         XCTAssertEqual(
-            CityPickerRules.useCurrentLocationRow(homeName: "Paris", authorization: .restricted).tap,
-            .nothing)
+            CityPickerRules.useCurrentLocationRow(homeName: "   ", authorization: .authorizedWhenInUse),
+            CityPickerRules.UseCurrentLocationRow(subtitle: nil, linkText: nil,
+                                                  showsCheckmark: true, isUsable: true,
+                                                  tap: .clearPickedCity))
+    }
+
+    func testTheRowIsUsableForExactlyTheStatusesThatTheNeverDropRuleAllows() {
+        // The never-drop rule lives in HomeLocationStatus; the row must agree
+        // with it for every status, not decide denied and restricted itself.
+        let statuses: [CLAuthorizationStatus] = [.notDetermined, .restricted, .denied,
+                                                 .authorizedAlways, .authorizedWhenInUse]
+        let usable = statuses.filter {
+            CityPickerRules.useCurrentLocationRow(homeName: nil, authorization: $0).isUsable
+        }
+        XCTAssertEqual(Set(usable), [.notDetermined, .authorizedAlways, .authorizedWhenInUse])
     }
 
     // MARK: result rows
+    //
+    // The countries are passed in by hand, as the device would word them.
 
+    private let countries: Set<String> = ["France", "United States", "Canada", "Thailand"]
     private let paris = SavedLocation(name: "Paris", lat: 48.86, lon: 2.35, region: "France")
+
+    private func row(_ place: SavedLocation, home: SavedLocation? = nil) -> CityPickerRules.CityResultRow {
+        CityPickerRules.resultRow(for: place, pickedHome: home, countryNames: countries)
+    }
 
     func testACityWithOnlyACountryShowsTheCountryBeforeTheCity() {
         XCTAssertEqual(
-            CityPickerRules.resultRow(for: paris, pickedHome: nil),
+            row(paris),
             CityPickerRules.CityResultRow(countryPrefix: "France", city: "Paris",
                                           trailingRegion: nil, isPickedHome: false))
     }
@@ -71,38 +111,77 @@ final class CityPickerRulesTests: XCTestCase {
     func testAStateAndCountryShowTheCountryBeforeTheCityAndTheStateOnTheRight() {
         let texas = SavedLocation(name: "Paris", lat: 33.66, lon: -95.55, region: "Texas, United States")
         XCTAssertEqual(
-            CityPickerRules.resultRow(for: texas, pickedHome: nil),
+            row(texas),
             CityPickerRules.CityResultRow(countryPrefix: "United States", city: "Paris",
                                           trailingRegion: "Texas", isPickedHome: false))
     }
 
     func testAProvinceAndCountryAreSplitTheSameWay() {
-        let ontario = SavedLocation(name: "Paris", lat: 43.2, lon: -80.38, region: "Ontario, Canada")
-        let row = CityPickerRules.resultRow(for: ontario, pickedHome: nil)
-        XCTAssertEqual(row.countryPrefix, "Canada")
-        XCTAssertEqual(row.trailingRegion, "Ontario")
-        XCTAssertEqual(row.city, "Paris")
+        let ontario = SavedLocation(name: "Toronto", lat: 43.65, lon: -79.38, region: "Ontario, Canada")
+        XCTAssertEqual(
+            row(ontario),
+            CityPickerRules.CityResultRow(countryPrefix: "Canada", city: "Toronto",
+                                          trailingRegion: "Ontario", isPickedHome: false))
+    }
+
+    func testAThreePartRegionShowsTheCountryBeforeTheCityAndTheOtherTwoPartsOnTheRight() {
+        // A neighbourhood result carries its city, its state and its country.
+        let neighbourhood = SavedLocation(name: "Bang O", lat: 13.8, lon: 100.5,
+                                          region: "Bangkok, Krung Thep, Thailand")
+        XCTAssertEqual(
+            row(neighbourhood),
+            CityPickerRules.CityResultRow(countryPrefix: "Thailand", city: "Bang O",
+                                          trailingRegion: "Bangkok, Krung Thep", isPickedHome: false))
+    }
+
+    func testARegionThatEndsInAStateNotACountryIsShownWholeOnTheRight() {
+        // "Texas" alone: nothing in the string says it is a state, but it is
+        // not a country the device knows, so it must not be printed as one.
+        let texasOnly = SavedLocation(name: "Paris", lat: 33.66, lon: -95.55, region: "Texas")
+        XCTAssertEqual(
+            row(texasOnly),
+            CityPickerRules.CityResultRow(countryPrefix: nil, city: "Paris",
+                                          trailingRegion: "Texas", isPickedHome: false))
+    }
+
+    func testAMultiPartRegionWhoseLastPartIsNotACountryIsShownWholeOnTheRight() {
+        let unknownEnd = SavedLocation(name: "Paris", lat: 33.66, lon: -95.55, region: "Lamar County, Texas")
+        XCTAssertEqual(
+            row(unknownEnd),
+            CityPickerRules.CityResultRow(countryPrefix: nil, city: "Paris",
+                                          trailingRegion: "Lamar County, Texas", isPickedHome: false))
+    }
+
+    func testTheCountryIsRecognisedWhateverItsCase() {
+        let lower = SavedLocation(name: "Paris", lat: 48.86, lon: 2.35, region: "france")
+        XCTAssertEqual(row(lower).countryPrefix, "france")
     }
 
     func testAResultWithNoRegionShowsTheCityAlone() {
         let bare = SavedLocation(name: "Dubai", lat: 25.2, lon: 55.27)
         XCTAssertEqual(
-            CityPickerRules.resultRow(for: bare, pickedHome: nil),
+            row(bare),
             CityPickerRules.CityResultRow(countryPrefix: nil, city: "Dubai",
                                           trailingRegion: nil, isPickedHome: false))
     }
 
     func testTheCityAlreadyPickedAsHomeGetsTheTick() {
-        XCTAssertTrue(CityPickerRules.resultRow(for: paris, pickedHome: paris).isPickedHome)
+        XCTAssertTrue(row(paris, home: paris).isPickedHome)
     }
 
     func testAnotherPlaceWithTheSameNameIsNotTheHome() {
         let otherParis = SavedLocation(name: "Paris", lat: 33.66, lon: -95.55, region: "France")
-        XCTAssertFalse(CityPickerRules.resultRow(for: otherParis, pickedHome: paris).isPickedHome)
+        XCTAssertFalse(row(otherParis, home: paris).isPickedHome)
     }
 
     func testNoPickedCityMeansNoTick() {
-        XCTAssertFalse(CityPickerRules.resultRow(for: paris, pickedHome: nil).isPickedHome)
+        XCTAssertFalse(row(paris).isPickedHome)
+    }
+
+    func testTheDeviceKnowsItsCountryNamesInAnyLanguageItIsSetTo() {
+        XCTAssertTrue(CityPickerRules.deviceCountryNames.contains(
+            Locale.current.localizedString(forRegionCode: "FR") ?? "France"))
+        XCTAssertTrue(CityPickerRules.deviceCountryNames.count > 100)
     }
 
     // MARK: words under the search field

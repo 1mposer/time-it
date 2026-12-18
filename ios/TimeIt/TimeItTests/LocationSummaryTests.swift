@@ -120,6 +120,40 @@ final class LocationSummaryTests: XCTestCase {
         XCTAssertEqual(summary(homeName: "  ", authorization: .denied).value, "Off")
     }
 
+    func testDeniedWhileALookupIsStillRunningReadsOff() {
+        // The permission is checked before "finding": a denied phone never finds anything.
+        XCTAssertEqual(summary(authorization: .denied, isFinding: true).value, "Off")
+    }
+
+    func testRestrictedWhileALookupIsStillRunningReadsRestricted() {
+        XCTAssertEqual(summary(authorization: .restricted, isFinding: true).value, "Restricted")
+    }
+
+    func testNotAskedWhileALookupIsStillRunningReadsNotSet() {
+        XCTAssertEqual(summary(authorization: .notDetermined, isFinding: true).value, "Not set")
+    }
+
+    func testAlwaysAllowedWithAKnownTownShowsTheTownAndTheInUseIcon() {
+        XCTAssertEqual(
+            summary(authorization: .authorizedAlways, currentTownName: "Dubai"),
+            HomeLocationStatus.Summary(state: .usingCurrentLocation, title: "Location", value: "Dubai",
+                                       symbolName: "location.fill", action: .changeLocation))
+    }
+
+    func testABlankTownNameWithNoLookupRunningFallsBackToCurrentLocation() {
+        XCTAssertEqual(summary(authorization: .authorizedWhenInUse, currentTownName: "   ").value,
+                       "Current location")
+    }
+
+    func testABlankTownNameWithALookupRunningIsStillFinding() {
+        XCTAssertEqual(summary(authorization: .authorizedWhenInUse, currentTownName: "", isFinding: true).value,
+                       "Finding…")
+    }
+
+    func testATownNameIsTrimmed() {
+        XCTAssertEqual(summary(authorization: .authorizedWhenInUse, currentTownName: " Dubai ").value, "Dubai")
+    }
+
     // MARK: VoiceOver
 
     func testTheSpokenDescriptionReadsTheTitleThenTheValue() {

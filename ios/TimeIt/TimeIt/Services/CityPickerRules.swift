@@ -22,6 +22,10 @@ enum CityPickerRules {
         let linkText: String?
         /// The tick shown while the phone's own position is the one in use.
         let showsCheckmark: Bool
+        /// Whether the phone's own position can be used at all (the one
+        /// rule: `HomeLocationStatus.canUseCurrentLocation`). Unusable rows
+        /// draw grey.
+        let isUsable: Bool
         let tap: UseCurrentLocationTap
     }
 
@@ -34,24 +38,28 @@ enum CityPickerRules {
             return UseCurrentLocationRow(subtitle: LocationScreenCopy.offSubtitle,
                                          linkText: LocationScreenCopy.openSettingsLink,
                                          showsCheckmark: false,
+                                         isUsable: true,
                                          tap: .openSystemSettings)
         case .restricted:
             // Settings cannot lift a restriction, so there is nothing to open.
             return UseCurrentLocationRow(subtitle: LocationScreenCopy.restrictedSubtitle,
                                          linkText: nil,
                                          showsCheckmark: false,
+                                         isUsable: true,
                                          tap: .nothing)
         default:
             let pickedCity = homeName?.trimmingCharacters(in: .whitespacesAndNewlines)
             if let pickedCity, !pickedCity.isEmpty {
                 return UseCurrentLocationRow(
                     subtitle: LocationScreenCopy.replacesSubtitle(homeName: pickedCity),
-                    linkText: nil, showsCheckmark: false, tap: .clearPickedCity)
+                    linkText: nil, showsCheckmark: false, isUsable: true,
+                    tap: .clearPickedCity)
             }
             // The tick means the phone's position is the one in use, which
             // needs permission; before the question is asked it is not.
             return UseCurrentLocationRow(subtitle: nil, linkText: nil,
                                          showsCheckmark: authorization != .notDetermined,
+                                         isUsable: true,
                                          tap: .clearPickedCity)
         }
     }
@@ -68,7 +76,12 @@ enum CityPickerRules {
         let isPickedHome: Bool
     }
 
-    static func resultRow(for place: SavedLocation, pickedHome: SavedLocation?) -> CityResultRow {
+    /// Country names as the device words them. STUB — empty until the next commit.
+    static let deviceCountryNames: Set<String> = []
+
+    static func resultRow(for place: SavedLocation,
+                          pickedHome: SavedLocation?,
+                          countryNames: Set<String> = CityPickerRules.deviceCountryNames) -> CityResultRow {
         // `SavedLocation.region` is the geocoder's disambiguation line, most
         // specific part first and the country last ("Texas, United States").
         // The frames draw the country before the city and the rest on the
