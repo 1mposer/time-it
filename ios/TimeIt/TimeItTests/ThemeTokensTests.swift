@@ -360,4 +360,22 @@ final class ThemeTokensTests: XCTestCase {
         assertSame(RethinkLayout.Overlay.darkFill.resolve(in: dark),
                    Theme.cardBackground.opacity(0.62).resolve(in: dark), "overlay dark fill")
     }
+
+    // MARK: Raw tints moved into the theme (values unchanged)
+
+    /// These were raw values in views; they now read from `Theme`. A move, not
+    /// a change, so these pins pass the moment the tokens exist (no red step).
+    func testMovedRawTintsKeepTheirValues() {
+        var dark = EnvironmentValues()
+        dark.colorScheme = .dark
+        assertSame(Theme.glassOverlayLightFill.resolve(in: dark), Color.white.opacity(0.62).resolve(in: dark), "light glass fill")
+        assertSame(Theme.glassOverlayGreyWash.resolve(in: dark),
+                   Color(hex: 0x8e8e93, opacity: 0.2).resolve(in: dark), "grey wash")
+        assertSame(Theme.glassOverlayLightRim.resolve(in: dark), Color.white.resolve(in: dark), "light rim")
+        assertSame(Theme.progressFillSheen.resolve(in: dark), Color.white.opacity(0.3).resolve(in: dark), "progress sheen")
+        assertSame(Theme.segmentThumbShadow.resolve(in: dark), Color.black.opacity(0.12).resolve(in: dark), "thumb shadow")
+        // The overlay's dark rim is the raised-control stroke: one token.
+        assertSame(RethinkLayout.Overlay.darkRim.resolve(in: dark), Theme.raisedControlStroke.resolve(in: dark), "dark rim")
+        assertSame(RethinkLayout.Overlay.darkRim.resolve(in: dark), Color.white.opacity(0.22).resolve(in: dark), "dark rim value")
+    }
 }

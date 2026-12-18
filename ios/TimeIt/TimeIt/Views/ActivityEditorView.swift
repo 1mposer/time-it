@@ -48,6 +48,7 @@ struct ActivityEditorView: View {
     @State private var expandedCategories: Set<String>
     @State private var preview: ReviewPreview?
     @FocusState private var nameFocused: Bool
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -407,7 +408,7 @@ struct ActivityEditorView: View {
                 .overlay {
                     if selected {
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .strokeBorder(Theme.wizardSelectedStroke, lineWidth: MetricTile.ringWidth)
+                            .strokeBorder(Theme.wizardSelectedStroke, lineWidth: Theme.SelectionStroke.ringWidth(for: colorScheme))
                     }
                 }
                 .symbolEffect(.bounce, value: selected)

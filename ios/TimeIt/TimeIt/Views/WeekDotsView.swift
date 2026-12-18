@@ -7,7 +7,18 @@ private struct TodayRingColorKey: EnvironmentKey {
     static let defaultValue = Theme.accentBrand
 }
 
+private struct UsesSelectionStrokeWidthKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 extension EnvironmentValues {
+    /// True on the wizard's Review replica: its ring takes the creation
+    /// screens' selection width (1pt in dark) with the quieter colour.
+    var usesSelectionStrokeWidth: Bool {
+        get { self[UsesSelectionStrokeWidthKey.self] }
+        set { self[UsesSelectionStrokeWidthKey.self] = newValue }
+    }
+
     var todayRingColor: Color {
         get { self[TodayRingColorKey.self] }
         set { self[TodayRingColorKey.self] = newValue }
@@ -34,6 +45,8 @@ struct WeekDotsView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.todayRingColor) private var todayRingColor
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.usesSelectionStrokeWidth) private var usesSelectionStrokeWidth
     /// The ring is one view that slides between cells on a day-jump.
     @Namespace private var ringSpace
 
@@ -93,7 +106,9 @@ struct WeekDotsView: View {
                     .opacity(dot.dayIndex == dimmedDayIndex ? Self.dimmedOpacity : 1)
                 if ringed {
                     Circle()
-                        .strokeBorder(todayRingColor, lineWidth: 1.5)
+                        .strokeBorder(todayRingColor,
+                                      lineWidth: usesSelectionStrokeWidth
+                                          ? Theme.SelectionStroke.ringWidth(for: colorScheme) : 1.5)
                         .matchedGeometryEffect(id: "ring", in: ringSpace)
                 }
             }

@@ -11,9 +11,8 @@ enum MetricTile {
     static let corner: CGFloat = 16
     static let padding: CGFloat = 14
     static let glyph: CGFloat = 22
-    static let ringWidth: CGFloat = 1.5
-    /// The Priority step's chosen outline: 2pt, 4pt outside the tile.
-    static let outlineWidth: CGFloat = 2
+    /// The Priority step's chosen outline sits 4pt outside the tile; its width
+    /// is `Theme.SelectionStroke` (1pt dark, 2pt light).
     static let outlineGap: CGFloat = 4
     /// Select / open — a calm spring, no visible overshoot.
     static let selectSpring = Animation.spring(response: 0.38, dampingFraction: 0.82)
@@ -54,6 +53,7 @@ private struct TileSurface: ViewModifier {
     /// tile, or the Priority step's outline round it): the card edge is left
     /// off so two outlines never stack.
     let showsEdge: Bool
+    @Environment(\.colorScheme) private var colorScheme
 
     func body(content: Content) -> some View {
         content
@@ -61,7 +61,7 @@ private struct TileSurface: ViewModifier {
             .overlay {
                 if ringed {
                     RoundedRectangle(cornerRadius: MetricTile.corner, style: .continuous)
-                        .strokeBorder(Theme.wizardSelectedStroke, lineWidth: MetricTile.ringWidth)
+                        .strokeBorder(Theme.wizardSelectedStroke, lineWidth: Theme.SelectionStroke.ringWidth(for: colorScheme))
                 }
             }
             .cardLift(cornerRadius: MetricTile.corner, light: .rest, showsEdge: showsEdge)
@@ -300,6 +300,7 @@ struct PriorityStepView: View {
     let catalog: MetricCatalogProviding
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         let keys = PriorityChoice.candidates(in: draft)
@@ -361,7 +362,7 @@ struct PriorityStepView: View {
                 .overlay {
                     if chosen {
                         RoundedRectangle(cornerRadius: MetricTile.corner + MetricTile.outlineGap, style: .continuous)
-                            .strokeBorder(Theme.wizardSelectedStroke, lineWidth: MetricTile.outlineWidth)
+                            .strokeBorder(Theme.wizardSelectedStroke, lineWidth: Theme.SelectionStroke.outlineWidth(for: colorScheme))
                             .padding(-MetricTile.outlineGap)
                             .transition(.opacity)
                     }
