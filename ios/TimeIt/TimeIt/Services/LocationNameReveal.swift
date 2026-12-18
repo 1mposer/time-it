@@ -30,7 +30,10 @@ final class LocationNameReveal: ObservableObject {
 
     /// A tap on the name. `nameIsCut`: whether the two-line limit hides
     /// part of it right now.
-    func tapped(nameIsCut: Bool) {
+    /// `onOpenLocation`: connected by the main screen to open the Location
+    /// screen. STUB — nil keeps today's behaviour; the rule that uses it is
+    /// written in the next commit.
+    func tapped(nameIsCut: Bool, onOpenLocation: (() -> Void)? = nil) {
         if isShowingFullName {
             hide()
             return

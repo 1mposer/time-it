@@ -106,4 +106,77 @@ final class LocationNameRevealTests: XCTestCase {
 
         XCTAssertFalse(reveal.isShowingFullName)
     }
+
+    // MARK: opening the Location screen (the connected tap rule)
+
+    /// Counts how often the main screen's "open Location" callback ran.
+    private final class OpenCounter {
+        private(set) var count = 0
+        func opened() { count += 1 }
+    }
+
+    func testANameThatFitsOpensTheLocationScreenOnTheFirstTap() {
+        let reveal = LocationNameReveal(waitForSeconds: ManualTimer().wait)
+        let counter = OpenCounter()
+
+        reveal.tapped(nameIsCut: false, onOpenLocation: counter.opened)
+
+        XCTAssertEqual(counter.count, 1)
+        XCTAssertFalse(reveal.isShowingFullName)
+    }
+
+    func testTheFirstTapOnACutNameShowsItInFullAndDoesNotOpenTheLocationScreen() {
+        let reveal = LocationNameReveal(waitForSeconds: ManualTimer().wait)
+        let counter = OpenCounter()
+
+        reveal.tapped(nameIsCut: true, onOpenLocation: counter.opened)
+
+        XCTAssertTrue(reveal.isShowingFullName)
+        XCTAssertEqual(counter.count, 0)
+    }
+
+    func testTheSecondTapOnACutNameOpensTheLocationScreen() {
+        let reveal = LocationNameReveal(waitForSeconds: ManualTimer().wait)
+        let counter = OpenCounter()
+        reveal.tapped(nameIsCut: true, onOpenLocation: counter.opened)
+
+        reveal.tapped(nameIsCut: true, onOpenLocation: counter.opened)
+
+        XCTAssertEqual(counter.count, 1)
+    }
+
+    func testTheSecondTapAlsoFoldsTheFullNameBack() {
+        let reveal = LocationNameReveal(waitForSeconds: ManualTimer().wait)
+        reveal.tapped(nameIsCut: true, onOpenLocation: {})
+
+        reveal.tapped(nameIsCut: true, onOpenLocation: {})
+
+        XCTAssertFalse(reveal.isShowingFullName)
+    }
+
+    func testAfterTheFullNameFoldsBackByItselfTheNextTapShowsItAgainInsteadOfOpening() async {
+        let timer = ManualTimer()
+        let reveal = LocationNameReveal(waitForSeconds: timer.wait)
+        let counter = OpenCounter()
+        reveal.tapped(nameIsCut: true, onOpenLocation: counter.opened)
+        await settle()
+        timer.elapseAll()
+        await settle()
+        XCTAssertFalse(reveal.isShowingFullName)
+
+        reveal.tapped(nameIsCut: true, onOpenLocation: counter.opened)
+
+        XCTAssertTrue(reveal.isShowingFullName)
+        XCTAssertEqual(counter.count, 0)
+    }
+
+    func testWithNoCallbackTheSecondTapOnlyFoldsBack() {
+        // Today's behaviour, kept for every caller that has not connected the callback.
+        let reveal = LocationNameReveal(waitForSeconds: ManualTimer().wait)
+        reveal.tapped(nameIsCut: true)
+
+        reveal.tapped(nameIsCut: true)
+
+        XCTAssertFalse(reveal.isShowingFullName)
+    }
 }

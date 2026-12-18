@@ -19,3 +19,44 @@ enum HomeLocationStatus {
         authorization != .denied && authorization != .restricted
     }
 }
+
+// MARK: The Location screen's status card
+
+extension HomeLocationStatus {
+
+    /// Which of the six drawn states the Location screen is in.
+    enum State: Equatable {
+        case usingCurrentLocation, finding, homeSet, notAsked, denied, restricted
+    }
+
+    /// The one action the screen offers under the status card.
+    enum Action: Equatable {
+        /// The "Change location" row, which opens Set Location.
+        case changeLocation
+        /// The filled "Choose location" button, which also opens Set Location.
+        case chooseLocation
+    }
+
+    /// Everything the status card and its action draw.
+    struct Summary: Equatable {
+        let state: State
+        /// The small grey title above the card.
+        let title: String
+        /// The value inside the card, after the icon.
+        let value: String
+        /// An SF Symbol name.
+        let symbolName: String
+        let action: Action
+
+        /// What VoiceOver reads for the card.
+        var spokenDescription: String { "" }
+    }
+
+    /// STUB — the rule is written in the next commit.
+    static func summary(homeName: String?,
+                        authorization: CLAuthorizationStatus,
+                        currentTownName: String?,
+                        isFindingCurrentLocation: Bool) -> Summary {
+        Summary(state: .notAsked, title: "", value: "", symbolName: "", action: .chooseLocation)
+    }
+}
