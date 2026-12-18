@@ -167,4 +167,19 @@ final class DashboardLocationStatusTests: XCTestCase {
 
         XCTAssertEqual(viewModel.locationStatus.summary(homeName: nil).value, "Current location")
     }
+
+    func testASmallMoveAfterAFailedLookupStaysCurrentLocationNotFinding() async {
+        let lookup = FakePlaceNameLookup()
+        lookup.answer = .failure(FakePlaceNameLookup.Failure())
+        let rig = makeRig(location: dubai, lookup: lookup)
+        await waitUntil { lookup.finishedCallCount == 1 }
+        await waitUntil { !rig.viewModel.locationStatus.isFindingCurrentLocation }
+
+        // Every new position of a phone differs a little from the last.
+        rig.provider.location = CLLocation(latitude: dubai.coordinate.latitude + 0.0001,
+                                           longitude: dubai.coordinate.longitude + 0.0001)
+
+        XCTAssertFalse(rig.viewModel.locationStatus.isFindingCurrentLocation)
+        XCTAssertEqual(rig.viewModel.locationStatus.summary(homeName: nil).value, "Current location")
+    }
 }
