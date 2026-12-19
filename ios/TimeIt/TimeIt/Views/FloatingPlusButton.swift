@@ -28,7 +28,7 @@ struct FloatingPlusButton: View {
     let onRefresh: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// The "+" scales with Dynamic Type like the add capsule's did, capped;
+    /// The "+" scales with Dynamic Type, capped;
     /// the discs stay 56 and 44 so the touch targets do not move.
     @ScaledMetric(relativeTo: .title2) private var scaledPlusGlyphSize: CGFloat = DashboardLayout.addGlyphSize
     /// Counts Refresh presses: every press gives a haptic, whether or not a
