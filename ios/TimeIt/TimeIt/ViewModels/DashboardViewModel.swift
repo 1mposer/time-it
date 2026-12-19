@@ -71,7 +71,8 @@ final class DashboardViewModel: ObservableObject {
     /// launch, foreground return and re-entry are served from it while fresh.
     private let cache: ForecastCache
     /// Device-clock instant of the drawn forecast's full fetch — the
-    /// dashboard's "Updated 10:43" label. Nil with no forecast.
+    /// "Updated 10:43" text (the open Refresh button's VoiceOver value). Nil
+    /// with no forecast.
     @Published private(set) var lastUpdated: Date?
     /// True once a requested fix failed and none has landed since — with
     /// no location resolved, the empty first screen offers the location
