@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Gradient dashboard header: Active location name, the current-hour
 /// temperature as the big numeral, and a meta line of wall-clock time +
@@ -46,6 +47,12 @@ struct HeaderView: View {
     @State private var limitedNameHeight: CGFloat = 0
     @State private var freeNameHeight: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The name, the arrow and the gap between them scale with Dynamic Type
+    /// like the old `scaledFont(size: 11)` did (caption2 is the text style
+    /// `Theme.Typography` maps 11 and 9 to).
+    @ScaledMetric(relativeTo: .caption2) private var nameSize: CGFloat = 11
+    @ScaledMetric(relativeTo: .caption2) private var arrowSize: CGFloat = HeaderCopy.locationArrowSize
+    @ScaledMetric(relativeTo: .caption2) private var arrowGap: CGFloat = HeaderCopy.locationArrowGapFromLastLetter
 
     /// The Settings gear's glass circle — the HIG 44pt target.
     static let gearDiameter: CGFloat = 44
@@ -60,6 +67,8 @@ struct HeaderView: View {
 
     /// The top line stops at this many lines, tail ellipsis after.
     static let locationNameLineLimit = 2
+    /// The name's letter spacing.
+    private static let locationNameTracking: CGFloat = 1.4
 
     /// The meta line's three readings (clock, wind, humidity) — grown from
     /// 13 → 17 → 22 to fill the dead space above the first card (owner, build 10
@@ -100,15 +109,24 @@ struct HeaderView: View {
     /// and one free, differ in height exactly when the limit hides something.
     private var locationLine: some View {
         let shownName = (locationName ?? "No location").uppercased()
+        // The arrow is part of the name's text. The two hidden measuring
+        // copies carry it whenever the header can open Location, so "cut"
+        // is judged on the name as it is drawn in full; the shown copy
+        // carries it only when a tap now opens Location.
+        let hasOpenAction = onLocationNameTap != nil
+        let showsArrow = LocationNameReveal.showsOpensArrow(hasOpenAction: hasOpenAction,
+                                                           nameIsCut: nameIsCut,
+                                                           isShowingFullName: nameReveal.isShowingFullName)
         return locationText(shownName,
+                            showsArrow: showsArrow,
                             lineLimit: nameReveal.isShowingFullName ? nil : Self.locationNameLineLimit)
             .background {
                 ZStack {
-                    locationText(shownName, lineLimit: Self.locationNameLineLimit)
+                    locationText(shownName, showsArrow: hasOpenAction, lineLimit: Self.locationNameLineLimit)
                         .readHeight { limitedHeight in
                             limitedNameHeight = limitedHeight
                         }
-                    locationText(shownName, lineLimit: nil)
+                    locationText(shownName, showsArrow: hasOpenAction, lineLimit: nil)
                         .readHeight { freeHeight in
                             freeNameHeight = freeHeight
                         }
@@ -134,10 +152,28 @@ struct HeaderView: View {
     /// True when the line limit is hiding part of the name right now.
     private var nameIsCut: Bool { freeNameHeight > limitedNameHeight + 0.5 }
 
-    private func locationText(_ shownName: String, lineLimit: Int?) -> some View {
-        Text(shownName)
-            .scaledFont(size: 11, weight: .medium)
-            .tracking(1.4)
+    /// The name, then (when `showsArrow`) a no-break space and the arrow, as
+    /// one text run: the arrow wraps with the text and can never start a line
+    /// of its own, because a no-break space is the only thing between the
+    /// last letter and the arrow.
+    private func locationNameRun(_ shownName: String, showsArrow: Bool) -> Text {
+        let nameFont = Font.system(size: nameSize, weight: .medium)
+        let name = Text(shownName).font(nameFont).tracking(Self.locationNameTracking)
+        guard showsArrow else { return name }
+        let noBreakSpace = "\u{00A0}"
+        let spaceAdvance = (noBreakSpace as NSString)
+            .size(withAttributes: [.font: UIFont.systemFont(ofSize: nameSize, weight: .medium)]).width
+        let gapTracking = HeaderCopy.locationArrowGapTracking(gap: arrowGap,
+                                                              nameTracking: Self.locationNameTracking,
+                                                              spaceAdvance: spaceAdvance)
+        let gap = Text(noBreakSpace).font(nameFont).tracking(gapTracking)
+        let arrow = Text(Image(systemName: HeaderCopy.locationArrowSymbol))
+            .font(.system(size: arrowSize, weight: .semibold))
+        return name + gap + arrow
+    }
+
+    private func locationText(_ shownName: String, showsArrow: Bool, lineLimit: Int?) -> some View {
+        locationNameRun(shownName, showsArrow: showsArrow)
             .foregroundStyle(Theme.onGradient.opacity(0.85))
             .multilineTextAlignment(.center)
             .lineLimit(lineLimit)

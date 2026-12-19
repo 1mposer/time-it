@@ -34,6 +34,31 @@ final class LocationNameRevealTests: XCTestCase {
         for _ in 0..<5 { await Task.yield() }
     }
 
+    // MARK: - The small arrow after the name
+
+    func testArrowShowsWhenTheNameFitsAndATapOpensLocation() {
+        XCTAssertTrue(LocationNameReveal.showsOpensArrow(hasOpenAction: true, nameIsCut: false, isShowingFullName: false))
+    }
+
+    func testNoArrowWhileACutNameIsNotRevealed() {
+        XCTAssertFalse(LocationNameReveal.showsOpensArrow(hasOpenAction: true, nameIsCut: true, isShowingFullName: false))
+    }
+
+    func testArrowShowsOnACutNameOnceRevealed() {
+        XCTAssertTrue(LocationNameReveal.showsOpensArrow(hasOpenAction: true, nameIsCut: true, isShowingFullName: true))
+    }
+
+    func testNoArrowWithoutATapActionInEveryCase() {
+        for nameIsCut in [false, true] {
+            for isShowingFullName in [false, true] {
+                XCTAssertFalse(LocationNameReveal.showsOpensArrow(hasOpenAction: false,
+                                                                  nameIsCut: nameIsCut,
+                                                                  isShowingFullName: isShowingFullName),
+                               "cut \(nameIsCut), revealed \(isShowingFullName)")
+            }
+        }
+    }
+
     func testTheDefaultHideDelayIsFiveSeconds() {
         XCTAssertEqual(LocationNameReveal.defaultHideDelayInSeconds, 5)
     }

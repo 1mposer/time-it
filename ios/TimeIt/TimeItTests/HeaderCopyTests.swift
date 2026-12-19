@@ -47,4 +47,18 @@ final class HeaderCopyTests: XCTestCase {
         XCTAssertEqual(HeaderCopy.metaSegments(clock: "9:41", windKmh: nil, humidity: nil, windUnit: .kmh),
                        [.clock("9:41")], "the clock always stays — it is not weather")
     }
+
+    // MARK: - Arrow after the town name
+
+    func testArrowConstantsMatchTheApprovedFrames() {
+        XCTAssertEqual(HeaderCopy.locationArrowSymbol, "chevron.right")
+        XCTAssertEqual(HeaderCopy.locationArrowSize, 9)
+        XCTAssertEqual(HeaderCopy.locationArrowGapFromLastLetter, 12)
+    }
+
+    func testArrowGapTrackingMakesUpTheRestOfTheTwelvePoints() {
+        // 12 pt gap - 1.4 pt name tracking - 3 pt space = 7.6 pt extra.
+        XCTAssertEqual(HeaderCopy.locationArrowGapTracking(gap: 12, nameTracking: 1.4, spaceAdvance: 3),
+                       7.6, accuracy: 0.0001)
+    }
 }

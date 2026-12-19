@@ -11,7 +11,7 @@ enum SettingsCopy {
     /// ruling 57). The app target's "Block archive on placeholder privacy
     /// URL" build phase still fails a Release archive if this line ever goes
     /// back to the old placeholder host (a plain build is unaffected).
-    static let privacyPolicyURL = URL(string: "https://1mposer.github.io/time-it-site/privacy.html")!
+    static let privacyPolicyURL = URL(string: "https://timeit.ae/privacy.html")!
 
     /// The privacy row's glyph.
     static let privacyPolicySymbol = "lock"

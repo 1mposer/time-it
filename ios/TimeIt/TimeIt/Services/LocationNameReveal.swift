@@ -57,6 +57,16 @@ final class LocationNameReveal: ObservableObject {
         }
     }
 
+    /// Whether the small arrow shows after the name. It shows exactly when a
+    /// tap on the name opens the Location screen: the header has that
+    /// action, and the name is shown in full (it fits, or the person has
+    /// revealed a cut one). A cut name's next tap only reveals it, so no arrow.
+    static func showsOpensArrow(hasOpenAction: Bool,
+                                nameIsCut: Bool,
+                                isShowingFullName: Bool) -> Bool {
+        hasOpenAction && (!nameIsCut || isShowingFullName)
+    }
+
     /// Folds the name back at once (also used when the name itself changes).
     func hide() {
         revealGeneration += 1
