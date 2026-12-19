@@ -56,6 +56,7 @@ struct HeaderView: View {
     @ScaledMetric(relativeTo: .caption2) private var nameSize: CGFloat = 11
     @ScaledMetric(relativeTo: .caption2) private var arrowSize: CGFloat = HeaderCopy.locationArrowSize
     @ScaledMetric(relativeTo: .caption2) private var arrowGap: CGFloat = HeaderCopy.locationArrowGapFromLastLetter
+    @ScaledMetric(relativeTo: .caption2) private var arrowInkSideSpace: CGFloat = HeaderCopy.locationArrowInkSideSpace
 
     /// The Settings gear's glass circle — the HIG 44pt target.
     static let gearDiameter: CGFloat = 44
@@ -180,7 +181,8 @@ struct HeaderView: View {
             .size(withAttributes: [.font: UIFont.systemFont(ofSize: nameSize, weight: .medium)]).width
         let gapTracking = HeaderCopy.locationArrowGapTracking(gap: arrowGap,
                                                               nameTracking: Self.locationNameTracking,
-                                                              spaceAdvance: spaceAdvance)
+                                                              spaceAdvance: spaceAdvance,
+                                                              inkSideSpace: arrowInkSideSpace)
         let gap = Text(noBreakSpace).font(nameFont).tracking(gapTracking)
         let arrow = Text(Image(systemName: HeaderCopy.locationArrowSymbol))
             .font(.system(size: arrowSize, weight: .semibold))
