@@ -76,8 +76,8 @@ final class DataEraseFlowTests: XCTestCase {
         XCTAssertEqual(reloadedPreferences.windSpeedUnit, .knots, "Units", file: file, line: line)
         XCTAssertEqual(reloadedPreferences.appearance, .dark, "Appearance", file: file, line: line)
         XCTAssertTrue(reloadedPreferences.pushCalloutDismissed, "callout dismissed marker", file: file, line: line)
-        // Whether the push callout is folded to its bell: a UI marker for
-        // the dashboard, not data about the person, so the wipe keeps it.
+        // A retired marker (owner, 2026-12-18): nothing reads it now. It is
+        // not data about the person, so the wipe keeps it.
         XCTAssertTrue(reloadedPreferences.pushCalloutResting, "callout resting marker", file: file, line: line)
         XCTAssertTrue(reloadedPreferences.hasSeenOpening, "opening seen marker", file: file, line: line)
         XCTAssertTrue(defaults.bool(forKey: ActivityStore.build10PurgeKey), "build-10 purge marker", file: file, line: line)

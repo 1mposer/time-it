@@ -88,7 +88,7 @@ Header weather values (temp, wind, humidity) are the forecast location's **curre
 ## Interaction rules
 
 - App opens directly to the dashboard — no launch gate, no accounts (ADR-0001), no bottom bar (grill Q8).
-- Tapping a card body pushes the detail (opens on today); header gear → Settings sheet; card gear → editor sheet; card chevron → hides/shows that card's week dots (remembered); ghost add-card → activity creation; showcase "Set your range →" → editor with the prefill loaded; detail week dot → jumps the detail to that day.
+- Tapping a card body pushes the detail (opens on today); header gear → Settings sheet; card gear → editor sheet; card chevron → hides/shows that card's week dots (remembered); floating "+" button → activity creation (the first-launch Add Activity capsule does the same); showcase "Set your range →" → editor with the prefill loaded; detail week dot → jumps the detail to that day.
 - All interactive elements have a minimum 44×44pt touch target.
 - Cards use `.plain` button style — no system highlight ring on tap.
 
@@ -139,7 +139,8 @@ Coming-soon metrics (`darkness`/`douglasScale`/`swellHeight`/`swellLength`/`tide
 | Card week-dots chevron (shown / hidden) | `chevron.down` / `chevron.right` |
 | Error state (`ContentUnavailableView`) | `wifi.slash` |
 | Location permission / no-location | `location.fill` / `location.slash` |
-| Ghost add-card / from-scratch / empty state | `plus.circle` |
+| First-launch Add Activity capsule / empty state | `plus.circle` |
+| Floating "+" button | `plus` |
 | Geocode search result row | `mappin.and.ellipse` |
 | Metric-picker selection tick | `checkmark` |
 | **Unlisted-glyph fallback (the guardrail)** | `questionmark.circle` |

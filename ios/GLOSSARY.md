@@ -22,8 +22,8 @@ One-time cleanup on load for installs that predate the template removal: a **dor
 **Dormant card** *(shipped 2026-09-01 — replaces the showcase card, legacy edge only)*
 The dashboard rendering of a **dormant** Activity (`window == nil` — stored, visible, never evaluated, excluded from every request body and device snapshot): icon + label + "Set your range →" into the editor. After the launch purge this state is only reachable by legacy from-scratch dormant rows — the wizard always saves a ranged Activity.
 
-**Ghost add-card** *(shipped — wizard-direct since 2026-09-01)*
-The "+" card at the end of the dashboard. Opens the wizard directly (the Add sheet / template chooser is gone).
+**Ghost add-card** *(REMOVED 2026-12-18 — historical term)*
+Was: the "+" card at the end of the dashboard. It opened the wizard directly. The floating "+" button replaces it.
 
 **Live card / Activity card** *(shipped — main look since 2026-09-01; spec 14 anatomy 2026-08-14)*
 The dashboard card of a live authored Activity. **Superseded 2026-10-01 by the v2 Score-ring card** (owner-chosen 2026-09-30, shipped with ROADMAP item 16): 48pt ring whose arc and numeral are the day `score`, tinted by the rating tier; hours-only chip ("6 – 10am"); hour strip scoped to the Range (green/orange/red per the `HourQuality` mirror); wordless beyond the activity name, numerals and colour. A `score: null` day renders the ring empty. The pre-v2 anatomy (day-axis gradient slice, metric chips, best-stretch sublabel) survives only in the wizard's review preview. **Trajectory phrases are retired** (owner ruling 2026-10-01) — the strings, the Settings "Show phrases" toggle and their code are removed. **Since 2026-10-02 (build 7):** the card is today-only and carries the **week-dot row** (seven days from today, verdict-coloured, ring on today) under the strip, plus a top-right **chevron** that hides/shows the row, remembered per card.
@@ -36,7 +36,7 @@ Pushed by tapping a card. Opens on **today**; the week-dot row under the nav is 
 ## The wizard
 
 **Wizard** *(shipped — the 4-tab editor; the only add path since 2026-09-01)*
-The authoring surface: a gated 4-tab flow (Name & Icon → Metrics → Range → Review) reached directly from any "+" (hero or ghost add-card) and from a card's gear. The old 5-screen wizard concept's unbuilt screens are demoted to a deferred power-user path ([ROADMAP §Deferred](../docs/issues/ROADMAP.md)).
+The authoring surface: a gated 4-tab flow (Name & Icon → Metrics → Range → Review) reached directly from any "+" (the first-launch hero or the floating "+" button) and from a card's gear. The old 5-screen wizard concept's unbuilt screens are demoted to a deferred power-user path ([ROADMAP §Deferred](../docs/issues/ROADMAP.md)).
 
 **Add sheet / Template path / Showcase path** *(REMOVED 2026-09-01 — historical terms)*
 The template-chooser entry sheet and the journeys that started from a Template or a showcase card died with the template flow. Every creation journey is now the custom path.
