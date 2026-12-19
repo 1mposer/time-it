@@ -233,7 +233,9 @@ final class PreferencesStore: ObservableObject {
     /// resolved location, the home the clock warning remembers (a copy of a
     /// home), and the per-Activity card state. Units, Appearance and the
     /// one-time UI markers are display settings and are kept. Each key is
-    /// removed from storage, not left holding an empty value.
+    /// removed from storage, not left holding an empty value. This is the
+    /// preferences' part of the erase only: the town name of the phone's own
+    /// position is erased by `CurrentTownNameResolver.eraseAll()`.
     func eraseUserData() {
         homeLocation = nil
         lastResolvedLocation = nil

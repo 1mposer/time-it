@@ -156,6 +156,44 @@ final class CurrentTownNameResolverTests: XCTestCase {
         XCTAssertEqual(lookup.calls.count, 1)
         XCTAssertEqual(resolver.knownName(latitude: 25.2048, longitude: 55.2708), "Springfield")
     }
+
+    func testEraseAllRemovesTheSavedNameAndTheNamesInMemory() async {
+        let resolver = makeResolver()
+        _ = await resolver.townName(latitude: 25.2048, longitude: 55.2708)
+        XCTAssertNotNil(defaults.object(forKey: CurrentTownNameResolver.storageKey), "fixture: the name is saved")
+
+        resolver.eraseAll()
+
+        XCTAssertNil(defaults.object(forKey: CurrentTownNameResolver.storageKey))
+        XCTAssertNil(resolver.knownName(latitude: 25.2048, longitude: 55.2708))
+        XCTAssertNil(makeResolver().knownName(latitude: 25.2048, longitude: 55.2708), "nor on the next launch")
+    }
+
+    func testALookupRunningDuringTheEraseSavesNothingAfterIt() async {
+        lookup.holdsAnswers = true
+        let resolver = makeResolver()
+        let slow = Task { await resolver.townName(latitude: 25.2048, longitude: 55.2708) }
+        while lookup.calls.isEmpty { await Task.yield() }
+
+        resolver.eraseAll()
+        lookup.releaseHeldAnswers()
+        let arrived = await slow.value
+
+        XCTAssertNil(arrived, "the answer belonged to the erased data")
+        XCTAssertNil(defaults.object(forKey: CurrentTownNameResolver.storageKey))
+        XCTAssertNil(resolver.knownName(latitude: 25.2048, longitude: 55.2708))
+    }
+
+    func testAfterTheEraseTheSamePositionIsLookedUpAgain() async {
+        let resolver = makeResolver()
+        _ = await resolver.townName(latitude: 25.2048, longitude: 55.2708)
+
+        resolver.eraseAll()
+        let again = await resolver.townName(latitude: 25.2048, longitude: 55.2708)
+
+        XCTAssertEqual(again, "Springfield")
+        XCTAssertEqual(lookup.calls.count, 2)
+    }
 }
 
 /// The geocoder's answer reduced to a town: never a street, region or country.

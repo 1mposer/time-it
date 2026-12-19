@@ -172,7 +172,8 @@ final class DataEraseFlowTests: XCTestCase {
                       store: store,
                       preferences: preferences,
                       passedDays: passedDays,
-                      forecastCache: forecastCache)
+                      forecastCache: forecastCache,
+                      townNames: townNames)
     }
 
     /// An opted-in install with something in every store the wipe owns —
@@ -262,6 +263,35 @@ final class DataEraseFlowTests: XCTestCase {
         XCTAssertNil(ForecastCache(fileURL: cacheDirectory.appendingPathComponent("forecast.json"))
             .entry(for: "25.08,55.14"), "and its file")
         XCTAssertFalse(registration.isEnabled, "push is off — a re-opt-in starts a new record")
+    }
+
+    /// The erase also empties the resolver the main screen reads: a town
+    /// known before is no longer known after, and the next fix is looked up
+    /// again.
+    func testSuccessForgetsTheTownNamesHeldInMemory() async throws {
+        let registration = try await seedEverything()
+        XCTAssertEqual(townNames.knownName(latitude: 25.2048, longitude: 55.2708), "Springfield",
+                       "fixture: the town is known before the erase")
+        let flow = makeFlow(registration)
+
+        await flow.confirmErase()
+
+        XCTAssertNil(townNames.knownName(latitude: 25.2048, longitude: 55.2708))
+        let lookedUpAgain = await townNames.townName(latitude: 25.2048, longitude: 55.2708)
+        XCTAssertEqual(lookedUpAgain, "Springfield", "a new lookup runs after the erase")
+    }
+
+    /// A failed erase deletes nothing: the town stays known and stored.
+    func testFailureKeepsTheTownName() async throws {
+        let registration = try await seedEverything()
+        api.eraseError = DataEraseError.provenNotErased
+        let flow = makeFlow(registration)
+
+        await flow.confirmErase()
+
+        XCTAssertFalse(flow.hasErased)
+        XCTAssertEqual(townNames.knownName(latitude: 25.2048, longitude: 55.2708), "Springfield")
+        XCTAssertNotNil(defaults.object(forKey: CurrentTownNameResolver.storageKey))
     }
 
     /// In the app the dashboard watches the same stores: a rating fetch in

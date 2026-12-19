@@ -103,7 +103,7 @@ struct TimeItApp: App {
                                       now: pinnedNow.map { pinned in { pinned } } ?? Date.init)
         }
         #endif
-        return DashboardViewModel(townNames: .live())
+        return DashboardViewModel(townNames: .shared)
     }
 
     /// Mock runs get a fully-seamed registration; production uses .shared —

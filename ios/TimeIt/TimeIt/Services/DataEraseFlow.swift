@@ -41,6 +41,7 @@ final class DataEraseFlow: ObservableObject {
     private let preferences: PreferencesStore
     private let passedDays: PassedDayStore
     private let forecastCache: ForecastCache
+    private let townNames: CurrentTownNameResolver
 
     /// Shared singletons are resolved here, not as default arguments (the
     /// same main-actor rule as DeviceRegistration's dependencies).
@@ -49,7 +50,8 @@ final class DataEraseFlow: ObservableObject {
          store: ActivityStore? = nil,
          preferences: PreferencesStore? = nil,
          passedDays: PassedDayStore? = nil,
-         forecastCache: ForecastCache? = nil) {
+         forecastCache: ForecastCache? = nil,
+         townNames: CurrentTownNameResolver? = nil) {
         self.registration = registration
         self.api = api ?? Self.defaultEraseAPI()
         self.store = store ?? ActivityStore.shared
@@ -58,6 +60,8 @@ final class DataEraseFlow: ObservableObject {
         // A second handle on the dashboard's cache file — clearing it also
         // empties the dashboard's in-memory copy (see ForecastCache).
         self.forecastCache = forecastCache ?? ForecastCache.standard()
+        // The main screen's own resolver, so its names in memory go too.
+        self.townNames = townNames ?? CurrentTownNameResolver.shared
     }
 
     /// The real route, or the UI-test stand-in in a UI-test mock run.
@@ -125,14 +129,17 @@ final class DataEraseFlow: ObservableObject {
         }
     }
 
-    /// Everything the app stores about the user (owner ruling 29). Kept:
-    /// Units, Appearance and the one-time UI markers — display settings,
-    /// not data about the user. The push keys and the install ID were
-    /// handled by `adoptFreshInstallAfterErase()` just before.
+    /// Everything the app stores about the user (owner ruling 29): the
+    /// Activities, the locations and card state (`PreferencesStore`), the
+    /// passed-day marks, the saved forecast, and the town name of the phone's
+    /// own position. Kept: Units, Appearance and the one-time UI markers —
+    /// display settings, not data about the user. The push keys and the
+    /// install ID were handled by `adoptFreshInstallAfterErase()` just before.
     private func clearEveryUserStore() {
         store.eraseAll()
         preferences.eraseUserData()
         passedDays.reset()
         forecastCache.clear()
+        townNames.eraseAll()
     }
 }

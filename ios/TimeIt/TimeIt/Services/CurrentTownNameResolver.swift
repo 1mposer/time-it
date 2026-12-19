@@ -11,6 +11,8 @@ import Foundation
 ///   to, so the next launch shows it at once instead of waiting for a lookup.
 /// - Changes only the label. It never touches a forecast or notification
 ///   request.
+/// - "Delete my data" empties it (`eraseAll`), and an answer to a lookup
+///   that started before the erase is dropped, not saved.
 @MainActor
 final class CurrentTownNameResolver {
     static let storageKey = "currentTownName"
@@ -26,6 +28,9 @@ final class CurrentTownNameResolver {
     /// Positions already sent to the geocoder this launch (answered, failed
     /// or still waiting) — the "at most once" memory.
     private var positionKeysAlreadyLookedUp: Set<String> = []
+    /// Counts the erases. A lookup notes it before asking the geocoder and
+    /// keeps its answer only when no erase happened while it waited.
+    private var eraseCount = 0
 
     init(lookup: PlaceNameLooking, defaults: UserDefaults = .standard) {
         self.lookup = lookup
@@ -33,10 +38,9 @@ final class CurrentTownNameResolver {
     }
 
     /// The production resolver: Apple's reverse geocoder, saved in standard
-    /// UserDefaults.
-    static func live() -> CurrentTownNameResolver {
-        CurrentTownNameResolver(lookup: AppleReverseGeocoder())
-    }
+    /// UserDefaults. One instance, so the main screen that names the town and
+    /// "Delete my data" that erases it hold the same names.
+    static let shared = CurrentTownNameResolver(lookup: AppleReverseGeocoder())
 
     /// The rounded position a name belongs to ("25.20,55.27").
     static func positionKey(latitude: Double, longitude: Double) -> String {
@@ -63,13 +67,26 @@ final class CurrentTownNameResolver {
         // The geocoder sees the rounded position, never the exact fix.
         let roundedLatitude = WireCoordinate.rounded(latitude)
         let roundedLongitude = WireCoordinate.rounded(longitude)
-        guard let answer = try? await lookup.townName(latitude: roundedLatitude,
-                                                      longitude: roundedLongitude) else { return nil }
+        let eraseCountBeforeTheLookup = eraseCount
+        let answer = try? await lookup.townName(latitude: roundedLatitude, longitude: roundedLongitude)
+        // The person deleted their data while the geocoder answered: the
+        // answer belongs to the erased data and is not kept.
+        guard eraseCount == eraseCountBeforeTheLookup, let answer else { return nil }
         let name = answer.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return nil }
         namesByPositionKey[positionKey] = name
         save(SavedTown(positionKey: positionKey, name: name))
         return name
+    }
+
+    /// "Delete my data": the saved name leaves storage and every name and
+    /// lookup memory of this launch is forgotten, so the next fix is looked
+    /// up again as on a first launch.
+    func eraseAll() {
+        eraseCount += 1
+        namesByPositionKey = [:]
+        positionKeysAlreadyLookedUp = []
+        defaults.removeObject(forKey: Self.storageKey)
     }
 
     private func savedTown() -> SavedTown? {
