@@ -32,6 +32,12 @@ final class RethinkPageTests: XCTestCase {
         XCTAssertEqual(RethinkPage.topPadding(gapBelowBarControls: 4, barReachesBelowItsControls: true), 0)
     }
 
+    /// Settings' first card sits 16 under the bar's round controls in the
+    /// frames; every page that names no gap of its own takes it.
+    func testTheUsualGapIsSettingsSixteen() {
+        XCTAssertEqual(RethinkPage.usualGapBelowBarControls, 16)
+    }
+
     func testTheBarDepthIsTheTenPointsMeasuredOnIOS26() {
         XCTAssertEqual(RethinkPage.barDepthBelowControlsFromIOS26, 10)
     }
