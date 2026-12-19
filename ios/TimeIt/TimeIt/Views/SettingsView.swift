@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// Settings sheet: one root page of cards (see `SettingsRootLayout`) whose
-/// rows open sub-pages — Notifications (the push opt-in toggle), Wind speed,
-/// Feedback (the two feedback sheets), Location Policy, Credits — plus the
-/// Home row (which opens the Location screen as a sheet), the Version,
+/// rows open sub-pages — Location (the Home row), Notifications (the push
+/// opt-in toggle), Wind speed, Feedback (the two feedback sheets), Location
+/// Policy, Credits — plus the Version,
 /// Privacy Policy and Appearance rows and "Delete my data" at the bottom. The root carries no
 /// descriptive sentence (owner, 2026-12-14). Ships only live controls — no
 /// subscription/Pro row, no account (cut, ADR-0001).
@@ -14,8 +14,6 @@ struct SettingsView: View {
     @ObservedObject private var locationStatus: LocationStatus
     private let geocoder: GeocodingProviding?
 
-    /// The Location screen (the Home row), a sheet over Settings.
-    @State private var showLocationScreen = false
     /// The city search opened straight from the Notifications switch's
     /// detour (the Location screen pushes its own).
     @State private var showCityPicker = false
@@ -53,6 +51,13 @@ struct SettingsView: View {
                     pageContent(for: page)
                 }
         }
+        // The Location page's on-close rule. The city search pushed over it
+        // leaves this stack unchanged, so only leaving the page counts.
+        .onChange(of: pushedPages) { pagesBefore, pagesAfter in
+            if SettingsNavigation.leftTheLocationPage(pagesBefore: pagesBefore, pagesAfter: pagesAfter) {
+                cancelPendingEnableWhenNoHomeIsPicked()
+            }
+        }
         .interactiveDismissDisabled(dataEraseFlow.isErasing)
         .alert(SettingsCopy.deleteFailureTitle, isPresented: $dataEraseFlow.isFailurePresented) {
             Button(SettingsCopy.deleteFailureButton, role: .cancel) {}
@@ -68,12 +73,6 @@ struct SettingsView: View {
             Text(SettingsCopy.deleteSuccessMessage)
         }
         // The sheets hang on the stack, not on one page.
-        .sheet(isPresented: $showLocationScreen, onDismiss: cancelPendingEnableWhenNoHomeIsPicked) {
-            // The city search pushed inside it runs no sheet dismissal of its
-            // own, so this sheet's closing carries the rule.
-            LocationSheet(preferences: preferences, locationStatus: locationStatus,
-                          geocoder: geocoder, onClose: { showLocationScreen = false })
-        }
         // The Notifications switch's detour opens the city search directly.
         .sheet(isPresented: $showCityPicker, onDismiss: {
             cancelPendingEnableWhenNoHomeIsPicked()
@@ -150,10 +149,10 @@ struct SettingsView: View {
     }
 
     /// The Home row: its value is the Location screen's own value ("Dubai",
-    /// "Paris", "Off", "Finding…"), and it opens that screen.
+    /// "Paris", "Off", "Finding…"), and it pushes that screen as a page.
     private func locationRow(_ row: SettingsRootRow) -> some View {
         Button {
-            showLocationScreen = true
+            if let page = row.page { pushedPages.append(page) }
         } label: {
             SettingsRowContent(symbol: row.symbol, title: row.title,
                                value: locationStatus.summary(homeName: preferences.homeLocation?.name).value,
@@ -197,8 +196,15 @@ struct SettingsView: View {
         case .feedback: feedbackPage
         case .locationPolicy: locationPolicyPage
         case .credits: creditsPage
-        case .location: EmptyView()
+        case .location: locationPage
         }
+    }
+
+    /// The Location screen pushed inside Settings: the system back arrow, no
+    /// ✕, and the city search pushed on the same stack.
+    private var locationPage: some View {
+        LocationSheet(preferences: preferences, locationStatus: locationStatus,
+                      geocoder: geocoder, isPushed: true, onClose: {})
     }
 
     /// A pushed page: cards on the app's ground under the page's title.

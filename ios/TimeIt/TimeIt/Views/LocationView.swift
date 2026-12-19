@@ -8,26 +8,39 @@ import SwiftUI
 ///
 /// Self-contained: the presenter gives it the summary, a close callback and
 /// the screen "Change location" / "Choose location" push (Set Location).
-/// `LocationSheet` presents it (from the main screen's top line and from
-/// Settings' Home row) and keeps the summary live.
+/// `LocationSheet` shows it (a sheet from the main screen's top line, a page
+/// pushed inside Settings from its Home row) and keeps the summary live.
 struct LocationView<ChangeLocationDestination: View>: View {
     let summary: HomeLocationStatus.Summary
+    /// Pushed inside another navigation stack (Settings): no stack of its
+    /// own and no ✕; the system back arrow leaves it.
+    var isPushed: Bool = false
     let onClose: () -> Void
     @ViewBuilder let changeLocationDestination: () -> ChangeLocationDestination
 
     var body: some View {
-        NavigationStack {
-            // Frame: the first group sits 20 under the bar's round controls.
-            RethinkScrollPage(gapBelowBarControls: LocationScreenMetrics.firstGroupGapBelowBarControls) {
-                statusGroup
-                actionControl
+        if isPushed {
+            page
+        } else {
+            NavigationStack {
+                page
+                    .leadingCloseControl(identifier: LocationScreenCopy.Identifier.close,
+                                         accessibilityLabel: LocationScreenCopy.closeButtonLabel,
+                                         action: onClose)
             }
-            .navigationTitle(LocationScreenCopy.screenTitle)
-            .navigationBarTitleDisplayMode(.inline)
-            .leadingCloseControl(identifier: LocationScreenCopy.Identifier.close,
-                                 accessibilityLabel: LocationScreenCopy.closeButtonLabel,
-                                 action: onClose)
         }
+    }
+
+    /// The same page in both forms. The first group sits 20 under the bar's
+    /// round controls (the Location frame), through the shared page frame
+    /// that also places the Settings pages.
+    private var page: some View {
+        RethinkScrollPage(gapBelowBarControls: LocationScreenMetrics.firstGroupGapBelowBarControls) {
+            statusGroup
+            actionControl
+        }
+        .navigationTitle(LocationScreenCopy.screenTitle)
+        .navigationBarTitleDisplayMode(.inline)
     }
 
     // MARK: status card
@@ -105,9 +118,25 @@ struct LocationView<ChangeLocationDestination: View>: View {
                     .font(.system(.subheadline, weight: .semibold))
                     .frame(maxWidth: .infinity, minHeight: LocationScreenMetrics.primaryButtonHeight)
             }
-            .buttonStyle(PrimaryGlassButtonStyle())
+            .buttonStyle(FlatPrimaryButtonStyle())
             .accessibilityIdentifier(LocationScreenCopy.Identifier.chooseLocation)
         }
+    }
+}
+
+/// "Choose location" as the frames draw it: a flat iOS-blue capsule. The
+/// wizard's tinted glass (`PrimaryGlassButtonStyle`) darkened it in dark mode
+/// and drew a lighter rim at its edges, which the frames do not have.
+private struct FlatPrimaryButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        let pressed = configuration.isPressed
+        return configuration.label
+            .foregroundStyle(Theme.onFill)
+            .background(pressed ? Theme.accentBrandPressed : Theme.accentBrandFill, in: Capsule())
+            .scaleEffect(pressed && !reduceMotion ? Theme.Motion.pressScale : 1)
+            .animation(pressed ? nil : Theme.Motion.pressRelease, value: pressed)
     }
 }
 

@@ -58,21 +58,18 @@ enum SettingsRootRow: CaseIterable, Hashable {
     }
 
     /// The page the row pushes, or nil for a row that opens nothing inside
-    /// Settings (Home opens the Location screen instead).
+    /// Settings. Home pushes the Location screen as a page (owner, 19 December).
     var page: SettingsPage? {
         switch self {
+        case .home: return .location
         case .notifications: return .notifications
         case .windSpeed: return .windSpeed
         case .feedback: return .feedback
         case .locationPolicy: return .locationPolicy
         case .credits: return .credits
-        case .home, .appearance, .version, .privacyPolicy: return nil
+        case .appearance, .version, .privacyPolicy: return nil
         }
     }
-
-    /// True for the one row that opens the Location screen (a sheet), not a
-    /// page of Settings.
-    var opensLocationScreen: Bool { self == .home }
 
     /// The glyph at the row's trailing edge.
     var accessory: SettingsRowAccessory {
@@ -109,12 +106,13 @@ enum SettingsPage: Hashable, CaseIterable {
     case feedback
     case locationPolicy
     case credits
-    /// The Location screen as a page of Settings (the Home row). STUB.
+    /// The Location screen as a page of Settings (the Home row). From the
+    /// main screen's top line the same screen is a sheet instead.
     case location
 
     var title: String {
         switch self {
-        case .location: return ""
+        case .location: return LocationScreenCopy.screenTitle
         case .notifications: return SettingsRootRow.notifications.title
         case .windSpeed: return SettingsRootRow.windSpeed.title
         case .feedback: return SettingsRootRow.feedback.title
@@ -124,13 +122,13 @@ enum SettingsPage: Hashable, CaseIterable {
     }
 }
 
-/// When the pages pushed on Settings change. STUB — written in the next commit.
+/// When the pages pushed on Settings change.
 enum SettingsNavigation {
     /// True when the Location page was left: it was on the stack before and
     /// is not after. Covering it with the city search does not change the
     /// stack, so that is never a leave.
     static func leftTheLocationPage(pagesBefore: [SettingsPage], pagesAfter: [SettingsPage]) -> Bool {
-        false
+        pagesBefore.contains(.location) && !pagesAfter.contains(.location)
     }
 }
 

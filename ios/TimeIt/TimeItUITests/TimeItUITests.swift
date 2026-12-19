@@ -1095,7 +1095,8 @@ final class TimeItUITests: XCTestCase {
 
     // MARK: Location screen helpers
 
-    /// Settings, then its Home row: the Location screen opens as a sheet.
+    /// Settings, then its Home row: the Location screen is pushed as a page
+    /// of Settings (owner, 19 December).
     private func openLocationScreenFromSettings(in app: XCUIApplication) {
         XCTAssertTrue(app.buttons["settingsGear"].waitForExistence(timeout: 5))
         app.buttons["settingsGear"].tap()
@@ -1142,9 +1143,11 @@ final class TimeItUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Set Location"].waitForExistence(timeout: 5))
     }
 
-    /// Leaves the Location screen through its close button.
+    /// Leaves the Location page of Settings through the back arrow. The page
+    /// has no ✕: that belongs to the sheet opened from the main screen.
     private func closeLocationScreen(in app: XCUIApplication) {
-        app.buttons["location.close"].tap()
+        XCTAssertFalse(app.buttons["location.close"].exists, "the page inside Settings has no ✕")
+        app.navigationBars["Location"].buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
     }
 
