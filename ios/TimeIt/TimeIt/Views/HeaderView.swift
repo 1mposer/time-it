@@ -46,6 +46,9 @@ struct HeaderView: View {
     /// from hidden copies (see `locationLine`).
     @State private var limitedNameHeight: CGFloat = 0
     @State private var freeNameHeight: CGFloat = 0
+    /// The full width the top line is offered, read from an empty
+    /// zero-height row just above it (see `body`).
+    @State private var offeredNameLineWidth: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The name, the arrow and the gap between them scale with Dynamic Type
     /// like the old `scaledFont(size: 11)` did (caption2 is the text style
@@ -104,9 +107,13 @@ struct HeaderView: View {
 
     /// The top line: the location's name, cut after two lines with a tail
     /// ellipsis. A tap on a cut name shows it in full for 5 seconds (or until
-    /// the next tap); a name that fits ignores taps. Whether it is cut is
-    /// measured: two hidden copies of the same text, one held to the limit
-    /// and one free, differ in height exactly when the limit hides something.
+    /// the next tap); a name that fits opens the Location screen on the
+    /// first tap when the header has that action (and ignores taps when it
+    /// has none). Whether it is cut is measured: two hidden copies of the
+    /// name, one held to the limit and one free, differ in height exactly
+    /// when the limit hides something. The copies are laid out at the width
+    /// the line is offered (`offeredNameLineWidth`), not at the width the
+    /// shown text ends up with, which is only as wide as its longest line.
     private var locationLine: some View {
         let shownName = (locationName ?? "No location").uppercased()
         // The arrow is part of the name's text. The two hidden measuring
@@ -123,10 +130,12 @@ struct HeaderView: View {
             .background {
                 ZStack {
                     locationText(shownName, showsArrow: hasOpenAction, lineLimit: Self.locationNameLineLimit)
+                        .frame(width: measuringWidth)
                         .readHeight { limitedHeight in
                             limitedNameHeight = limitedHeight
                         }
                     locationText(shownName, showsArrow: hasOpenAction, lineLimit: nil)
+                        .frame(width: measuringWidth)
                         .readHeight { freeHeight in
                             freeNameHeight = freeHeight
                         }
@@ -147,6 +156,12 @@ struct HeaderView: View {
             .accessibilityLabel(shownName)
             .accessibilityIdentifier("headerLocation")
             .modifier(OpensLocationTrait(onOpenLocation: onLocationNameTap))
+    }
+
+    /// The width the measuring copies get: the full width the line is
+    /// offered, or nil (the shown text's own width) until it is measured.
+    private var measuringWidth: CGFloat? {
+        offeredNameLineWidth > 0 ? offeredNameLineWidth : nil
     }
 
     /// True when the line limit is hiding part of the name right now.
@@ -211,6 +226,15 @@ struct HeaderView: View {
     var body: some View {
         ZStack(alignment: .topTrailing) {
             VStack(spacing: 0) {
+                // Empty and zero tall, so nothing moves; it only reports the
+                // width the name line is offered, for the measuring copies.
+                Color.clear
+                    .frame(height: 0)
+                    .readWidth { offeredWidth in
+                        offeredNameLineWidth = offeredWidth
+                    }
+                    .accessibilityHidden(true)
+
                 locationLine
 
                 if showsWeather {
@@ -347,6 +371,17 @@ private struct OpensLocationTrait: ViewModifier {
 }
 
 private extension View {
+    /// Reports this view's width as it is laid out.
+    func readWidth(_ report: @escaping (CGFloat) -> Void) -> some View {
+        background {
+            GeometryReader { proxy in
+                Color.clear
+                    .onAppear { report(proxy.size.width) }
+                    .onChange(of: proxy.size.width) { _, newWidth in report(newWidth) }
+            }
+        }
+    }
+
     /// Reports this view's height as it is laid out.
     func readHeight(_ report: @escaping (CGFloat) -> Void) -> some View {
         background {
