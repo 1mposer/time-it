@@ -1,0 +1,31 @@
+id: PR-088
+title: Gold rating when every reading is in range, and a second look at how the score and the rating are given
+type: Enhancement
+priority: High
+status: Backlog
+triaged: no
+area: Server
+owner: Yaas
+effort: L
+reported: 2026-12-19
+found_in: 1.0 (14)
+fixed_in: null
+issue: null
+source:
+  - Owner, 2026-12-19: "add to the product backlog as high; have a gold rating for the weather when it is all exactly in range. maybe also revisit how the score and rating are given"
+summary: |
+  The owner wants a "gold" rating, above Perfect, for weather where everything is exactly in range. He also wants to look again at how the day score and the rating are worked out.
+  Today there are two ratings, Perfect and Good. The day score (1 to 100) is a separate number and never changes the rating.
+proposal: |
+  Not decided. Open points for the owner when the item is picked up:
+  - What "all exactly in range" means: every hour of the day inside every limit, or every reading near the middle of its range (a high score), or both.
+  - Whether gold comes from the score. Today the score must not feed the rating (ADR-0011), so that rule would need a new ruling.
+  - How gold shows on the card, the timeline, the daily report and the alerts.
+  Known limit: the app now shows a rating it does not know as "no window". So the app update must reach users before the server sends a new rating.
+acceptance: |
+  - to be written when the item is picked up
+decision_needed: null
+links:
+  - docs/adr/0011-day-score.md
+  - docs/adr/0004-day-bucketed-rating-wire-shape.md
+  - docs/post-release/items/PR-010-score-beside-verdict.yaml

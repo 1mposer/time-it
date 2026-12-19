@@ -85,3 +85,4 @@ PR-084,"Floating ""+"" button at the bottom right, with Refresh and the notifica
 PR-085,The bell's closing animation breaks off at the end,Scheduled,High,done,Bug,Dashboard,Yaas,S,2026-12-17,1.0 (14),,
 PR-086,Launch animation as a small video,Backlog,Low,not done,Enhancement,Opening,Yaas,M,2026-12-18,1.0 (14),,
 PR-087,Variable library with light and dark modes for the design file,Backlog,Low,not done,Enhancement,Docs,Yaas,M,2026-12-18,1.0 (14),,
+PR-088,"Gold rating when every reading is in range, and a second look at how the score and the rating are given",Backlog,High,not done,Enhancement,Server,Yaas,L,2026-12-19,1.0 (14),,
