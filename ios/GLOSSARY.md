@@ -22,7 +22,7 @@ One-time cleanup on load for installs that predate the template removal: a **dor
 **Dormant card** *(shipped 2026-09-01 — replaces the showcase card, legacy edge only)*
 The dashboard rendering of a **dormant** Activity (`window == nil` — stored, visible, never evaluated, excluded from every request body and device snapshot): icon + label + "Set your range →" into the editor. After the launch purge this state is only reachable by legacy from-scratch dormant rows — the wizard always saves a ranged Activity.
 
-**Ghost add-card** *(REMOVED 2026-12-18 — historical term)*
+**Ghost add-card** *(removed — historical term)*
 Was: the "+" card at the end of the dashboard. It opened the wizard directly. The floating "+" button replaces it.
 
 **Live card / Activity card** *(shipped — main look since 2026-09-01; spec 14 anatomy 2026-08-14)*
