@@ -37,9 +37,9 @@ final class FloatingPlusRestTrackerTests: XCTestCase {
         XCTAssertFalse(tracker.isAtRestOpen)
     }
 
-    /// The fault seen on the slow recording: close, then open again before
-    /// the close has ended. The old close's completion arrives while the new
-    /// opening still runs and must not turn the discs to glass.
+    /// Close, then open again before the close has ended: the close's
+    /// completion arrives late, while the new opening still runs, and must
+    /// not turn the discs to glass.
     func testALateCompletionOfAnOlderCloseDuringANewOpeningIsIgnored() {
         var tracker = FloatingPlusRestTracker()
         let firstOpening = tracker.motionStarted()
