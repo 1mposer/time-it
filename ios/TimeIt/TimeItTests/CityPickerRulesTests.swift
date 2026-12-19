@@ -227,6 +227,32 @@ final class CityPickerRulesTests: XCTestCase {
         XCTAssertFalse(names.contains("   "))
     }
 
+    func testACountryNameIsStoredWithoutTheSpacesAroundIt() {
+        let names = CityPickerRules.countryNames(forLanguages: ["xx"]) { _, regionCode in
+            regionCode == "FR" ? "  Frankland \n" : nil
+        }
+        XCTAssertEqual(names, ["Frankland"])
+        XCTAssertFalse(names.contains("  Frankland \n"))
+    }
+
+    func testAPhoneAlreadySetToEnglishIsAskedForEnglishOnce() {
+        var asked: [String] = []
+        _ = CityPickerRules.countryNames(forLanguages: ["en"]) { language, regionCode in
+            if regionCode == "FR" { asked.append(language) }
+            return nil
+        }
+        XCTAssertEqual(asked, ["en"], "English is added only when the phone's list lacks it")
+    }
+
+    func testALanguageListedTwiceIsAskedOnce() {
+        var asked: [String] = []
+        _ = CityPickerRules.countryNames(forLanguages: ["xx", "xx"]) { language, regionCode in
+            if regionCode == "FR" { asked.append(language) }
+            return nil
+        }
+        XCTAssertEqual(asked, ["xx", "en"])
+    }
+
     func testTheNameProviderIsAskedOnceForEachLanguageAndRegion() {
         var asked: [String] = []
         _ = CityPickerRules.countryNames(forLanguages: ["xx"]) { language, regionCode in

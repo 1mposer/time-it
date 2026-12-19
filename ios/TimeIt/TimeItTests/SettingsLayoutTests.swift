@@ -164,6 +164,21 @@ final class SettingsNavigationTests: XCTestCase {
         XCTAssertFalse(SettingsNavigation.leftTheLocationPage(pagesBefore: [], pagesAfter: [.location]))
     }
 
+    func testPoppingTheLocationPageFromUnderAnotherPageLeavesIt() {
+        XCTAssertTrue(SettingsNavigation.leftTheLocationPage(pagesBefore: [.location, .notifications],
+                                                             pagesAfter: [.notifications]))
+    }
+
+    func testPoppingTheLocationPageFromTheTopOfALongerStackLeavesIt() {
+        XCTAssertTrue(SettingsNavigation.leftTheLocationPage(pagesBefore: [.notifications, .location],
+                                                             pagesAfter: [.notifications]))
+    }
+
+    func testAStackThatStillHoldsTheLocationPageAtAnotherPlaceHasNotLeftIt() {
+        XCTAssertFalse(SettingsNavigation.leftTheLocationPage(pagesBefore: [.location],
+                                                              pagesAfter: [.location, .notifications]))
+    }
+
     func testLeavingAnotherPageIsNoLeaveOfTheLocationPage() {
         XCTAssertFalse(SettingsNavigation.leftTheLocationPage(pagesBefore: [.notifications], pagesAfter: []))
     }

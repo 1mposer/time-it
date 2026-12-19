@@ -168,6 +168,26 @@ final class DashboardLocationStatusTests: XCTestCase {
         XCTAssertEqual(viewModel.locationStatus.summary(homeName: nil).value, "Current location")
     }
 
+    func testAMoveToANewTownAfterAnEndedLookupIsFindingUntilTheNewTownAnswers() async {
+        let lookup = FakePlaceNameLookup()
+        lookup.answer = .failure(FakePlaceNameLookup.Failure())
+        let rig = makeRig(location: dubai, lookup: lookup)
+        await waitUntil { lookup.finishedCallCount == 1 }
+        await waitUntil { !rig.viewModel.locationStatus.isFindingCurrentLocation }
+
+        // About 110 km away: a new rounded position, so a second lookup runs.
+        lookup.answer = .success("Springfield")
+        lookup.holdsAnswers = true
+        rig.provider.location = CLLocation(latitude: 24.45, longitude: 54.38)
+
+        await waitUntil { lookup.calls.count == 2 }
+        XCTAssertTrue(rig.viewModel.locationStatus.isFindingCurrentLocation, "the new town's lookup is running")
+        XCTAssertEqual(rig.viewModel.locationStatus.summary(homeName: nil).value, "Finding…")
+
+        lookup.releaseHeldAnswers()
+        await waitUntil { rig.viewModel.locationStatus.summary(homeName: nil).value == "Springfield" }
+    }
+
     func testASmallMoveAfterAFailedLookupStaysCurrentLocationNotFinding() async {
         let lookup = FakePlaceNameLookup()
         lookup.answer = .failure(FakePlaceNameLookup.Failure())

@@ -125,6 +125,25 @@ final class RefreshLimiterTests: XCTestCase {
         XCTAssertTrue(limiter.allowsServerCall(from: .pull), "a pull still calls: it is not limited by the button's count")
     }
 
+    /// Pulls that call inside an open window, between the two button calls:
+    /// if a pull counted toward the button's two calls, the second press
+    /// would be refused.
+    func testPullsInsideAnOpenWindowDoNotUseUpTheButtonsSecondCall() {
+        let limiter = makeLimiter()
+        XCTAssertTrue(limiter.allowsServerCall(from: .button), "second 0: button call 1 opens the window")
+        advance(bySeconds: 61)
+        XCTAssertTrue(limiter.allowsServerCall(from: .pull), "second 61: a pull calls, the wait is over")
+        advance(bySeconds: 61)
+        XCTAssertTrue(limiter.allowsServerCall(from: .pull), "second 122: another pull calls")
+        advance(bySeconds: 61)
+        XCTAssertTrue(limiter.allowsServerCall(from: .button),
+                      "second 183, same window: button call 2 is still there after two pull calls")
+        advance(bySeconds: 61)
+        XCTAssertFalse(limiter.allowsServerCall(from: .button), "second 244: button press 3 makes no call")
+        XCTAssertTrue(limiter.allowsServerCall(from: .pull),
+                      "second 244: a pull still calls, 61 seconds after the last call")
+    }
+
     func testTheCallLimitAndTheWaitAreTheOwnersNumbers() {
         XCTAssertEqual(RefreshLimiter.buttonCallsPerWindow, 2)
         XCTAssertEqual(RefreshLimiter.buttonWindowSeconds, 3_600)

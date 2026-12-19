@@ -104,6 +104,13 @@ final class FindingCurrentLocationRuleTests: XCTestCase {
         XCTAssertTrue(isFinding(hasFix: true, townLookupIsRunning: false, townLookupHasEnded: false))
     }
 
+    func testALookupRunningAfterAnEarlierOneEndedIsFinding() {
+        // The phone moved to a new town: the first lookup has ended, and a
+        // second one now runs for the new position. The card says
+        // "Finding…" until it answers, not "Current location".
+        XCTAssertTrue(isFinding(hasFix: true, townLookupIsRunning: true, townLookupHasEnded: true))
+    }
+
     func testAFailedFixIsNotFinding() {
         XCTAssertFalse(isFinding(hasFix: false, locationFailed: true))
     }
