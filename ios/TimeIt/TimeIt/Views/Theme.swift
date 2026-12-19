@@ -176,8 +176,10 @@ enum Theme {
         /// faint light line just inside the card's top edge.
         static let cardInnerShadow = UIColor.dynamic(light: 0xffffff, dark: 0xffffff,
                                                      lightAlpha: 0, darkAlpha: 0.06)
-        /// Round glass buttons in dark: a raised #2C2C2E fill with a white
-        /// 22% stroke. Clear in light, where the system glass draws alone.
+        /// Round glass buttons in dark: a raised #2C2C2E fill. The white 22%
+        /// stroke edges the glass below iOS 26 (on iOS 26 the glass draws
+        /// its own edge) and the floating button's solid discs. Clear in
+        /// light, where the system glass draws alone.
         static let raisedControlFill = UIColor.dynamic(light: 0x2c2c2e, dark: 0x2c2c2e,
                                                        lightAlpha: 0, darkAlpha: 1)
         static let raisedControlStroke = UIColor.dynamic(light: 0xffffff, dark: 0xffffff,
