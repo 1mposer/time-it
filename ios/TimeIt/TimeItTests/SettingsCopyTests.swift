@@ -33,7 +33,7 @@ final class SettingsCopyTests: XCTestCase {
     func testPrivacyPolicyRowOpensThePublishedPolicy() {
         // Deliberate value pin: owner ruling 57
         XCTAssertEqual(SettingsCopy.privacyPolicyURL.absoluteString,
-                       "https://1mposer.github.io/time-it-site/privacy.html")
+                       "https://timeit.ae/privacy.html")
     }
 
     /// Owner ruling 29: the row and both alerts, word for word.
