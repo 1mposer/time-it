@@ -2,19 +2,21 @@ id: PR-075
 title: Show the town's name when the app uses the phone's location
 type: Enhancement
 priority: High
-status: In progress
+status: Done
 area: Location
 owner: Yaas
 effort: M
 reported: 2026-12-04
 found_in: 1.0 (13)
-fixed_in: null
+fixed_in: 1.0.1 (15), merged to main 2026-12-19
 issue: null
 source:
   - Owner note during the phone checks of build 13, 2026-12-03 ("now it says current location rather than my location"), and his decision of 2026-12-04 to add this to the list as high priority
   - Owner, 2026-12-14: second-update design approved with changes; code being built on branch lane/second-update (not merged)
   - 2026-12-14: code built on the local branch lane/second-update (ROADMAP item 26 holds the status); the privacy-policy line about the town lookup (the phone's position, rounded to about 1 km, goes to Apple) was approved and published the same day
   - Owner, 2026-12-14: "Yes, correct" to the built design; tap on the town name "Keep both. First tap shows the name, next tap opens Location" (see PR-001). Owner, 2026-12-18: version 1.0.1 ships as one update; the branch merges with the new look, on the owner's word (ROADMAP item 25)
+  - 2026-12-19: merged to main as 93f2c12 (version 1.0.1, build 15), on the owner's word. Owner ruling 2026-12-19: "Add the arrow. Keep the half-moon button." A small arrow shows after a town name that is shown in full; it shows when a tap on the name opens the Location screen.
+  - 2026-12-19: "Delete my data" also erases the town name the app saved for the phone's own position.
 summary: |
   When the app uses the phone's own location, the top of the main screen reads "CURRENT LOCATION". A place name appears only when a city is picked by hand. The owner expected to see his town's name.
 proposal: |

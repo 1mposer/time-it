@@ -2,14 +2,14 @@ id: PR-076
 title: Settings screen — tidy the layout
 type: Polish
 priority: High
-status: In progress
+status: Done
 triaged: yes
 area: Settings
 owner: Yaas
 effort: M
 reported: 2026-12-04
 found_in: 1.0 (13)
-fixed_in: null
+fixed_in: 1.0.1 (15), merged to main 2026-12-19
 issue: null
 source:
   - Owner note while reviewing the light screens for the store, 2026-12-04 ("The settings view is a mess but this is for the product backlog. document it.")
@@ -21,6 +21,7 @@ source:
   - 2026-12-14 (evening): the approved Settings design is on the Screens pages (FIGMA.md §16); code pending
   - Owner, 2026-12-14 (evening): "yes, go." to starting the code for the new look (colours, Settings, Location screen, main-screen buttons) on a branch on top of the second update; work was set up on a branch on 2026-12-14 and stopped before any code was written; it resumes after he approves the screens in the design file (ROADMAP item 29)
   - Owner, 2026-12-18: version 1.0.1 ships as one update with the new look. The Settings screen is the second part of the build order (ROADMAP item 29)
+  - 2026-12-19: merged to main as 93f2c12 (version 1.0.1, build 15), on the owner's word. The Settings screen is one page with cards and sub-pages: Notifications, Wind speed, Feedback, Location Policy, Credits. The Privacy Policy row opens https://timeit.ae/privacy.html. "Delete my data" sits on the first page of Settings, as the last card at the bottom.
 summary: |
   The owner finds the Settings screen messy. He did not say which parts; the screen today stacks Home location, Notifications with its explanation line, Units, Appearance and About (version, the two feedback rows, the weather credit, Privacy Policy, the location note and "Delete my data").
 proposal: |

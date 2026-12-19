@@ -2,13 +2,13 @@ id: PR-074
 title: Rename an Activity from its detail page
 type: Enhancement
 priority: Critical
-status: In progress
+status: Done
 area: Detail
 owner: Yaas
 effort: M
 reported: 2026-12-03
 found_in: 1.0 (13)
-fixed_in: null
+fixed_in: 1.0.1 (15), merged to main 2026-12-19
 issue: null
 source:
   - Owner note during the phone checks of build 13, 2026-12-03 ("make it so i can rename the activity from the detailed activity page")
@@ -16,6 +16,7 @@ source:
   - 2026-12-14: code built on the local branch lane/second-update (ROADMAP item 26 holds the status); awaiting the owner's check of the built screens
   - Owner, 2026-12-14: "Yes, correct" to the built design
   - Owner, 2026-12-18: version 1.0.1 ships as one update (first update, second update, new look, under a new build number). The branch merges with the new look, on the owner's word (ROADMAP item 25)
+  - 2026-12-19: merged to main as 93f2c12 (version 1.0.1, build 15), on the owner's word, as part of the second update that the new look was built on. Not uploaded to App Store Connect yet.
 summary: |
   An Activity's name cannot be changed from its detail page. The owner wanted to rename one there while testing and could not.
 proposal: |

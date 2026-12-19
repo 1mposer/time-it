@@ -8,7 +8,7 @@ Time it scores the activity from 1 to 100. A 1 of rating is a day where all of t
 
 The app was made to feel native to the iPhone environment and is only available on iPhone devices. **Find it in the app store.**
 
-The privacy policy and support pages are at <https://1mposer.github.io/time-it-site/>.
+The privacy policy and support pages are at <https://timeit.ae/>.
 
 ## Expanded description
 

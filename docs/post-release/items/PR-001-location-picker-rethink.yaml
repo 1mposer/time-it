@@ -2,14 +2,14 @@ id: PR-001
 title: Location picker never tells you where you are set or what to do
 type: Enhancement
 priority: High
-status: In progress
+status: Done
 triaged: yes
 area: Location
 owner: Yaas
 effort: M
 reported: 2026-11-12
 found_in: 1.0 (10)
-fixed_in: null
+fixed_in: 1.0.1 (15), merged to main 2026-12-19
 issue: https://github.com/1mposer/time-it/issues/38
 source:
   - owner, 2026-11-12 ("has always confused me")
@@ -23,6 +23,7 @@ source:
   - Owner, 2026-12-14 (late afternoon), the status row, change asked again: "where it says \"home\" \"Location\". remove those from the pill and make it a small grayed title to inform about the container underneath. Allign part of the information \"Dubai\", \"restricted\", \"finding\"  to the container." Being redrawn: the word leaves the card and becomes a small grey title above it; the value sits left-aligned inside the card after the icon. Then his check (FIGMA.md §16 holds the gate state)
   - Owner, 2026-12-14 (16:55 UAE): Location card "Yes, correct", with the note "if these are native iOS sf symbols, then yes i approve. if not, they need to be." Design approved with that condition. The condition is met: a check of the screens on the Screens pages the same evening found every icon to be an SF Symbol (status bar, switches, rating dots and bars are system or data shapes, not icons); code pending
   - Owner, 2026-12-14 (evening): "yes, go." to starting the code for the new look (colours, Settings, Location screen, main-screen buttons) on a branch on top of the second update; work was set up on a branch on 2026-12-14 and stopped before any code was written; it resumes after he approves the screens in the design file (ROADMAP item 29)
+  - 2026-12-19: merged to main as 93f2c12 (version 1.0.1, build 15), on the owner's word ("Yes, merge and push"). Owner ruling 2026-12-19, Location screen: "Page inside Settings". Opened from the Home row of Settings it is a page with a back arrow; from the main screen's top line it is a sheet with a close button. Not uploaded to App Store Connect yet.
 summary: |
   The owner never knows where the app's location is set (current fix, a picked city,
   or nothing) or whether they need to act. Settings' Home row, "Use current location",

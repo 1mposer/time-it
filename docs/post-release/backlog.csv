@@ -1,5 +1,5 @@
 ID,Title,Status,Priority,Triaged,Type,Area,Owner,Effort,Reported,Found in,Fixed in,Issue
-PR-001,Location picker never tells you where you are set or what to do,In progress,High,done,Enhancement,Location,Yaas,M,2026-11-12,1.0 (10),,https://github.com/1mposer/time-it/issues/38
+PR-001,Location picker never tells you where you are set or what to do,Done,High,done,Enhancement,Location,Yaas,M,2026-11-12,1.0 (10),"1.0.1 (15), merged to main 2026-12-19",https://github.com/1mposer/time-it/issues/38
 PR-002,Temperature unit (°F) as a Settings row,Backlog,Medium,not done,Enhancement,Settings,Yaas,M,2026-11-12,1.0 (10),,https://github.com/1mposer/time-it/issues/39
 PR-003,Detail for a day whose window has passed shows nothing useful,Done,High,done,Decision,Detail,Yaas,M,2026-11-12,1.0 (10),1.0 (11),
 PR-004,Metrics step — the grid reflows under the finger when a tile opens its slider,Needs decision,Medium,not done,Polish,Wizard,Yaas,S,2026-11-12,1.0 (10),,https://github.com/1mposer/time-it/issues/40
@@ -71,18 +71,18 @@ PR-070,"Upgrade Railway to Pro and turn on database backups, set for 25 December
 PR-071,Shorten the install id in the server's stale-token warning to 8 characters like the other send-error lines,Done,Low,done,Polish,Server,Yaas,S,2026-12-03,1.0 (12),server 2026-12-14,
 PR-072,Activity report screen — green on green is hard to read,In progress,Medium,not done,Polish,Detail,Yaas,M,2026-12-03,1.0 (13),,
 PR-073,"Wizard ""Pick what to watch"" — the green on the tiles is not working",Backlog,Medium,not done,Polish,Wizard,Yaas,M,2026-12-03,1.0 (13),,
-PR-074,Rename an Activity from its detail page,In progress,Critical,not done,Enhancement,Detail,Yaas,M,2026-12-03,1.0 (13),,
-PR-075,Show the town's name when the app uses the phone's location,In progress,High,not done,Enhancement,Location,Yaas,M,2026-12-04,1.0 (13),,
-PR-076,Settings screen — tidy the layout,In progress,High,done,Polish,Settings,Yaas,M,2026-12-04,1.0 (13),,
+PR-074,Rename an Activity from its detail page,Done,Critical,not done,Enhancement,Detail,Yaas,M,2026-12-03,1.0 (13),"1.0.1 (15), merged to main 2026-12-19",
+PR-075,Show the town's name when the app uses the phone's location,Done,High,not done,Enhancement,Location,Yaas,M,2026-12-04,1.0 (13),"1.0.1 (15), merged to main 2026-12-19",
+PR-076,Settings screen — tidy the layout,Done,High,done,Polish,Settings,Yaas,M,2026-12-04,1.0 (13),"1.0.1 (15), merged to main 2026-12-19",
 PR-077,The same Perfect window is announced up to three times (alert and daily digest overlap),Done,High,done,Decision,Notifications,Yaas,M,2026-12-05,1.0 (13),server 2026-12-09,
 PR-078,One main-screen test can crash the unit test run (its stand-in server is not safe for two requests at once),Backlog,Low,not done,Bug,Build,Yaas,S,2026-12-05,1.0 (13),,
 PR-079,A phone that has just turned notifications on can get two alerts at once,Done,Low,done,Enhancement,Notifications,Yaas,S,2026-12-05,1.0 (13),server 2026-12-14,
 PR-080,Finish the Daily Report wording in the two places people still see the word digest,In progress,High,not done,Polish,Notifications,Yaas,S,2026-12-11,1.0 (13),,
-PR-081,Pure dark look: no green anywhere in the app,In progress,Critical,done,Enhancement,Dashboard,Yaas,L,2026-12-14,1.0 (13),,
-PR-082,Main screen buttons share one glass style,Backlog,Medium,done,Polish,Dashboard,Yaas,S,2026-12-14,1.0 (13),,
+PR-081,Pure dark look: no green anywhere in the app,Done,Critical,done,Enhancement,Dashboard,Yaas,L,2026-12-14,1.0 (13),"1.0.1 (15), merged to main 2026-12-19",
+PR-082,Main screen buttons share one glass style,Done,Medium,done,Polish,Dashboard,Yaas,S,2026-12-14,1.0 (13),"1.0.1 (15), merged to main 2026-12-19",
 PR-083,The Figma file is stale: prune it and bring every page up to the app as of version 1.0.1,Scheduled,Medium,done,Polish,Docs,Yaas,L,2026-12-14,1.0 (13),,
-PR-084,"Floating ""+"" button at the bottom right, with Refresh and the notifications bell inside it",In progress,High,done,Enhancement,Dashboard,Yaas,L,2026-12-17,1.0 (14),,
-PR-085,The bell's closing animation breaks off at the end,Scheduled,High,done,Bug,Dashboard,Yaas,S,2026-12-17,1.0 (14),,
+PR-084,"Floating ""+"" button at the bottom right, with Refresh and the notifications bell inside it",Done,High,done,Enhancement,Dashboard,Yaas,L,2026-12-17,1.0 (14),"1.0.1 (15), merged to main 2026-12-19",
+PR-085,The bell's closing animation breaks off at the end,Done,High,done,Bug,Dashboard,Yaas,S,2026-12-17,1.0 (14),"1.0.1 (15), merged to main 2026-12-19",
 PR-086,Launch animation as a small video,Backlog,Low,not done,Enhancement,Opening,Yaas,M,2026-12-18,1.0 (14),,
 PR-087,Variable library with light and dark modes for the design file,Backlog,Low,not done,Enhancement,Docs,Yaas,M,2026-12-18,1.0 (14),,
 PR-088,"Gold rating when every reading is in range, and a second look at how the score and the rating are given",Backlog,High,not done,Enhancement,Server,Yaas,L,2026-12-19,1.0 (14),,

@@ -2,14 +2,14 @@ id: PR-081
 title: Pure dark look: no green anywhere in the app
 type: Enhancement
 priority: Critical
-status: In progress
+status: Done
 triaged: yes
 area: Dashboard
 owner: Yaas
 effort: L
 reported: 2026-12-14
 found_in: 1.0 (13)
-fixed_in: null
+fixed_in: 1.0.1 (15), merged to main 2026-12-19
 issue: null
 source:
   - Owner, 2026-12-14: "I do not like the green that is used anywhere in the app, on figma/mess around page at the bottom, I have copied and pasted an old design we had where it was dark mode with no green (including the activity creation screen). This will need its own session after v1.0.1 is merged with main."
@@ -23,6 +23,7 @@ source:
   - Owner, 2026-12-14 (16:55 UAE): the last two checks. Quieter blue in the dark Activity creation screens: "Yes, quiet enough". Weaker light behind the Activity page's cards: "Yes, correct". The set was then placed on the two Screens pages (FIGMA.md §16 holds the addresses)
   - Owner, 2026-12-18: "yes, i want to release 1.0.1 with the new look". Version 1.0.1 ships as one update (the first update's fixes, the second update and the new look) under a new build number
   - Owner, 2026-12-18, asked whether code could start: "no, you begin when I see all the screens in figma and approve." The screens to build are gathered on a new page of the main design file (FIGMA.md §17)
+  - 2026-12-19: merged to main as 93f2c12 (version 1.0.1, build 15), on the owner's word ("Yes, merge and push"). Ships in 1.0.1 with the new look. Not uploaded to App Store Connect yet.
 summary: |
   The owner does not like the green used across the app. He pasted an older dark design with no green (including the Activity creation screen) at the bottom of the "Mess around" page of the design file.
 proposal: |

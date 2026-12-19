@@ -2,14 +2,14 @@ id: PR-082
 title: Main screen buttons share one glass style
 type: Polish
 priority: Medium
-status: Backlog
+status: Done
 triaged: yes
 area: Dashboard
 owner: Yaas
 effort: S
 reported: 2026-12-14
 found_in: 1.0 (13)
-fixed_in: null
+fixed_in: 1.0.1 (15), merged to main 2026-12-19
 issue: null
 source:
   - Owner, 2026-12-14: "on the dark and dark mode view, the add button and the information button are different. The information button, and all buttons, should share the liquid glass theme like the add button."
@@ -20,6 +20,7 @@ source:
   - 2026-12-14 (evening): the approved buttons are part of the screens on the Screens pages (FIGMA.md §16); design approved, code pending
   - Owner, 2026-12-14 (evening): "yes, go." to starting the code for the new look (colours, Settings, Location screen, main-screen buttons) on a branch on top of the second update; work was set up on a branch on 2026-12-14 and stopped before any code was written; it resumes after he approves the screens in the design file (ROADMAP item 29)
   - Owner, 2026-12-18: version 1.0.1 ships the floating "+" button in place of the add button under the cards (PR-084). The floating button replaces the add control it covered; the one-glass-style rule still holds for every round button, the floating one included
+  - 2026-12-19: merged to main as 93f2c12 (version 1.0.1, build 15), on the owner's word. The round buttons share one glass style, the floating "+" button included. Not uploaded to App Store Connect yet.
 summary: |
   On the main screen the round buttons do not look alike. The owner wants every button to share the liquid glass look of the add button.
 proposal: |

@@ -2,14 +2,14 @@ id: PR-084
 title: Floating "+" button at the bottom right, with Refresh and the notifications bell inside it
 type: Enhancement
 priority: High
-status: In progress
+status: Done
 triaged: yes
 area: Dashboard
 owner: Yaas
 effort: L
 reported: 2026-12-17
 found_in: 1.0 (14)
-fixed_in: null
+fixed_in: 1.0.1 (15), merged to main 2026-12-19
 issue: null
 source:
   - Owner, 2026-12-17, point 4 of his list for this update: "4. Floating "+" button (see my screenshot): move "+" from under the cards to the bottom right, in thumb reach. * Collapsed: only the big "+", same as today's. * Expanded: two more buttons appear. * Refresh replaces the "Updated <time>" text at the bottom right. Every press gives a haptic. After 2 presses, later presses give the haptic but make no API call. The count resets every 60 minutes. * Notifications bell, moved here from the dashboard. * Move the Activity cards up into the bell's old spot to close the gap under the hero section. * Gate: I approve where the cards end up before it's built."
@@ -17,6 +17,7 @@ source:
   - Owner, 2026-12-18: design approved. Version 1.0.1 ships the floating "+" button in place of the add button under the cards. Code starts only after he has seen and approved all the screens in the design file (ROADMAP item 29)
   - Owner, 2026-12-18, rulings on the approved design: (1) the floating "+" at the bottom right replaces the add control under the cards, the "Updated <time>" text and the bell above the cards. (2) Layout from the owner's own sketch: when it opens, the "+" moves up and two small buttons appear below it, the bell and then Refresh at the bottom. With notifications on, only Refresh appears. (3) A tap opens it. A tap on "+" while open adds an Activity. No long press. (4) Sizes: "+" 56 points, small buttons 44 points, 16 points from the right edge (the sizes approved on 2026-12-14; his sketch sizes were rejected). (5) All three icons are blue, Refresh included. (6) The first card starts 24 points below the header. (7) The open button may cover a part of a card (accepted). (8) The bell opens Settings directly. The small prompt card with its sentence is removed. "Don't show again" is removed, and users who chose it in the past see the bell again inside the open button. (9) Refresh: a haptic on every press; at most 2 calls to the server per 60 minutes from the button, counted from the first press; later presses give the haptic only. A pull on the list does not count for that limit, and gives a haptic too. (10) A wait of 60 seconds: after a call to the server from Refresh or from a pull, another press or pull inside 60 seconds gives the haptic but makes no call
   - 2026-12-17 (Mac session): build 14 already shows a labelled "+ Add Activity" pill at the bottom of the main screen and "Updated <time>" at the bottom right
+  - 2026-12-19: merged to main as 93f2c12 (version 1.0.1, build 15), on the owner's word. Owner ruling 2026-12-19: "Glass when at rest" for the small buttons (bell and Refresh). Not uploaded to App Store Connect yet.
 summary: |
   The add control sits under the cards, out of thumb reach. The owner wants one round "+" button at the bottom right of the main screen. Pressed, it opens two more buttons: Refresh and the notifications bell. The bell leaves the dashboard, and the Activity cards move up into its old spot.
 proposal: |

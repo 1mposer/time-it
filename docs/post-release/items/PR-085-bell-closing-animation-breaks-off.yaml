@@ -2,18 +2,19 @@ id: PR-085
 title: The bell's closing animation breaks off at the end
 type: Bug
 priority: High
-status: Scheduled
+status: Done
 triaged: yes
 area: Dashboard
 owner: Yaas
 effort: S
 reported: 2026-12-17
 found_in: 1.0 (14)
-fixed_in: null
+fixed_in: 1.0.1 (15), merged to main 2026-12-19
 issue: null
 source:
   - Owner, 2026-12-17, point 3 of his list for this update: "3. Bell fix (Mac): the end of the bell's closing animation breaks off. Fix it, then verify the bell is hidden when notifications are on."
   - Owner, 2026-12-18, ruling 8 of the floating "+" design (PR-084): the small prompt card is removed. This item becomes a check during the floating button build, not a separate repair. Keep it open until that check is done
+  - 2026-12-19: merged to main as 93f2c12 (version 1.0.1, build 15). The old bell above the cards is removed, so the closing animation's flaw is gone. Not uploaded to App Store Connect yet.
 summary: |
   When the notifications bell closes, the end of its animation breaks off.
 proposal: |
