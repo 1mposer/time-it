@@ -110,7 +110,6 @@ final class DataEraseFlowTests: XCTestCase {
         keychain = FakeKeychain()
         api = FakeDevicesAPI()
         location = FakeLocationProvider()
-        townNames = CurrentTownNameResolver(lookup: FakePlaceNameLookup(), defaults: defaults)
         registerCalls = 0
         unregisterCalls = 0
         cancellables = []
@@ -195,6 +194,11 @@ final class DataEraseFlowTests: XCTestCase {
         preferences.hasSeenOpening = true
         passedDays.dismissOverlay(activityId: "cycling", date: "2026-06-19")
         // The phone's own town, saved the way the app saves it: one lookup.
+        // A new resolver for every seed: a test that resets the suite and
+        // seeds again must not reuse one whose memory already knows the town
+        // (it would answer from memory and save nothing). `makeFlow` hands
+        // the flow this same resolver.
+        townNames = CurrentTownNameResolver(lookup: FakePlaceNameLookup(), defaults: defaults)
         let seededTownName = await townNames.townName(latitude: 25.2048, longitude: 55.2708)
         XCTAssertEqual(seededTownName, "Springfield", "fixture: the town was looked up and saved")
         let response = try JSONDecoder().decode(ForecastResponse.self,
