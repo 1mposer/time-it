@@ -45,6 +45,9 @@ final class DataEraseFlowTests: XCTestCase {
     private var keychain: FakeKeychain!
     private var api: FakeDevicesAPI!
     private var location: FakeLocationProvider!
+    /// The town-name resolver on the test's own defaults suite, so the key
+    /// it writes is in the store the erase must clear.
+    private var townNames: CurrentTownNameResolver!
     private var registerCalls = 0
     private var unregisterCalls = 0
     private var cancellables: Set<AnyCancellable> = []
@@ -62,6 +65,7 @@ final class DataEraseFlowTests: XCTestCase {
         PreferencesStore.collapsedCardsKey,
         PreferencesStore.exploreModeKey,
         PassedDayStore.storageKey,
+        CurrentTownNameResolver.storageKey,
         DeviceRegistration.enabledKey,
         DeviceRegistration.lastSentTokenKey,
         DeviceRegistration.lastUpsertAtKey,
@@ -106,6 +110,7 @@ final class DataEraseFlowTests: XCTestCase {
         keychain = FakeKeychain()
         api = FakeDevicesAPI()
         location = FakeLocationProvider()
+        townNames = CurrentTownNameResolver(lookup: FakePlaceNameLookup(), defaults: defaults)
         registerCalls = 0
         unregisterCalls = 0
         cancellables = []
@@ -188,6 +193,9 @@ final class DataEraseFlowTests: XCTestCase {
         preferences.pushCalloutResting = true
         preferences.hasSeenOpening = true
         passedDays.dismissOverlay(activityId: "cycling", date: "2026-06-19")
+        // The phone's own town, saved the way the app saves it: one lookup.
+        let seededTownName = await townNames.townName(latitude: 25.2048, longitude: 55.2708)
+        XCTAssertEqual(seededTownName, "Springfield", "fixture: the town was looked up and saved")
         let response = try JSONDecoder().decode(ForecastResponse.self,
                                                 from: Data(Fixtures.forecastResponseJSON(hourCount: 3).utf8))
         forecastCache.store(ForecastCacheEntry(key: "25.08,55.14", fetchedAt: nowDate,
