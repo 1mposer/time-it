@@ -120,16 +120,15 @@ final class PreferencesStore: ObservableObject {
         didSet { persist(lastResolvedLocation, key: Self.lastResolvedLocationKey) }
     }
 
-    /// "Don't show again" on the resting bell's long-press menu — the callout
-    /// and its bell are gone for good (enabling notifications hides both
-    /// without setting this). Installs that dismissed the old one-time callout
-    /// carry `true` and never see the bell (owner ruling 2026-11-11).
+    /// Retired (owner, 2026-12-18): the callout and its "Don't show again"
+    /// are gone and nothing reads this to hide the bell, which now lives in
+    /// the floating "+" and shows whenever notifications are off. The stored
+    /// value stays so existing installs and the erase flow keep their keys.
     @Published var pushCalloutDismissed: Bool {
         didSet { defaults.set(pushCalloutDismissed, forKey: Self.pushCalloutDismissedKey) }
     }
 
-    /// The callout's ✕ folds it to the bell (owner ruling 2026-11-11); a tap
-    /// on the bell reveals it again, every time.
+    /// Retired with the callout (owner, 2026-12-18); nothing reads it.
     @Published var pushCalloutResting: Bool {
         didSet { defaults.set(pushCalloutResting, forKey: Self.pushCalloutRestingKey) }
     }
@@ -234,7 +233,9 @@ final class PreferencesStore: ObservableObject {
     /// resolved location, the home the clock warning remembers (a copy of a
     /// home), and the per-Activity card state. Units, Appearance and the
     /// one-time UI markers are display settings and are kept. Each key is
-    /// removed from storage, not left holding an empty value.
+    /// removed from storage, not left holding an empty value. This is the
+    /// preferences' part of the erase only: the town name of the phone's own
+    /// position is erased by `CurrentTownNameResolver.eraseAll()`.
     func eraseUserData() {
         homeLocation = nil
         lastResolvedLocation = nil

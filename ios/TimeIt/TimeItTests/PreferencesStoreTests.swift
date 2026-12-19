@@ -71,7 +71,7 @@ final class PreferencesStoreTests: XCTestCase {
                        "the cache is the safety net for exactly this case — clearing home must not empty it")
     }
 
-    // MARK: the push callout
+    // MARK: the retired push callout keys
 
     func testPushCalloutDismissedDefaultsFalseAndPersists() {
         XCTAssertFalse(PreferencesStore(defaults: defaults).pushCalloutDismissed,
@@ -132,7 +132,7 @@ final class PreferencesStoreTests: XCTestCase {
         XCTAssertNil(PreferencesStore(defaults: defaults).appearance)
     }
 
-    // MARK: push callout — resting bell
+    // MARK: the retired resting-bell key
 
     func testPushCalloutRestingDefaultsFalseAndPersists() {
         let store = PreferencesStore(defaults: defaults)

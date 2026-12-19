@@ -88,10 +88,20 @@ final class ForecastCache {
 
     /// The stable fingerprint of an Activity's wire input (sorted keys — the
     /// thresholds dictionary would otherwise encode in any order).
+    ///
+    /// The label is left out on purpose: the server only echoes it, so a
+    /// rename changes no rating. Without this, a rename would look like an
+    /// edited Activity and cost a request; with it the cached rating is kept
+    /// and shown under the new name (`ForecastResponse.relabelled`).
     static func fingerprint(_ input: ActivityInput) -> String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
-        return (try? encoder.encode(input)).map { String(decoding: $0, as: UTF8.self) } ?? UUID().uuidString
+        let inputWithoutLabel = ActivityInput(id: input.id,
+                                              label: "",
+                                              displayMetrics: input.displayMetrics,
+                                              thresholds: input.thresholds,
+                                              window: input.window)
+        return (try? encoder.encode(inputWithoutLabel)).map { String(decoding: $0, as: UTF8.self) } ?? UUID().uuidString
     }
 
     /// The stored entry when it belongs to `key`, at any age.

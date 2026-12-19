@@ -1,8 +1,8 @@
 import XCTest
 @testable import TimeIt
 
-/// Build 10 POLISH item 2: the first Activity card rests at eye level — the
-/// line the first-launch Add Activity capsule sits on.
+/// The first-launch hero rests at eye level (build 10 POLISH item 2); the
+/// card list rests 24 below the header (owner, 18 December 2026).
 final class DashboardLayoutTests: XCTestCase {
     typealias L = DashboardLayout
 
@@ -16,11 +16,7 @@ final class DashboardLayoutTests: XCTestCase {
         XCTAssertEqual(L.firstLaunchHeroTop(headerBottom: 127, safeTop: safeTop), 72)
     }
 
-    func testTheFirstCardTopIsTheCapsuleTop() {
-        for headerBottom: CGFloat in [180, 205, 230] {
-            let cardTop = headerBottom + L.listTopInset(headerBottom: headerBottom, safeTop: safeTop, leadingHeight: 0)
-            XCTAssertEqual(cardTop, safeTop + L.eyeLevel, "header bottom \(headerBottom)")
-        }
+    func testTheFirstLaunchCapsuleSitsAtEyeLevel() {
         // The capsule's glass top, from the hero's own geometry.
         let emptyHeader: CGFloat = 127
         let capsuleTop = emptyHeader + L.firstLaunchListPadding
@@ -29,20 +25,15 @@ final class DashboardLayoutTests: XCTestCase {
         XCTAssertEqual(capsuleTop, safeTop + L.eyeLevel)
     }
 
-    func testTheCalloutSitsAboveTheCardInsideTheRoom() {
-        // A 44pt resting bell + 10 gap fits; the card still lands at eye level.
-        // (Header bottom 195: with eye level at 205 the room above the card
-        // is 72, enough for the 54 and the 14 minimum inset.)
-        let inset = L.listTopInset(headerBottom: 195, safeTop: safeTop, leadingHeight: 54)
-        XCTAssertEqual(195 + inset + 54, safeTop + L.eyeLevel)
+    func testTheCardListStartsTwentyFourBelowTheHeader() {
+        // Owner, 18 December 2026: the first card is 24 below the header, in
+        // light and dark, whatever the header's height (three town-name
+        // lengths change it). The one pin of this value.
+        XCTAssertEqual(Theme.Spacing.listBelowHeader, 24)
     }
 
-    func testATallHeaderNeverPushesTheListFurtherDown() {
+    func testATallHeaderNeverPushesTheFirstLaunchHeroFurtherDown() {
         // AX text: the header already ends past eye level.
-        XCTAssertEqual(L.listTopInset(headerBottom: 400, safeTop: safeTop, leadingHeight: 0),
-                       Theme.Spacing.listBelowHeader)
-        XCTAssertEqual(L.listTopInset(headerBottom: 205, safeTop: safeTop, leadingHeight: 200),
-                       Theme.Spacing.listBelowHeader, "a full callout taller than the room")
         XCTAssertEqual(L.firstLaunchHeroTop(headerBottom: 400, safeTop: safeTop), 0)
     }
 }

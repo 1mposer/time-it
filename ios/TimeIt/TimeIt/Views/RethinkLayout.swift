@@ -81,12 +81,14 @@ enum RethinkLayout {
         /// can never be taller than the card it covers.
         static let typeCap: DynamicTypeSize = .accessibility1
         static let minimumScale: CGFloat = 0.5
-        /// Raw tints — no Semantic token exists for dark glass (FIGMA note).
-        static let lightFill = Color.white.opacity(0.62)
-        static let darkFill = Color(red: 22 / 255, green: 24 / 255, blue: 23 / 255).opacity(0.62)
-        static let greyWash = Color(red: 142 / 255, green: 142 / 255, blue: 147 / 255).opacity(0.2)
-        static let lightRim = Color.white
-        static let darkRim = Color.white.opacity(0.22)
+        /// The overlay's glass tints, all read from `Theme`: the dark glass is
+        /// the card colour at 62%, and the dark rim is the raised-control
+        /// stroke (the same white 22%), so one token serves both.
+        static let lightFill = Theme.glassOverlayLightFill
+        static let darkFill = Theme.cardBackground.opacity(0.62)
+        static let greyWash = Theme.glassOverlayGreyWash
+        static let lightRim = Theme.glassOverlayLightRim
+        static let darkRim = Theme.raisedControlStroke
     }
 
     // MARK: Detail hero (frames 2 / 4 / 6)
@@ -157,5 +159,121 @@ enum RethinkLayout {
         static let nameColumn = Grid.x12
         static let lineFont: CGFloat = 11
         static let averageFont: CGFloat = 11
+    }
+}
+
+/// The hairline between two rows of a card, starting `leadingInset` from the
+/// card's left edge (under the row's words, not under its icon).
+struct RethinkRowDivider: View {
+    let leadingInset: CGFloat
+
+    var body: some View {
+        Rectangle()
+            .fill(Theme.divider)
+            .frame(height: Theme.cardHairlineWidth)
+            .padding(.leading, leadingInset)
+            .accessibilityHidden(true)
+    }
+}
+
+extension View {
+    /// Inside a card row: the 16-point side inset, a vertical padding and a
+    /// least height (12 and 52 unless a row says otherwise).
+    func rethinkRowPadding(verticalPadding: CGFloat = RethinkLayout.Grid.x3,
+                           minHeight: CGFloat = 52) -> some View {
+        padding(.horizontal, RethinkLayout.inset)
+            .padding(.vertical, verticalPadding)
+            .frame(minHeight: minHeight)
+    }
+
+    /// A card: the app's card colour in the 24-point superellipse, clipping
+    /// its content, with the shared light and edge (`cardLift`), its rows
+    /// kept inside the edge as the frames draw them (`RethinkPage.cardEdgeInset`).
+    /// The one card of Settings, the Location screen and Set Location.
+    func rethinkCard() -> some View {
+        modifier(RethinkCard())
+    }
+}
+
+/// The page frame shared by Settings, the Location screen and the city
+/// search: the space above the first element, and how far a card keeps its
+/// rows inside its edge.
+enum RethinkPage {
+    /// The first element's usual gap under the bar's round controls
+    /// (Settings' first card, in the frames).
+    static let usualGapBelowBarControls: CGFloat = RethinkLayout.Grid.x4
+
+    /// From iOS 26 the sheet's navigation bar reaches this far below its
+    /// round controls (measured on the iOS 26.5 simulator: 10.2), and the
+    /// page's content starts under the bar, not under the controls. Below
+    /// iOS 26 the bar ends with its controls.
+    static let barDepthBelowControlsFromIOS26: CGFloat = 10
+
+    /// The page's own space above its first element, so the element sits
+    /// `gapBelowBarControls` under the bar's controls (a frame value:
+    /// Settings 16, the Location screen 20, the city search 10).
+    static func topPadding(gapBelowBarControls: CGFloat, barReachesBelowItsControls: Bool) -> CGFloat {
+        guard barReachesBelowItsControls else { return gapBelowBarControls }
+        return max(0, gapBelowBarControls - barDepthBelowControlsFromIOS26)
+    }
+
+    /// The frames keep a card's rows inside its edge stroke, so the card is
+    /// that much taller above its first row and below its last: the 1-point
+    /// edge in dark, the 0.5-point hairline in light (`cardLift`).
+    static func cardEdgeInset(isDarkAppearance: Bool) -> CGFloat {
+        isDarkAppearance ? Theme.cardEdgeWidth : Theme.cardHairlineWidth
+    }
+}
+
+/// A scrolling page on the app's ground (with the weak background light),
+/// its first element `gapBelowBarControls` under the bar's round controls as
+/// the frames draw it. One frame for Settings, the Location screen and the
+/// city search.
+struct RethinkScrollPage<Content: View>: View {
+    private let gapBelowBarControls: CGFloat
+    private let spacing: CGFloat
+    private let content: Content
+
+    init(gapBelowBarControls: CGFloat = RethinkPage.usualGapBelowBarControls,
+         spacing: CGFloat = RethinkLayout.gap,
+         @ViewBuilder content: () -> Content) {
+        self.gapBelowBarControls = gapBelowBarControls
+        self.spacing = spacing
+        self.content = content()
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: spacing) {
+                content
+            }
+            .padding(.horizontal, RethinkLayout.margin)
+            .padding(.top, topPadding)
+            .padding(.bottom, RethinkLayout.margin)
+        }
+        .appGround()
+    }
+
+    /// From iOS 26 the bar reaches below its controls, so less of the page's
+    /// own space is needed (see `RethinkPage`).
+    private var topPadding: CGFloat {
+        if #available(iOS 26, *) {
+            return RethinkPage.topPadding(gapBelowBarControls: gapBelowBarControls,
+                                          barReachesBelowItsControls: true)
+        }
+        return RethinkPage.topPadding(gapBelowBarControls: gapBelowBarControls,
+                                      barReachesBelowItsControls: false)
+    }
+}
+
+private struct RethinkCard: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        content
+            .padding(.vertical, RethinkPage.cardEdgeInset(isDarkAppearance: colorScheme == .dark))
+            .background(Theme.cardBackground, in: RethinkLayout.shape())
+            .clipShape(RethinkLayout.shape())
+            .cardLift(cornerRadius: RethinkLayout.outerRadius)
     }
 }

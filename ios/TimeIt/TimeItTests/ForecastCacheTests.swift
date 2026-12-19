@@ -137,4 +137,23 @@ final class ForecastCacheTests: XCTestCase {
 
         XCTAssertNil(dashboardHandle.entry(for: "k"), "the in-memory copy goes with the file")
     }
+
+    // MARK: fingerprint
+
+    private func input(label: String, tempMax: Double = 30) -> ActivityInput {
+        ActivityInput(id: "a", label: label, displayMetrics: ["temp"],
+                      thresholds: ["temp": Threshold(min: 10, max: tempMax, required: true)],
+                      window: WindowSpec(startHour: 6, endHour: 9))
+    }
+
+    func testTwoActivitiesDifferingOnlyInTheirNameShareAFingerprint() {
+        XCTAssertEqual(ForecastCache.fingerprint(input(label: "Cycling")),
+                       ForecastCache.fingerprint(input(label: "Road bike")),
+                       "a rename changes no rating, so it must not look like an edited Activity")
+    }
+
+    func testAChangedThresholdChangesTheFingerprint() {
+        XCTAssertNotEqual(ForecastCache.fingerprint(input(label: "Cycling", tempMax: 30)),
+                          ForecastCache.fingerprint(input(label: "Cycling", tempMax: 28)))
+    }
 }

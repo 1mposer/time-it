@@ -45,6 +45,9 @@ final class DataEraseFlowTests: XCTestCase {
     private var keychain: FakeKeychain!
     private var api: FakeDevicesAPI!
     private var location: FakeLocationProvider!
+    /// The town-name resolver on the test's own defaults suite, so the key
+    /// it writes is in the store the erase must clear.
+    private var townNames: CurrentTownNameResolver!
     private var registerCalls = 0
     private var unregisterCalls = 0
     private var cancellables: Set<AnyCancellable> = []
@@ -62,6 +65,7 @@ final class DataEraseFlowTests: XCTestCase {
         PreferencesStore.collapsedCardsKey,
         PreferencesStore.exploreModeKey,
         PassedDayStore.storageKey,
+        CurrentTownNameResolver.storageKey,
         DeviceRegistration.enabledKey,
         DeviceRegistration.lastSentTokenKey,
         DeviceRegistration.lastUpsertAtKey,
@@ -76,8 +80,8 @@ final class DataEraseFlowTests: XCTestCase {
         XCTAssertEqual(reloadedPreferences.windSpeedUnit, .knots, "Units", file: file, line: line)
         XCTAssertEqual(reloadedPreferences.appearance, .dark, "Appearance", file: file, line: line)
         XCTAssertTrue(reloadedPreferences.pushCalloutDismissed, "callout dismissed marker", file: file, line: line)
-        // Whether the push callout is folded to its bell: a UI marker for
-        // the dashboard, not data about the person, so the wipe keeps it.
+        // No screen reads this marker now. It is not data about the person,
+        // so the wipe keeps it.
         XCTAssertTrue(reloadedPreferences.pushCalloutResting, "callout resting marker", file: file, line: line)
         XCTAssertTrue(reloadedPreferences.hasSeenOpening, "opening seen marker", file: file, line: line)
         XCTAssertTrue(defaults.bool(forKey: ActivityStore.build10PurgeKey), "build-10 purge marker", file: file, line: line)
@@ -167,7 +171,8 @@ final class DataEraseFlowTests: XCTestCase {
                       store: store,
                       preferences: preferences,
                       passedDays: passedDays,
-                      forecastCache: forecastCache)
+                      forecastCache: forecastCache,
+                      townNames: townNames)
     }
 
     /// An opted-in install with something in every store the wipe owns —
@@ -188,6 +193,14 @@ final class DataEraseFlowTests: XCTestCase {
         preferences.pushCalloutResting = true
         preferences.hasSeenOpening = true
         passedDays.dismissOverlay(activityId: "cycling", date: "2026-06-19")
+        // The phone's own town, saved the way the app saves it: one lookup.
+        // A new resolver for every seed: a test that resets the suite and
+        // seeds again must not reuse one whose memory already knows the town
+        // (it would answer from memory and save nothing). `makeFlow` hands
+        // the flow this same resolver.
+        townNames = CurrentTownNameResolver(lookup: FakePlaceNameLookup(), defaults: defaults)
+        let seededTownName = await townNames.townName(latitude: 25.2048, longitude: 55.2708)
+        XCTAssertEqual(seededTownName, "Springfield", "fixture: the town was looked up and saved")
         let response = try JSONDecoder().decode(ForecastResponse.self,
                                                 from: Data(Fixtures.forecastResponseJSON(hourCount: 3).utf8))
         forecastCache.store(ForecastCacheEntry(key: "25.08,55.14", fetchedAt: nowDate,
@@ -254,6 +267,35 @@ final class DataEraseFlowTests: XCTestCase {
         XCTAssertNil(ForecastCache(fileURL: cacheDirectory.appendingPathComponent("forecast.json"))
             .entry(for: "25.08,55.14"), "and its file")
         XCTAssertFalse(registration.isEnabled, "push is off — a re-opt-in starts a new record")
+    }
+
+    /// The erase also empties the resolver the main screen reads: a town
+    /// known before is no longer known after, and the next fix is looked up
+    /// again.
+    func testSuccessForgetsTheTownNamesHeldInMemory() async throws {
+        let registration = try await seedEverything()
+        XCTAssertEqual(townNames.knownName(latitude: 25.2048, longitude: 55.2708), "Springfield",
+                       "fixture: the town is known before the erase")
+        let flow = makeFlow(registration)
+
+        await flow.confirmErase()
+
+        XCTAssertNil(townNames.knownName(latitude: 25.2048, longitude: 55.2708))
+        let lookedUpAgain = await townNames.townName(latitude: 25.2048, longitude: 55.2708)
+        XCTAssertEqual(lookedUpAgain, "Springfield", "a new lookup runs after the erase")
+    }
+
+    /// A failed erase deletes nothing: the town stays known and stored.
+    func testFailureKeepsTheTownName() async throws {
+        let registration = try await seedEverything()
+        api.eraseError = DataEraseError.provenNotErased
+        let flow = makeFlow(registration)
+
+        await flow.confirmErase()
+
+        XCTAssertFalse(flow.hasErased)
+        XCTAssertEqual(townNames.knownName(latitude: 25.2048, longitude: 55.2708), "Springfield")
+        XCTAssertNotNil(defaults.object(forKey: CurrentTownNameResolver.storageKey))
     }
 
     /// In the app the dashboard watches the same stores: a rating fetch in

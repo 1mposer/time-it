@@ -1,9 +1,9 @@
 import XCTest
 @testable import TimeIt
 
-/// The full-list words the owner approved: the add slot's at-cap label (also
-/// the limit alert's title) and the alert's message line. The UI test
-/// `testAtTheSoftCapTheAddSlotRaisesTheLimitAlert` shows both on screen.
+/// The full-list words the owner approved: the limit sentence (the alert's
+/// title) and the alert's message line. The UI test
+/// `testAtTheSoftCapAddingRaisesTheLimitAlert` shows both on screen.
 final class ActivityCapCopyTests: XCTestCase {
 
     func testTheLimitSentenceNamesTheCapOfTen() {

@@ -103,5 +103,9 @@ struct ReviewRevealView: View {
                     .accessibilityHidden(true)
             }
             .allowsHitTesting(false)
+            // The Review screen is an Activity creation screen: its today ring
+            // takes the quieter blue (owner, 2026-12-14).
+            .environment(\.todayRingColor, Theme.wizardSelectedStroke)
+            .environment(\.usesSelectionStrokeWidth, true)
     }
 }

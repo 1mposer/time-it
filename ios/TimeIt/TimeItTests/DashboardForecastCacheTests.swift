@@ -174,9 +174,9 @@ final class DashboardForecastCacheTests: XCTestCase {
         await vm.loadForecast()
 
         var edited = Fixtures.liveSeeds[0]
-        edited.label = "Road Cycling"
+        edited.thresholds["temp"] = Threshold(min: 15, max: 30, required: true)
         store.update(edited)
-        await waitUntil { vm.forecast?.activities.first?.label == "Road Cycling" }
+        await waitUntil { vm.forecast?.activities.first?.days.first?.score == 2 }
 
         XCTAssertEqual(api.fetchCount, 2)
         XCTAssertEqual(api.requests.last?.map(\.id), ["cycling"], "only the edited Activity is re-rated")
@@ -186,6 +186,26 @@ final class DashboardForecastCacheTests: XCTestCase {
         XCTAssertEqual(vm.forecast?.hours.first?.temp, 1, "the cached hours stay — one forecast, one forecastStart")
         XCTAssertEqual(vm.lastUpdated, ISO8601DateFormatter().date(from: "2026-06-19T12:10:00Z"),
                        "a merge never re-ages the response")
+    }
+
+    /// The server only echoes the name, so a rename changes no rating: the
+    /// cached forecast is kept, shown under the new name, with no POST.
+    func testRenamingAnActivityShowsTheNewNameWithoutAPost() async {
+        let api = EchoRatingService()
+        let clock = TestClock("2026-06-19T12:10:00Z")
+        let (vm, store) = makeVM(api: api, clock: clock)
+        await vm.loadForecast()
+
+        store.rename(id: "cycling", to: "road cycling")
+        await waitUntil { vm.forecast?.activities.first?.label == "Road cycling" }
+
+        XCTAssertEqual(api.fetchCount, 1, "a rename must not cost a request")
+        XCTAssertEqual(vm.forecast?.activities.map(\.label), ["Road cycling", "Fishing Lite"])
+        XCTAssertEqual(vm.forecast?.activities.first?.days.first?.score, 1,
+                       "the rating is the cached one — only the name changed")
+        await vm.loadForecast()
+        XCTAssertEqual(vm.forecast?.activities.first?.label, "Road cycling", "a later reload keeps the new name")
+        XCTAssertEqual(api.fetchCount, 1)
     }
 
     func testAddingAnActivityPostsOnlyItAndAppendsIt() async {

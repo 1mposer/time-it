@@ -14,6 +14,29 @@ struct ForecastResponse: Decodable {
     let hours: [HourlyWeather]
 }
 
+extension ForecastResponse {
+    /// This response with each Activity's name taken from the user's own
+    /// list. The server only echoes the name it was sent, so a cached
+    /// forecast can carry a name the user has since changed; the stored name
+    /// is the truth. An Activity not in `authoredActivities` keeps its name.
+    func relabelled(from authoredActivities: [AuthoredActivity]) -> ForecastResponse {
+        let currentLabelById = Dictionary(authoredActivities.map { authoredActivity in (authoredActivity.id, authoredActivity.label) },
+                                          uniquingKeysWith: { first, _ in first })
+        let relabelledActivities = activities.map { rating in
+            guard let currentLabel = currentLabelById[rating.activityId],
+                  currentLabel != rating.label else { return rating }
+            return ActivityRating(activityId: rating.activityId,
+                                  label: currentLabel,
+                                  displayMetrics: rating.displayMetrics,
+                                  days: rating.days)
+        }
+        return ForecastResponse(forecastStart: forecastStart,
+                                timezone: timezone,
+                                activities: relabelledActivities,
+                                hours: hours)
+    }
+}
+
 /// One activity's evaluation result. `days.count` is per-activity
 /// (7/8 diurnal, one shorter nocturnal) — never hardcode 7.
 struct ActivityRating: Decodable, Identifiable {

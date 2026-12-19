@@ -66,7 +66,7 @@ struct PassedCardOverlay: View {
 // MARK: - The hours-over row (frames 3 / 3b)
 
 /// "Today's hours are over" + "Best was 7 – 10am · Perfect" on top of the
-/// tomorrow detail. Tap → light haptic → green outline + filled check
+/// tomorrow detail. Tap → light haptic → blue outline + filled check
 /// (0.2 s) → the row slides off to the right while the content rises
 /// (0.3 s spring); Reduce Motion: a cross-fade.
 struct HoursOverRow: View {
@@ -85,7 +85,7 @@ struct HoursOverRow: View {
             HStack(spacing: Layout.glyphToText) {
                 Image(systemName: pressed ? "checkmark.circle.fill" : "checkmark.circle")
                     .font(.system(size: Layout.glyphSize, weight: .regular))
-                    .foregroundStyle(pressed ? Theme.perfectGreen : Theme.secondaryText)
+                    .foregroundStyle(pressed ? Theme.accentBrand : Theme.secondaryText)
                     .contentTransition(.symbolEffect(.replace))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: Layout.titleToSubtitle) {
@@ -105,7 +105,7 @@ struct HoursOverRow: View {
             .padding(RethinkLayout.inset)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Theme.detailSurface, in: shape)
-            .overlay(shape.strokeBorder(Theme.perfectGreen, lineWidth: Layout.pressedBorder)
+            .overlay(shape.strokeBorder(Theme.accentBrand, lineWidth: Layout.pressedBorder)
                 .opacity(pressed ? 1 : 0))
             .contentShape(shape)
         }
@@ -269,7 +269,7 @@ struct HeroModeSwitch: View {
                     if selected {
                         RoundedRectangle(cornerRadius: Layout.thumbRadius, style: .continuous)
                             .fill(Theme.cardBackground)
-                            .shadow(color: .black.opacity(0.12), radius: 1.5, y: 1)
+                            .shadow(color: Theme.segmentThumbShadow, radius: 1.5, y: 1)
                             .matchedGeometryEffect(id: "thumb", in: thumbSpace)
                     }
                 }

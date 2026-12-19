@@ -21,11 +21,6 @@ final class GlassControlsTests: XCTestCase {
 
     // MARK: Mini edits (owner report 2026-11-05)
 
-    func testTheHeaderGearIsClearGlassNotRegular() {
-        XCTAssertEqual(HeaderView.gearGlassStyle, .clear,
-                       "regular glass over the light band reads as a white disc")
-    }
-
     func testTheAddCapsuleIsOneNotchSmaller() {
         // Deliberate value pin: owner tune 2026-11-05 (mini edits round 1: Add capsule 40pt inside a 44pt target).
         XCTAssertEqual(GlassCapsule.addHeight, 40, "the visible Add capsule drops from 44 to 40")

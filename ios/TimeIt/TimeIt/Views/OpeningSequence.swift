@@ -259,12 +259,13 @@ private enum LogoGeometry {
 /// Colours. The circle stops are the identity temperatures' LIGHT band
 /// stops in both modes (owner ruling Q14a: the mark is identity, not the
 /// temperature band), read from the one band table. The background is the
-/// launch screen's asset colour (cream light, sage ground dark), so the
-/// hand-off from the launch screen is seamless; the wordmark takes the brand
-/// accent (mint in dark, Q13a).
+/// launch screen's asset colour (cream light, pure black dark), so the
+/// hand-off from the launch screen is seamless; the wordmark takes the
+/// neutral primary text colour (it was the sage accent; blue is reserved for
+/// actions and selection, owner ruling a, 2026-12-14).
 private enum LogoPalette {
     static let background = Color("LaunchBackground")
-    static let wordmark = Theme.accentBrand
+    static let wordmark = Theme.primaryText
 
     static func band(_ circle: LogoCircle) -> (start: UInt32, end: UInt32) {
         let band: Theme.HeaderBand

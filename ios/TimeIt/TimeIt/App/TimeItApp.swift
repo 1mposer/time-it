@@ -31,6 +31,11 @@ struct TimeItApp: App {
            let data = try? JSONEncoder().encode([PreviewFixtures.cycling, PreviewFixtures.fishingLite]) {
             UserDefaults.standard.set(data, forKey: ActivityStore.storageKey)
         }
+        // A user who chose "Don't show again" in an earlier version: the old
+        // choice is stored, and the floating button's bell must still show.
+        if ProcessInfo.processInfo.arguments.contains("UITEST_OLD_DONT_SHOW_AGAIN") {
+            UserDefaults.standard.set(true, forKey: PreferencesStore.pushCalloutDismissedKey)
+        }
         // A full list (the soft cap), so the Activity-limit UI test starts at
         // the cap instead of walking the wizard once per Activity.
         if ProcessInfo.processInfo.arguments.contains("UITEST_SEED_AT_CAP"),
@@ -92,11 +97,13 @@ struct TimeItApp: App {
             let pinnedNow = ProcessInfo.uiTestNow(from: ProcessInfo.processInfo.arguments)
             return DashboardViewModel(api: MockRatingService(mode: mode),
                                       locationProvider: uiTestLocationProvider(),
+                                      townNames: UITestPlaceNameLookup.resolver(
+                                          from: ProcessInfo.processInfo.arguments),
                                       deviceTimeZone: TimeZone(identifier: "Asia/Dubai")!,
                                       now: pinnedNow.map { pinned in { pinned } } ?? Date.init)
         }
         #endif
-        return DashboardViewModel()
+        return DashboardViewModel(townNames: .shared)
     }
 
     /// Mock runs get a fully-seamed registration; production uses .shared —
@@ -119,7 +126,9 @@ struct TimeItApp: App {
 
     #if DEBUG
     /// UITEST_LOCATION = a fixed fix; UITEST_LOCATION_DENIED = denied status;
-    /// neither = the provider never resolves (the no-location path).
+    /// UITEST_LOCATION_RESTRICTED = restricted status (a parental or device
+    /// policy); none = permission not asked yet and the provider never
+    /// resolves (the no-location path).
     @MainActor
     private static func uiTestLocationProvider() -> StaticLocationProvider {
         let arguments = ProcessInfo.processInfo.arguments
@@ -128,6 +137,9 @@ struct TimeItApp: App {
         }
         if arguments.contains("UITEST_LOCATION_DENIED") {
             return StaticLocationProvider(authorization: .denied)
+        }
+        if arguments.contains("UITEST_LOCATION_RESTRICTED") {
+            return StaticLocationProvider(authorization: .restricted)
         }
         return StaticLocationProvider()
     }

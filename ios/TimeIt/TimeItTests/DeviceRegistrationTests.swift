@@ -257,6 +257,21 @@ final class DeviceRegistrationTests: XCTestCase {
         XCTAssertEqual(api.puts.last?.body.activities.map(\.id), ["cycling", "stargazing", "padel"])
     }
 
+    func testRenamingAnActivityReSendsTheSnapshotWithTheNewName() async {
+        preferences.homeLocation = SavedLocation(name: "Home", lat: 25, lon: 55)
+        let registration = makeRegistration()
+        registration.updateAPNsToken("aabbcc00")
+        await registration.awaitPendingOperations()
+        XCTAssertEqual(api.puts.count, 1)
+
+        store.rename(id: "cycling", to: "  road cycling ")
+        await registration.awaitPendingOperations()
+
+        XCTAssertEqual(api.puts.count, 2, "a rename re-sends the snapshot")
+        XCTAssertEqual(api.puts.last?.body.activities.first { $0.id == "cycling" }?.label, "Road cycling",
+                       "notifications are built from the sent name: trimmed, first letter capitalised")
+    }
+
     func testHomeLocationChangeReUpsertsTheSnapshot() async {
         preferences.homeLocation = SavedLocation(name: "Home", lat: 25, lon: 55)
         let registration = makeRegistration()

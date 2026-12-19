@@ -132,6 +132,16 @@ final class TimeItUITests: XCTestCase {
         }
     }
 
+    /// Adds an Activity through the floating "+": the first tap opens it, a
+    /// tap on it while open opens the wizard.
+    private func openAddActivityFromTheFloatingPlus(in app: XCUIApplication) {
+        let plus = app.buttons["floatingPlus"]
+        XCTAssertTrue(plus.waitForExistence(timeout: 5), "the floating + is on the dashboard")
+        plus.tap()
+        XCTAssertTrue(app.buttons["floatingPlus.refresh"].waitForExistence(timeout: 3), "the first tap opens it")
+        plus.tap()
+    }
+
     // MARK: - Launch surface
 
     func testLaunchesDirectlyToDashboardWithNoGateOrTabBar() {
@@ -278,6 +288,54 @@ final class TimeItUITests: XCTestCase {
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5), "back returns to the dashboard")
     }
 
+    /// Rename from the detail page: the Name circle raises the alert with the
+    /// current name; Save stores the trimmed, capitalised name and the page
+    /// title and the card behind it show it.
+    func testRenamingAnActivityFromItsPageUpdatesTheTitleAndTheCard() {
+        let app = launchApp()
+        let card = app.buttons["card.cycling"]
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        tapCardBody(card)
+
+        let nameCircle = app.buttons["detail.editName"]
+        XCTAssertTrue(nameCircle.waitForExistence(timeout: 5), "the Name circle on the detail page")
+        nameCircle.tap()
+
+        let alert = app.alerts["Rename Activity"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        let field = alert.textFields.firstMatch
+        XCTAssertEqual(field.value as? String, "Cycling", "the field starts with the current name")
+        field.tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: "Cycling".count) + "  road bike ")
+        alert.buttons["Save"].tap()
+
+        XCTAssertTrue(app.navigationBars["Road bike"].waitForExistence(timeout: 5),
+                      "the page title shows the saved name at once")
+        app.navigationBars["Road bike"].buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["card.cycling"].label.contains("Road bike"), "the card shows the new name")
+    }
+
+    /// Save stays off while the name is empty, and cancelling keeps the name.
+    func testSaveIsOffForAnEmptyNameInTheRenameAlert() {
+        let app = launchApp()
+        let card = app.buttons["card.cycling"]
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        tapCardBody(card)
+        app.buttons["detail.editName"].tap()
+
+        let alert = app.alerts["Rename Activity"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        let field = alert.textFields.firstMatch
+        XCTAssertTrue(alert.buttons["Save"].isEnabled, "the current name can be saved")
+        field.tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: "Cycling".count))
+        XCTAssertFalse(alert.buttons["Save"].isEnabled, "an empty name cannot be saved")
+
+        alert.buttons["Cancel"].tap()
+        XCTAssertTrue(app.navigationBars["Cycling"].waitForExistence(timeout: 5), "Cancel keeps the name")
+    }
+
     /// Fresh-eyes note 16: a card's week dot opens the detail on THAT day,
     /// not today. Mock cycling day 2 is rating-null with score 1; day 0 is
     /// Perfect 86 — so the hero proves which day opened.
@@ -311,7 +369,7 @@ final class TimeItUITests: XCTestCase {
         gear.tap()
 
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Version"].exists, "the About section's version row")
+        XCTAssertTrue(app.descendants(matching: .any)["settings.version"].exists, "the Version row")
 
         app.buttons["Done"].tap()
         XCTAssertTrue(app.buttons["settingsGear"].waitForExistence(timeout: 5))
@@ -361,35 +419,32 @@ final class TimeItUITests: XCTestCase {
         XCTAssertFalse(app.buttons["card.cycling"].exists)
     }
 
-    // MARK: - Editor wizard flows (ghost add-card straight into the wizard)
+    // MARK: - Editor wizard flows (the floating + straight into the wizard)
 
-    func testGhostAddCardIsVisibleAfterCardsAndOpensTheWizard() {
+    func testFloatingPlusSitsOverTheListAndOpensTheWizardOnItsSecondTap() {
         let app = launchApp()
 
-        let addCard = app.buttons["addActivityCard"]
+        let plus = app.buttons["floatingPlus"]
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
-        app.swipeUp()
-        XCTAssertTrue(addCard.waitForExistence(timeout: 5), "ghost add-card renders after the card list")
-        // Owner ruling 59: the "+" and the words "Add Activity" on one
-        // capsule — named the same for VoiceOver, still the HIG 44pt target.
-        XCTAssertEqual(addCard.label, "Add Activity")
-        // The words make it a capsule well over twice as wide as it is tall;
-        // the old glyph-only round button was exactly as wide as tall.
-        XCTAssertGreaterThan(addCard.frame.width, 2 * addCard.frame.height,
-                             "the add button carries the words, not the glyph alone")
-        XCTAssertGreaterThanOrEqual(addCard.frame.height, 44)
-        XCTAssertGreaterThanOrEqual(addCard.frame.width, 44)
-        addCard.tap()
+        XCTAssertTrue(plus.waitForExistence(timeout: 5), "the floating + is there without scrolling")
+        XCTAssertEqual(plus.label, "Add Activity")
+        XCTAssertEqual(plus.value as? String, "Closed")
+        XCTAssertGreaterThanOrEqual(plus.frame.height, 56, "the approved 56pt disc")
+        XCTAssertGreaterThanOrEqual(plus.frame.width, 56)
+        plus.tap()
+        XCTAssertFalse(app.textFields["editor.name"].waitForExistence(timeout: 1),
+                       "the first tap only opens the button")
+        plus.tap()
 
         XCTAssertTrue(app.textFields["editor.name"].waitForExistence(timeout: 5),
-                      "the add card opens the wizard directly — no template chooser in between")
+                      "the second tap opens the wizard directly — no template chooser in between")
     }
 
     func testAddFromScratchWalksTheGatedWizard() {
         let app = launchApp()
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
         app.swipeUp()
-        app.buttons["addActivityCard"].tap()
+        openAddActivityFromTheFloatingPlus(in: app)
 
         let next = app.buttons["editor.nextStep"]
         XCTAssertTrue(next.waitForExistence(timeout: 5))
@@ -481,26 +536,24 @@ final class TimeItUITests: XCTestCase {
         XCTAssertEqual(metricCards.count, 2, "one card per picked metric")
     }
 
-    /// Owner ruling 21: at the soft cap the add slot reads "You can have up
-    /// to 10 Activities.", drawn dimmed. Owner ruling 49: tapping it raises
-    /// the limit alert, whose message is "Delete one to add another." OK
-    /// opens no wizard and the list stays full. The app starts with ten
-    /// stored Activities (`UITEST_SEED_AT_CAP`) rather than filling the list
-    /// through the wizard; below the cap, the same tap opening the wizard is
-    /// `testGhostAddCardIsVisibleAfterCardsAndOpensTheWizard`.
-    func testAtTheSoftCapTheAddSlotRaisesTheLimitAlert() {
+    /// Owner ruling 49: at the soft cap, adding from the open floating "+"
+    /// raises the limit alert "You can have up to 10 Activities.", whose
+    /// message is "Delete one to add another." OK opens no wizard and the
+    /// list stays full. The app starts with ten stored Activities
+    /// (`UITEST_SEED_AT_CAP`) rather than filling the list through the
+    /// wizard; below the cap, the same tap opening the wizard is
+    /// `testFloatingPlusSitsOverTheListAndOpensTheWizardOnItsSecondTap`.
+    func testAtTheSoftCapAddingRaisesTheLimitAlert() {
         let app = launchApp(arguments: ["UITEST_MOCK_SUCCESS", "UITEST_RESET", "UITEST_SEED_AT_CAP", "UITEST_LOCATION"])
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
 
-        let atCapButton = app.buttons["addActivityCard"]
-        scrollTo(atCapButton, in: app, maxSwipes: 16)
-        XCTAssertTrue(atCapButton.waitForExistence(timeout: 5), "the add slot is still there at the cap")
-        XCTAssertEqual(atCapButton.label, "You can have up to 10 Activities.",
-                       "the at-cap slot reads the ruled sentence")
-        let slotBeforeTheTap = atCapButton.screenshot()
-        attachElementScreenshot(slotBeforeTheTap, named: "add-slot-at-cap-before-tap")
+        let plus = app.buttons["floatingPlus"]
+        XCTAssertTrue(plus.waitForExistence(timeout: 5), "the floating + is still there at the cap")
+        plus.tap()
+        XCTAssertTrue(app.buttons["floatingPlus.refresh"].waitForExistence(timeout: 3))
+        attachElementScreenshot(plus.screenshot(), named: "floating-plus-at-cap-before-tap")
 
-        atCapButton.tap()
+        plus.tap()
 
         let limitAlert = app.alerts["You can have up to 10 Activities."]
         XCTAssertTrue(limitAlert.waitForExistence(timeout: 5), "a tap at the cap raises the limit alert")
@@ -510,16 +563,23 @@ final class TimeItUITests: XCTestCase {
 
         XCTAssertTrue(limitAlert.waitForNonExistence(timeout: 3))
         XCTAssertFalse(app.textFields["editor.name"].waitForExistence(timeout: 2), "OK opens no wizard")
-        XCTAssertEqual(atCapButton.label, "You can have up to 10 Activities.",
-                       "still 10 Activities: the slot still reads the limit")
-        attachElementScreenshot(atCapButton.screenshot(), named: "add-slot-at-cap-after-alert")
+        // Still 10 Activities. The list is lazy, so not every card exists
+        // on screen: a second add attempt raising the alert again proves the
+        // list is still full.
+        XCTAssertGreaterThanOrEqual(cardCount(in: app), 1, "the list still shows its cards")
+        plus.tap()
+        XCTAssertTrue(app.buttons["floatingPlus.refresh"].waitForExistence(timeout: 3))
+        plus.tap()
+        XCTAssertTrue(limitAlert.waitForExistence(timeout: 5), "still at the cap: the alert comes again")
+        limitAlert.buttons["OK"].tap()
+        attachElementScreenshot(plus.screenshot(), named: "floating-plus-at-cap-after-alert")
     }
 
     func testBackWalksTheStepsAndKeepsTheDraft() {
         let app = launchApp()
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
         app.swipeUp()
-        app.buttons["addActivityCard"].tap()
+        openAddActivityFromTheFloatingPlus(in: app)
 
         let nameField = app.textFields["editor.name"]
         XCTAssertTrue(nameField.waitForExistence(timeout: 5))
@@ -594,7 +654,7 @@ final class TimeItUITests: XCTestCase {
             attachScreenshot(app, named: "laneA-dashboard-\(appearance)")
 
             app.swipeUp()
-            app.buttons["addActivityCard"].tap()
+            openAddActivityFromTheFloatingPlus(in: app)
             let name = app.textFields["editor.name"]
             XCTAssertTrue(name.waitForExistence(timeout: 5))
             name.tap()
@@ -738,7 +798,7 @@ final class TimeItUITests: XCTestCase {
         let app = launchApp()
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
         app.swipeUp()
-        app.buttons["addActivityCard"].tap()
+        openAddActivityFromTheFloatingPlus(in: app)
 
         let nameField = app.textFields["editor.name"]
         XCTAssertTrue(nameField.waitForExistence(timeout: 5))
@@ -858,7 +918,7 @@ final class TimeItUITests: XCTestCase {
         let app = launchApp()
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
         app.swipeUp()
-        app.buttons["addActivityCard"].tap()
+        openAddActivityFromTheFloatingPlus(in: app)
         let name = app.textFields["editor.name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         name.tap()
@@ -890,14 +950,13 @@ final class TimeItUITests: XCTestCase {
         let app = launchApp()
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
         app.swipeUp()
-        let add = app.buttons["addActivityCard"]
-        add.tap()
+        openAddActivityFromTheFloatingPlus(in: app)
         let cancel = app.buttons["editor.cancel"]
         XCTAssertTrue(cancel.waitForExistence(timeout: 5))
         cancel.tap()
         XCTAssertTrue(cancel.waitForNonExistence(timeout: 5), "a clean draft closes without asking")
 
-        add.tap()
+        openAddActivityFromTheFloatingPlus(in: app)
         let name = app.textFields["editor.name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         name.tap()
@@ -995,12 +1054,17 @@ final class TimeItUITests: XCTestCase {
                       "the picked city's coordinates are what was rated")
 
         // …then clear home, so on relaunch only the cache can feed the chain.
-        app.buttons["settingsGear"].tap()
-        let clear = app.buttons["settings.useCurrentLocation"]
+        openLocationScreenFromSettings(in: app)
+        XCTAssertTrue(waitForLocationStatus("Home: Dubai Marina", in: app))
+        openCitySearchFromLocationScreen(in: app)
+        let clear = app.buttons["cityPicker.useCurrent"]
         XCTAssertTrue(clear.waitForExistence(timeout: 5))
         clear.tap()
-        XCTAssertTrue(app.staticTexts["Dubai Marina"].waitForNonExistence(timeout: 5),
-                      "the home is really cleared before Settings closes")
+        XCTAssertTrue(app.navigationBars["Location"].waitForExistence(timeout: 5),
+                      "choosing the current location leaves the search")
+        XCTAssertFalse(waitForLocationStatus("Home: Dubai Marina", in: app, timeout: 1),
+                       "the home is really cleared before Settings closes")
+        closeLocationScreen(in: app)
         app.buttons["Done"].tap()
 
         app.terminate()
@@ -1010,7 +1074,7 @@ final class TimeItUITests: XCTestCase {
                       "a previously successful location renders real data on a bare relaunch")
         XCTAssertTrue(waitForSwitchValue(probe("uitest.lastCoordinates", in: app), Self.pickedCityCoordinates),
                       "the cached location is what is rated")
-        XCTAssertTrue(app.staticTexts["DUBAI MARINA"].exists, "the cached name labels the header")
+        XCTAssertTrue(waitForHeaderName("DUBAI MARINA", in: app), "the cached name labels the header")
         XCTAssertFalse(app.buttons["enableLocationButton"].exists, "not the empty state")
     }
 
@@ -1028,16 +1092,78 @@ final class TimeItUITests: XCTestCase {
         result.tap()
     }
 
-    func testHomeLocationPersistsAcrossRelaunchAndClears() {
-        var app = launchApp()
+
+    // MARK: Location screen helpers
+
+    /// Settings, then its Home row: the Location screen is pushed as a page
+    /// of Settings (owner, 19 December).
+    private func openLocationScreenFromSettings(in app: XCUIApplication) {
         XCTAssertTrue(app.buttons["settingsGear"].waitForExistence(timeout: 5))
         app.buttons["settingsGear"].tap()
+        app.openSettingsRow("settings.row.home")
+        XCTAssertTrue(app.navigationBars["Location"].waitForExistence(timeout: 5),
+                      "the Home row opens the Location screen")
+    }
 
-        let setHome = app.buttons["settings.setHome"]
-        XCTAssertTrue(setHome.waitForExistence(timeout: 5))
-        setHome.tap()
-        pickCity("Dubai Marina", in: app)
-        XCTAssertTrue(app.staticTexts["Dubai Marina"].waitForExistence(timeout: 5), "home location is set")
+    /// The status card's spoken label, e.g. "Location: Off" or "Home: Paris".
+    private func locationStatusCard(in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any)["location.status"]
+    }
+
+    /// Waits until the status card reads `expectedLabel` (it changes live).
+    private func waitForLocationStatus(_ expectedLabel: String, in app: XCUIApplication,
+                                       timeout: TimeInterval = 5) -> Bool {
+        let predicate = NSPredicate(format: "label == %@", expectedLabel)
+        let expectation = XCTNSPredicateExpectation(predicate: predicate, object: locationStatusCard(in: app))
+        return XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed
+    }
+
+    /// The main screen's top line, whatever its element type: a button when
+    /// it opens the Location screen, plain text otherwise.
+    private func headerLocationLine(in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any)["headerLocation"]
+    }
+
+    /// Waits until the top line reads exactly `expectedName` (upper case, as
+    /// shown). Any other name, or a second "headerLocation" element, fails.
+    private func waitForHeaderName(_ expectedName: String, in app: XCUIApplication,
+                                   timeout: TimeInterval = 5) -> Bool {
+        let predicate = NSPredicate(format: "label == %@", expectedName)
+        let expectation = XCTNSPredicateExpectation(predicate: predicate, object: headerLocationLine(in: app))
+        return XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed
+    }
+
+    /// Taps whichever action the Location screen offers ("Change location"
+    /// or "Choose location"); the city search is pushed.
+    private func openCitySearchFromLocationScreen(in app: XCUIApplication) {
+        let action = app.buttons.matching(NSPredicate(
+            format: "identifier == 'location.change' OR identifier == 'location.choose'")).firstMatch
+        XCTAssertTrue(action.waitForExistence(timeout: 5))
+        action.tap()
+        XCTAssertTrue(app.navigationBars["Set Location"].waitForExistence(timeout: 5))
+    }
+
+    /// Leaves the Location page of Settings through the back arrow. The page
+    /// has no ✕: that belongs to the sheet opened from the main screen.
+    private func closeLocationScreen(in app: XCUIApplication) {
+        XCTAssertFalse(app.buttons["location.close"].exists, "the page inside Settings has no ✕")
+        app.navigationBars["Location"].buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+    }
+
+    /// Settings, Home row, "Change location", pick a city, back on the
+    /// Location screen with the new home shown.
+    private func setHomeThroughSettings(_ name: String, in app: XCUIApplication) {
+        openLocationScreenFromSettings(in: app)
+        openCitySearchFromLocationScreen(in: app)
+        pickCity(name, in: app)
+        XCTAssertTrue(waitForLocationStatus("Home: \(name)", in: app), "home location is set")
+    }
+
+    func testHomeLocationPersistsAcrossRelaunchAndClears() {
+        var app = launchApp()
+        setHomeThroughSettings("Dubai Marina", in: app)
+        closeLocationScreen(in: app)
         app.buttons["Done"].tap()
 
         app.terminate()
@@ -1045,11 +1171,13 @@ final class TimeItUITests: XCTestCase {
         XCTAssertTrue(app.buttons["settingsGear"].waitForExistence(timeout: 5))
         XCTAssertTrue(waitForSwitchValue(probe("uitest.lastCoordinates", in: app), Self.pickedCityCoordinates),
                       "the home, not the GPS fix, is what is rated")
-        app.buttons["settingsGear"].tap()
-        XCTAssertTrue(app.staticTexts["Dubai Marina"].waitForExistence(timeout: 5), "home location survives a relaunch")
+        openLocationScreenFromSettings(in: app)
+        XCTAssertTrue(waitForLocationStatus("Home: Dubai Marina", in: app), "home location survives a relaunch")
 
-        app.buttons["settings.useCurrentLocation"].tap()
-        XCTAssertTrue(app.staticTexts["Using current location"].waitForExistence(timeout: 5), "clearing returns to GPS")
+        openCitySearchFromLocationScreen(in: app)
+        app.buttons["cityPicker.useCurrent"].tap()
+        XCTAssertTrue(waitForLocationStatus("Location: Current location", in: app), "clearing returns to GPS")
+        closeLocationScreen(in: app)
         app.buttons["Done"].tap()
         XCTAssertTrue(waitForSwitchValue(probe("uitest.lastCoordinates", in: app), Self.gpsFixCoordinates),
                       "with home cleared the GPS fix is what is rated")
@@ -1059,11 +1187,8 @@ final class TimeItUITests: XCTestCase {
     /// result the geocoder returns is listed — not just the first.
     func testCityPickerFocusesSearchAndListsEveryResult() {
         let app = launchApp()
-        XCTAssertTrue(app.buttons["settingsGear"].waitForExistence(timeout: 5))
-        app.buttons["settingsGear"].tap()
-        let setHome = app.buttons["settings.setHome"]
-        XCTAssertTrue(setHome.waitForExistence(timeout: 5))
-        setHome.tap()
+        openLocationScreenFromSettings(in: app)
+        openCitySearchFromLocationScreen(in: app)
 
         let search = app.textFields["cityPicker.search"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
@@ -1076,28 +1201,61 @@ final class TimeItUITests: XCTestCase {
         XCTAssertTrue(app.buttons["cityPicker.result.1"].exists, "the second result is listed too")
     }
 
-    /// Notes 3 + 8: with location denied, Settings never claims "Using
-    /// current location", and "Use current location" can't wipe a picked
-    /// city it could not replace.
-    func testSettingsHomeRowIsHonestWhenLocationIsDenied() {
+    /// Notes 3 + 8: with location denied, the Location screen never claims
+    /// the phone's position is in use, and "Use current location" can't wipe
+    /// a picked city it could not replace (the row offers "Open Settings" instead).
+    func testLocationScreenIsHonestWhenLocationIsDenied() {
         let app = launchApp(arguments: ["UITEST_MOCK_SUCCESS", "UITEST_RESET", "UITEST_SEED_LIVE",
                                         "UITEST_LOCATION_DENIED"])
-        XCTAssertTrue(app.buttons["settingsGear"].waitForExistence(timeout: 5))
-        app.buttons["settingsGear"].tap()
+        openLocationScreenFromSettings(in: app)
+        XCTAssertTrue(waitForLocationStatus("Location: Off", in: app), "denied + no city reads the truth")
 
-        XCTAssertTrue(app.staticTexts["Location off"].waitForExistence(timeout: 5),
-                      "denied + no city reads the truth")
-        XCTAssertFalse(app.staticTexts["Using current location"].exists)
-
-        app.buttons["settings.setHome"].tap()
+        openCitySearchFromLocationScreen(in: app)
         pickCity("Dubai Marina", in: app)
-        XCTAssertTrue(app.staticTexts["Dubai Marina"].waitForExistence(timeout: 5))
+        XCTAssertTrue(waitForLocationStatus("Home: Dubai Marina", in: app))
 
-        let useCurrent = app.buttons["settings.useCurrentLocation"]
-        XCTAssertTrue(useCurrent.exists)
-        XCTAssertFalse(useCurrent.isEnabled, "no current location to fall back on while denied")
-        useCurrent.tap()
-        XCTAssertTrue(app.staticTexts["Dubai Marina"].exists, "the picked city survives the tap")
+        openCitySearchFromLocationScreen(in: app)
+        let useCurrent = app.buttons["cityPicker.useCurrent"]
+        XCTAssertTrue(useCurrent.waitForExistence(timeout: 5))
+        // Denied: the row says why and offers the system Settings. It is not
+        // tapped here, because that would leave the app under test.
+        XCTAssertTrue(useCurrent.label.contains("Off"), "the row says location is off")
+        XCTAssertTrue(useCurrent.label.contains("Open Settings"), "the row offers the system Settings")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(waitForLocationStatus("Home: Dubai Marina", in: app), "the picked city survives the tap")
+    }
+
+    /// Criterion 7: the status card is read each time. With the permission on,
+    /// a picked city and then the phone's position again. (The denied half,
+    /// "Off" then a picked city, is `testLocationScreenIsHonestWhenLocationIsDenied`:
+    /// the stubbed permission cannot change mid-run, and "Use current location"
+    /// must stay refused while denied.)
+    func testLocationScreenFollowsPickedCityThenCurrentLocation() {
+        let app = launchApp(arguments: ["UITEST_MOCK_SUCCESS", "UITEST_RESET", "UITEST_SEED_LIVE",
+                                        "UITEST_LOCATION"])
+        openLocationScreenFromSettings(in: app)
+        XCTAssertTrue(waitForLocationStatus("Location: Current location", in: app))
+
+        openCitySearchFromLocationScreen(in: app)
+        pickCity("Dubai Marina", in: app)
+        XCTAssertTrue(waitForLocationStatus("Home: Dubai Marina", in: app))
+
+        openCitySearchFromLocationScreen(in: app)
+        app.buttons["cityPicker.useCurrent"].tap()
+        XCTAssertTrue(waitForLocationStatus("Location: Current location", in: app))
+    }
+
+    /// The main screen's top line opens the Location screen.
+    func testTappingTheTopLineOpensTheLocationScreen() {
+        let app = launchApp()
+        let topLine = app.buttons["headerLocation"]
+        XCTAssertTrue(topLine.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "headerLocation").count, 1,
+                       "VoiceOver meets the top line once: no hidden measuring copy carries its identifier")
+        XCTAssertEqual(topLine.label, "CURRENT LOCATION")
+        topLine.tap()
+        XCTAssertTrue(app.navigationBars["Location"].waitForExistence(timeout: 5))
+        XCTAssertTrue(waitForLocationStatus("Location: Current location", in: app))
     }
 
     // MARK: - No-location onboarding
@@ -1110,7 +1268,7 @@ final class TimeItUITests: XCTestCase {
 
         XCTAssertTrue(app.buttons["enableLocationButton"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["placeLocationButton"].exists)
-        XCTAssertTrue(app.staticTexts["NO LOCATION"].exists, "the header is honest about the missing location")
+        XCTAssertTrue(waitForHeaderName("NO LOCATION", in: app), "the header is honest about the missing location")
         // Note 13: one grayed placeholder per authored activity, named — the
         // seed has two, so exactly two, each carrying its activity's name.
         XCTAssertTrue(app.otherElements["skeletonCard.cycling"].exists, "grayed skeleton cards render (spec §2)")
@@ -1133,7 +1291,7 @@ final class TimeItUITests: XCTestCase {
 
         XCTAssertTrue(app.buttons["enableLocationButton"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["placeLocationButton"].exists)
-        XCTAssertTrue(app.staticTexts["NO LOCATION"].exists)
+        XCTAssertTrue(waitForHeaderName("NO LOCATION", in: app))
         XCTAssertEqual(cardCount(in: app), 0, "no weather data shown")
         XCTAssertFalse(app.staticTexts["headerTemp"].exists)
     }
@@ -1149,7 +1307,7 @@ final class TimeItUITests: XCTestCase {
         XCTAssertTrue(app.buttons["enableLocationButton"].waitForExistence(timeout: 5),
                       "denied with no Activity → Enable Location under the hero")
         XCTAssertTrue(app.buttons["placeLocationButton"].exists, "and Place your own location")
-        XCTAssertTrue(app.staticTexts["NO LOCATION"].exists, "the header stays honest")
+        XCTAssertTrue(waitForHeaderName("NO LOCATION", in: app), "the header stays honest")
         attachScreenshot(app, named: "first-launch-denied")
     }
 
@@ -1161,7 +1319,7 @@ final class TimeItUITests: XCTestCase {
         place.tap()
         pickCity("Dubai Marina", in: app)
 
-        XCTAssertTrue(app.staticTexts["DUBAI MARINA"].waitForExistence(timeout: 5), "the picked city names the header")
+        XCTAssertTrue(waitForHeaderName("DUBAI MARINA", in: app), "the picked city names the header")
         XCTAssertFalse(app.buttons["placeLocationButton"].exists, "a resolved location retires the buttons")
         XCTAssertFalse(app.buttons["enableLocationButton"].exists)
         XCTAssertTrue(app.buttons["addActivitiesButton"].exists, "still the empty first screen")
@@ -1171,9 +1329,9 @@ final class TimeItUITests: XCTestCase {
         let app = launchApp(arguments: ["UITEST_MOCK_SUCCESS", "UITEST_RESET", "UITEST_LOCATION"])
 
         XCTAssertTrue(app.buttons["addActivitiesButton"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["CURRENT LOCATION"].waitForExistence(timeout: 5),
+        XCTAssertTrue(waitForHeaderName("CURRENT LOCATION", in: app),
                       "granted with a fix → the header names the location (#19)")
-        XCTAssertFalse(app.staticTexts["NO LOCATION"].exists)
+        XCTAssertNotEqual(headerLocationLine(in: app).label, "NO LOCATION")
         XCTAssertFalse(app.buttons["enableLocationButton"].exists, "no way forward needed")
         XCTAssertFalse(app.buttons["placeLocationButton"].exists)
         attachScreenshot(app, named: "first-launch-granted")
@@ -1189,7 +1347,7 @@ final class TimeItUITests: XCTestCase {
 
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5),
                       "picking a city rates immediately — the home-change sink refetches")
-        XCTAssertTrue(app.staticTexts["DUBAI MARINA"].exists, "the picked city names the header")
+        XCTAssertTrue(waitForHeaderName("DUBAI MARINA", in: app), "the picked city names the header")
         XCTAssertTrue(waitForSwitchValue(probe("uitest.lastCoordinates", in: app), Self.pickedCityCoordinates),
                       "the picked city's coordinates are what was rated")
     }
@@ -1490,15 +1648,20 @@ final class TimeItUITests: XCTestCase {
                       "a refinement is not a move, got \(String(describing: fetchCount.value))")
     }
 
-    /// Lane CACHE, owner rule 4: the dashboard says how old its forecast is
-    /// — the fetch instant on the device clock (the mock pins the clock to
-    /// 00:30Z and the device zone to Dubai, +4 → 4:30).
-    func testDashboardShowsTheForecastAge() {
+    /// Lane CACHE, owner rule 4: the dashboard still says how old its
+    /// forecast is, now in the open Refresh button's VoiceOver value (the
+    /// visible "Updated" text is gone) — the fetch instant on the device
+    /// clock (the mock pins the clock to 00:30Z and the device zone to
+    /// Dubai, +4 → 4:30).
+    func testRefreshButtonCarriesTheForecastAgeInItsValue() {
         let app = launchApp()
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
-        let updated = app.buttons["forecastUpdated"]
-        XCTAssertTrue(updated.waitForExistence(timeout: 5))
-        XCTAssertEqual(updated.label, "Updated 4:30")
+        XCTAssertFalse(app.buttons["forecastUpdated"].exists, "the visible Updated text is gone")
+        app.buttons["floatingPlus"].tap()
+        let refresh = app.buttons["floatingPlus.refresh"]
+        XCTAssertTrue(refresh.waitForExistence(timeout: 5))
+        XCTAssertEqual(refresh.label, "Refresh forecast")
+        XCTAssertEqual(refresh.value as? String, "Updated 4:30")
     }
 
     /// Build 8 fade slice: the band melt is a backdrop under the list — the
@@ -1573,7 +1736,7 @@ final class TimeItUITests: XCTestCase {
         // 11pt location label grows past its default ~13pt line but never
         // to an accessibility size. The text size reaching the app is
         // checked on the detail's range line below.
-        let location = app.staticTexts["headerLocation"]
+        let location = app.buttons["headerLocation"]
         XCTAssertTrue(location.exists)
         XCTAssertGreaterThan(location.frame.height, 16, "the header still scales up to its cap")
         XCTAssertLessThan(location.frame.height, 30, "the header stops at xxxLarge")
@@ -1868,6 +2031,7 @@ final class TimeItUITests: XCTestCase {
             let app = launchApp()
             XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
             app.buttons["settingsGear"].tap()
+            app.openSettingsRow("settings.row.notifications")
             let row = app.switches["settings.notifications"]
             XCTAssertTrue(row.waitForExistence(timeout: 5))
             let knob = row.switches.firstMatch.exists ? row.switches.firstMatch : row
@@ -1882,6 +2046,7 @@ final class TimeItUITests: XCTestCase {
 
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
         app.buttons["settingsGear"].tap()
+        app.openSettingsRow("settings.row.notifications")
         let toggle = app.switches["settings.notifications"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 5), "the NOTIFICATIONS row exists")
         XCTAssertEqual(toggle.value as? String, "0", "off until the user opts in — no inert switches")
@@ -1899,6 +2064,7 @@ final class TimeItUITests: XCTestCase {
 
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
         app.buttons["settingsGear"].tap()
+        app.openSettingsRow("settings.row.notifications")
         let toggle = app.switches["settings.notifications"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 5))
 
@@ -1907,6 +2073,7 @@ final class TimeItUITests: XCTestCase {
         XCTAssertFalse(waitForSwitchValue(toggle, "1", timeout: 2),
                        "denied prompt → the switch reverts; it never lies ON")
         XCTAssertEqual(toggle.value as? String, "0", "the switch reads off")
+        app.leaveSettingsPage()
         app.buttons["Done"].tap()
         XCTAssertTrue(waitForSwitchValue(probe("uitest.pushPrompts", in: app), "1"),
                       "the tap really asked for permission")
@@ -1920,6 +2087,7 @@ final class TimeItUITests: XCTestCase {
 
         XCTAssertTrue(app.buttons["settingsGear"].waitForExistence(timeout: 5))
         app.buttons["settingsGear"].tap()
+        app.openSettingsRow("settings.row.notifications")
         let toggle = app.switches["settings.notifications"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 5))
 
@@ -1931,75 +2099,35 @@ final class TimeItUITests: XCTestCase {
         XCTAssertFalse(waitForSwitchValue(toggle, "1", timeout: 2),
                        "dismissing the picker without a home abandons the opt-in")
         XCTAssertEqual(toggle.value as? String, "0", "the switch reads off")
+        app.leaveSettingsPage()
         app.buttons["Done"].tap()
         XCTAssertTrue(valueStays(probe("uitest.pushPrompts", in: app), "0", for: 1.5),
                       "no permission prompt without a location")
     }
 
-    func testPushCalloutDeepLinksToSettingsNotifications() {
+    func testTheBellInTheOpenFloatingPlusOpensSettingsAndClosesTheButton() {
         let app = launchApp()
 
-        let callout = app.buttons["pushCallout"]
-        XCTAssertTrue(callout.waitForExistence(timeout: 5),
-                      "the one-time callout sits above the card list")
-        // The hyphen is dropped in UI copy only — docs keep "Perfect-window
-        // alert".
-        XCTAssertTrue(app.staticTexts["Get a morning report + Perfect window alerts"].exists)
-
-        callout.tap()
-
-        XCTAssertTrue(app.switches["settings.notifications"].waitForExistence(timeout: 5),
-                      "the callout deep-links to the Settings Notifications row")
-    }
-
-    func testPushCalloutFoldsToTheBellAndTheBellReopensIt() {
-        var app = launchApp()
-
-        let dismiss = app.buttons["pushCallout.dismiss"]
-        XCTAssertTrue(dismiss.waitForExistence(timeout: 5), "first sight is the full callout")
-        dismiss.tap()
-        // The callout folds on the 0.35s reveal spring, so within a second.
-        XCTAssertTrue(app.buttons["pushCallout"].waitForNonExistence(timeout: 1),
-                      "the ✕ folds the callout away")
-        let bell = app.buttons["pushCallout.bell"]
-        XCTAssertTrue(bell.waitForExistence(timeout: 2), "it rests as the glass bell")
-        XCTAssertEqual(bell.label, "Get a morning report + Perfect window alerts",
-                       "VoiceOver hears the whole offer from the bell")
-
-        // Relaunch WITHOUT UITEST_RESET: the resting state is remembered.
-        app = launchApp(arguments: ["UITEST_MOCK_SUCCESS", "UITEST_SEED_LIVE", "UITEST_LOCATION"])
-        XCTAssertTrue(app.buttons["pushCallout.bell"].waitForExistence(timeout: 5), "still resting")
-        XCTAssertFalse(app.buttons["pushCallout"].exists)
-
-        // Tapping the bell reopens it, every time.
-        for _ in 0..<2 {
-            app.buttons["pushCallout.bell"].tap()
-            XCTAssertTrue(app.buttons["pushCallout"].waitForExistence(timeout: 2), "the bell reveals the callout")
-            app.buttons["pushCallout.dismiss"].tap()
-            XCTAssertTrue(app.buttons["pushCallout.bell"].waitForExistence(timeout: 2), "and ✕ folds it back")
-        }
-    }
-
-    func testDontShowAgainRemovesTheBellForGood() {
-        var app = launchApp()
-
-        let dismiss = app.buttons["pushCallout.dismiss"]
-        XCTAssertTrue(dismiss.waitForExistence(timeout: 5))
-        dismiss.tap()
-        let bell = app.buttons["pushCallout.bell"]
-        XCTAssertTrue(bell.waitForExistence(timeout: 2))
-
-        bell.press(forDuration: 1.0)
-        let dontShow = app.buttons["Don't show again"]
-        XCTAssertTrue(dontShow.waitForExistence(timeout: 3), "long-press offers the way out")
-        dontShow.tap()
-        XCTAssertTrue(bell.waitForNonExistence(timeout: 2), "the bell is gone")
-
-        // Relaunch WITHOUT UITEST_RESET — gone for good.
-        app = launchApp(arguments: ["UITEST_MOCK_SUCCESS", "UITEST_SEED_LIVE", "UITEST_LOCATION"])
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["pushCallout"].exists, "no callout")
-        XCTAssertFalse(app.buttons["pushCallout.bell"].exists, "and no bell")
+        XCTAssertFalse(app.buttons["floatingPlus.bell"].exists, "closed: no bell")
+        app.buttons["floatingPlus"].tap()
+        let bell = app.buttons["floatingPlus.bell"]
+        XCTAssertTrue(bell.waitForExistence(timeout: 3), "notifications are off: the bell is in the open button")
+        XCTAssertEqual(bell.label, "Turn on notifications")
+        XCTAssertFalse(app.buttons["pushCallout"].exists, "the prompt card is gone")
+        bell.tap()
+
+        // The bell opens Settings at its root; the switch sits one page
+        // down, behind the Notifications row.
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5),
+                      "the bell opens the Settings sheet at its root")
+        app.openSettingsRow("settings.row.notifications")
+        XCTAssertTrue(app.switches["settings.notifications"].waitForExistence(timeout: 5),
+                      "the Notifications row reaches the switch")
+        app.leaveSettingsPage()
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["floatingPlus"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["floatingPlus.refresh"].exists, "the button closed when Settings opened")
     }
 
     // MARK: - Lane B screen tour (evidence shots for the owner page)
@@ -2008,7 +2136,7 @@ final class TimeItUITests: XCTestCase {
     func testLaneBScreenTourDark() { laneBScreenTour(appearance: "dark") }
 
     /// Walks the Lane B states that need taps and attaches a screenshot of
-    /// each: first-sight callout, resting bell, its long-press menu,
+    /// each: the closed and the open floating "+",
     /// Settings with the compact Appearance segment, then both feedback
     /// sheets opened from their Settings rows.
     private func laneBScreenTour(appearance: String) {
@@ -2016,26 +2144,23 @@ final class TimeItUITests: XCTestCase {
                                         "UITEST_LOCATION",
                                         "UITEST_NOW=2026-06-19T05:00:00Z",
                                         "UITEST_APPEARANCE=\(appearance)"])
-        XCTAssertTrue(app.buttons["pushCallout.dismiss"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["floatingPlus"].waitForExistence(timeout: 5))
         assertAppearance(app, appearance)
-        attachScreenshot(app, named: "laneB-\(appearance)-1-first-sight")
+        attachScreenshot(app, named: "laneB-\(appearance)-1-closed")
 
-        app.buttons["pushCallout.dismiss"].tap()
-        let bell = app.buttons["pushCallout.bell"]
-        XCTAssertTrue(bell.waitForExistence(timeout: 2))
+        app.buttons["floatingPlus"].tap()
+        XCTAssertTrue(app.buttons["floatingPlus.bell"].waitForExistence(timeout: 2))
         sleep(1)
-        attachScreenshot(app, named: "laneB-\(appearance)-2-resting-bell")
-
-        bell.press(forDuration: 1.0)
-        XCTAssertTrue(app.buttons["Don't show again"].waitForExistence(timeout: 3))
-        attachScreenshot(app, named: "laneB-\(appearance)-3-bell-long-press")
+        attachScreenshot(app, named: "laneB-\(appearance)-2-open-notifications-off")
+        // A tap outside the three buttons closes it and does nothing else.
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
-        XCTAssertTrue(app.buttons["Don't show again"].waitForNonExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["floatingPlus.bell"].waitForNonExistence(timeout: 3))
 
         app.buttons["settingsGear"].tap()
         XCTAssertTrue(app.segmentedControls["settings.appearance"].waitForExistence(timeout: 5))
         sleep(1)
         attachScreenshot(app, named: "laneB-\(appearance)-4-settings")
+        app.openSettingsRow("settings.row.feedback")
         for (row, shot) in [("settings.feedback.suggestion", "5-suggestion-sheet"),
                             ("settings.feedback.liked", "6-liked-sheet")] {
             let button = scrollToSettingsRow(row, in: app)
@@ -2048,11 +2173,130 @@ final class TimeItUITests: XCTestCase {
         }
     }
 
+    // MARK: - Location screen tour (Part D)
+
+    func testLocationScreenTourLight() { locationScreenTour(appearance: "light") }
+    func testLocationScreenTourDark() { locationScreenTour(appearance: "dark") }
+
+    /// Every state of the Location screen, its city search, the main
+    /// screen's top line and the Settings Home row, one screenshot each,
+    /// named "location-<appearance>-<number>-<state>". Each launch sets up
+    /// the states its arguments allow.
+    private func locationScreenTour(appearance: String) {
+        let base = ["UITEST_MOCK_SUCCESS", "UITEST_RESET", "UITEST_SEED_LIVE",
+                    "UITEST_APPEARANCE=\(appearance)"]
+        func shot(_ app: XCUIApplication, _ name: String) {
+            sleep(1)
+            attachScreenshot(app, named: "location-\(appearance)-\(name)")
+        }
+
+        // Launch 1: location allowed, the town found is "Dubai".
+        var app = launchApp(arguments: base + ["UITEST_LOCATION", "UITEST_TOWN=Dubai"])
+        XCTAssertTrue(waitForHeaderName("DUBAI", in: app), "the town names the top line")
+        assertAppearance(app, appearance)
+        let oneLineHeight = headerLocationLine(in: app).frame.height
+        shot(app, "01-main-short-name")
+        headerLocationLine(in: app).tap()
+        XCTAssertTrue(waitForLocationStatus("Location: Dubai", in: app))
+        shot(app, "02-location-current-town")
+        openCitySearchFromLocationScreen(in: app)
+        shot(app, "03-search-no-query")
+        pickCity("Paris", in: app)
+        XCTAssertTrue(waitForLocationStatus("Home: Paris", in: app))
+        shot(app, "04-location-home-set")
+        openCitySearchFromLocationScreen(in: app)
+        app.textFields["cityPicker.search"].typeText("Abu Dhabi")
+        XCTAssertTrue(app.buttons["cityPicker.result.0"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["cityPicker.useCurrent"].label.contains("Replaces Paris"))
+        shot(app, "05-search-results-replaces")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(waitForLocationStatus("Home: Paris", in: app))
+        app.buttons["location.close"].tap()
+        XCTAssertTrue(waitForHeaderName("PARIS", in: app))
+
+        // The top line's other heights: a name on two lines, then a cut one.
+        let twoLineName = "Jumeirah Lake Towers Cluster Residences"
+        setHomeThroughSettings(twoLineName, in: app)
+        closeLocationScreen(in: app)
+        shot(app, "06-settings-home-picked-city")
+        app.buttons["Done"].tap()
+        XCTAssertTrue(waitForHeaderName(twoLineName.uppercased(), in: app))
+        let twoLineHeight = headerLocationLine(in: app).frame.height
+        XCTAssertGreaterThan(twoLineHeight, oneLineHeight + 5, "the name takes two lines")
+        shot(app, "07-main-two-line-name")
+
+        let cutName = "Mohammed Bin Rashid Al Maktoum City District One Crystal Lagoon Villas East Gate"
+        setHomeThroughSettings(cutName, in: app)
+        closeLocationScreen(in: app)
+        app.buttons["Done"].tap()
+        XCTAssertTrue(waitForHeaderName(cutName.uppercased(), in: app))
+        let cutHeight = headerLocationLine(in: app).frame.height
+        shot(app, "08-main-cut-name")
+        headerLocationLine(in: app).tap()
+        XCTAssertFalse(app.navigationBars["Location"].waitForExistence(timeout: 1),
+                       "the first tap on a cut name shows it in full instead of opening the screen")
+        XCTAssertGreaterThan(headerLocationLine(in: app).frame.height, cutHeight + 5, "the full name is taller")
+        attachScreenshot(app, named: "location-\(appearance)-09-main-cut-name-shown-in-full")
+        app.terminate()
+
+        // Launch 2: allowed, but the town lookup never ends.
+        app = launchApp(arguments: base + ["UITEST_LOCATION", "UITEST_TOWN_LOOKUP_HANGS"])
+        openLocationScreenFromSettings(in: app)
+        XCTAssertTrue(waitForLocationStatus("Location: Finding…", in: app))
+        shot(app, "10-location-finding")
+        app.terminate()
+
+        // Launch 3: permission not asked yet.
+        app = launchApp(arguments: base)
+        openLocationScreenFromSettings(in: app)
+        XCTAssertTrue(waitForLocationStatus("Location: Not set", in: app))
+        shot(app, "11-location-not-asked")
+        app.terminate()
+
+        // Launch 4: denied.
+        app = launchApp(arguments: base + ["UITEST_LOCATION_DENIED"])
+        XCTAssertTrue(app.buttons["settingsGear"].waitForExistence(timeout: 5))
+        app.buttons["settingsGear"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        shot(app, "12-settings-home-location-off")
+        app.openSettingsRow("settings.row.home")
+        XCTAssertTrue(waitForLocationStatus("Location: Off", in: app))
+        shot(app, "13-location-denied")
+        openCitySearchFromLocationScreen(in: app)
+        XCTAssertTrue(app.buttons["cityPicker.useCurrent"].label.contains("Open Settings"))
+        shot(app, "14-search-denied")
+        app.terminate()
+
+        // Launch 5: restricted.
+        app = launchApp(arguments: base + ["UITEST_LOCATION_RESTRICTED"])
+        openLocationScreenFromSettings(in: app)
+        XCTAssertTrue(waitForLocationStatus("Location: Restricted", in: app))
+        shot(app, "15-location-restricted")
+        app.terminate()
+
+        // Launches 6 and 7: a search that finds nothing, and one that fails.
+        for (geocodeArgument, expectedMessage, name) in [
+            ("UITEST_GEOCODE=empty", "No places found — try a different search.", "16-search-no-places"),
+            ("UITEST_GEOCODE=fail", "Search failed — check your connection and try again.", "17-search-failed"),
+        ] {
+            app = launchApp(arguments: base + ["UITEST_LOCATION", geocodeArgument])
+            openLocationScreenFromSettings(in: app)
+            openCitySearchFromLocationScreen(in: app)
+            let search = app.textFields["cityPicker.search"]
+            XCTAssertTrue(search.waitForExistence(timeout: 5))
+            search.typeText("Atlantis")
+            let message = app.descendants(matching: .any)["cityPicker.message"]
+            XCTAssertTrue(message.waitForExistence(timeout: 5))
+            XCTAssertEqual(message.label, expectedMessage)
+            shot(app, name)
+            app.terminate()
+        }
+    }
+
     // MARK: - Lane POLISH screen tour (build 10, mini-edits lane)
 
     /// Note 36 / POLISH item 6: at AX-XXXL the header (location, numeral,
-    /// meta line) stays inside the top 40% of the screen, the forecast age
-    /// sits in the screen's footer (owner, 2026-11-13), and the first card
+    /// meta line) stays inside the top 40% of the screen and the first card
     /// still renders.
     func testHeaderStaysInTheTopFortyPercentAtAccessibilityXXXL() {
         let app = launchApp(contentSize: .accessibilityExtraExtraExtraLarge)
@@ -2060,14 +2304,10 @@ final class TimeItUITests: XCTestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 5))
         let screen = app.windows.firstMatch.frame.height
         let meta = app.staticTexts["headerTime"]
-        let updated = app.buttons["forecastUpdated"]
         XCTAssertTrue(meta.exists)
-        XCTAssertTrue(updated.exists)
         let headerBottom = meta.frame.maxY
         XCTAssertLessThanOrEqual(headerBottom, screen * 0.4,
                                  "header ends at \(headerBottom) of \(screen)")
-        XCTAssertGreaterThanOrEqual(updated.frame.minY, screen * 0.8,
-                                    "the forecast age sits in the footer, at \(updated.frame.minY) of \(screen)")
     }
 
     /// Note 36, card half: at AX-XXXL the card strip's hour numerals never
@@ -2122,7 +2362,7 @@ final class TimeItUITests: XCTestCase {
     func testPolishScreenTourDark() { polishScreenTour(appearance: "dark") }
 
     /// The surfaces the owner rules on from screenshots: home at the default
-    /// size and at AX-XXXL, the add slot after the list, and the detail page
+    /// size and at AX-XXXL, the closed floating +, and the detail page
     /// (top and scrolled to its containers).
     private func polishScreenTour(appearance: String) {
         let base = ["UITEST_MOCK_SUCCESS", "UITEST_RESET", "UITEST_SEED_LIVE", "UITEST_LOCATION",
@@ -2134,9 +2374,9 @@ final class TimeItUITests: XCTestCase {
         attachScreenshot(app, named: "polish-\(appearance)-home")
 
         app.swipeUp()
-        XCTAssertTrue(app.buttons["addActivityCard"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["floatingPlus"].waitForExistence(timeout: 5))
         sleep(1)
-        attachScreenshot(app, named: "polish-\(appearance)-add-slot")
+        attachScreenshot(app, named: "polish-\(appearance)-list-end-closed-plus")
         app.swipeDown()
 
         tapCardBody(app.buttons["card.cycling"])
@@ -2157,12 +2397,11 @@ final class TimeItUITests: XCTestCase {
         attachScreenshot(app, named: "polish-\(appearance)-detail-fishing")
         app.navigationBars.buttons.firstMatch.tap()
 
-        // The callout folded to its resting bell: the first card at eye level.
-        XCTAssertTrue(app.buttons["pushCallout.dismiss"].waitForExistence(timeout: 5))
-        app.buttons["pushCallout.dismiss"].tap()
-        XCTAssertTrue(app.buttons["pushCallout.bell"].waitForExistence(timeout: 3))
+        // The open floating "+" over the list.
+        app.buttons["floatingPlus"].tap()
+        XCTAssertTrue(app.buttons["floatingPlus.bell"].waitForExistence(timeout: 3))
         sleep(1)
-        attachScreenshot(app, named: "polish-\(appearance)-home-bell")
+        attachScreenshot(app, named: "polish-\(appearance)-home-open-plus")
         app.terminate()
 
         app = launchApp(arguments: ["UITEST_MOCK_SUCCESS", "UITEST_RESET", "UITEST_LOCATION",
@@ -2224,7 +2463,7 @@ final class TimeItUITests: XCTestCase {
     // MARK: - Feedback and privacy — rows in Settings
 
     /// Scrolls the open Settings list until the row `identifier` can be
-    /// tapped (the About rows sit below the fold on small phones).
+    /// tapped (the lower rows sit below the fold on small phones).
     @discardableResult
     private func scrollToSettingsRow(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
         let row = app.buttons[identifier]
@@ -2241,6 +2480,7 @@ final class TimeItUITests: XCTestCase {
         let gear = app.buttons["settingsGear"]
         XCTAssertTrue(gear.waitForExistence(timeout: 5))
         gear.tap()
+        app.openSettingsRow("settings.row.feedback")
         scrollToSettingsRow(identifier, in: app).tap()
     }
 
@@ -2259,6 +2499,7 @@ final class TimeItUITests: XCTestCase {
         // as each comes on screen below.
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts.matching(testBuildLine).firstMatch.exists, "no test-build line atop Settings")
+        app.openSettingsRow("settings.row.feedback")
         for (row, title) in [("settings.feedback.suggestion", "Send a suggestion"),
                              ("settings.feedback.liked", "What have you liked?")] {
             let button = scrollToSettingsRow(row, in: app)
@@ -2289,12 +2530,13 @@ final class TimeItUITests: XCTestCase {
         let app = launchApp()
         XCTAssertTrue(app.buttons["settingsGear"].waitForExistence(timeout: 5))
         app.buttons["settingsGear"].tap()
+        app.openSettingsRow("settings.row.credits")
 
         let credit = app.staticTexts["settings.weatherCredit"]
         for _ in 0..<6 where !(credit.exists && credit.isHittable) {
             app.swipeUp()
         }
-        XCTAssertTrue(credit.waitForExistence(timeout: 5), "About carries the weather credit")
+        XCTAssertTrue(credit.waitForExistence(timeout: 5), "the Credits page carries the weather credit")
         XCTAssertEqual(credit.label, "Weather data by Meteosource")
         XCTAssertFalse(app.buttons["settings.weatherCredit"].exists, "the credit is not a button")
         XCTAssertFalse(app.links["settings.weatherCredit"].exists, "the credit links nowhere")
@@ -2415,12 +2657,8 @@ final class TimeItUITests: XCTestCase {
                                         "UITEST_LOCATION", "UITEST_ERASE_FAIL"])
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5))
         // A home too, so its survival can be checked after a relaunch.
-        app.buttons["settingsGear"].tap()
-        let setHome = app.buttons["settings.setHome"]
-        XCTAssertTrue(setHome.waitForExistence(timeout: 5))
-        setHome.tap()
-        pickCity("Dubai Marina", in: app)
-        XCTAssertTrue(app.staticTexts["Dubai Marina"].waitForExistence(timeout: 5), "fixture: home is set")
+        setHomeThroughSettings("Dubai Marina", in: app)
+        closeLocationScreen(in: app)
 
         scrollToSettingsRow("settings.deleteMyData", in: app).tap()
         let confirmation = app.alerts[Self.deleteConfirmationTitle]
@@ -2447,7 +2685,7 @@ final class TimeItUITests: XCTestCase {
         app = launchApp(arguments: ["UITEST_MOCK_SUCCESS", "UITEST_LOCATION"])
         XCTAssertTrue(app.buttons["card.cycling"].waitForExistence(timeout: 5), "the Activities survive a relaunch")
         XCTAssertTrue(app.buttons["card.fishing-lite"].exists)
-        XCTAssertTrue(app.staticTexts["DUBAI MARINA"].waitForExistence(timeout: 5), "and so does the home")
+        XCTAssertTrue(waitForHeaderName("DUBAI MARINA", in: app), "and so does the home")
     }
 
     /// A timeout may have reached the server, so the alert must not claim
@@ -2510,7 +2748,8 @@ final class TimeItUITests: XCTestCase {
         XCTAssertTrue(confirmed, "success shows a brief confirmation")
         XCTAssertTrue(app.staticTexts["feedback.success"].waitForNonExistence(timeout: 5),
                       "then the sheet dismisses itself")
-        XCTAssertTrue(app.buttons["settings.feedback.suggestion"].isHittable, "back on Settings")
+        XCTAssertTrue(app.buttons["settings.feedback.suggestion"].isHittable, "back on the Feedback page")
+        app.leaveSettingsPage()
         app.buttons["Done"].tap()
         XCTAssertTrue(waitForSwitchValue(probe("uitest.lastFeedback", in: app),
                                          "suggestion: Add wind direction to the cards"),
@@ -2535,6 +2774,8 @@ final class TimeItUITests: XCTestCase {
         XCTAssertTrue(app.buttons["feedback.send"].isEnabled, "Send stays as the retry")
         XCTAssertFalse(app.staticTexts["feedback.success"].exists)
         app.buttons["feedback.cancel"].tap()
+        // The sheet closes onto the Feedback page; the close control is on the root.
+        app.leaveSettingsPage()
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5))
         app.buttons["Done"].tap()
         XCTAssertTrue(waitForSwitchValue(probe("uitest.lastFeedback", in: app), "liked: Keep this text"),

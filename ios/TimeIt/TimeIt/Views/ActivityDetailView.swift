@@ -80,6 +80,7 @@ struct ActivityDetailView: View {
     @State private var scoredSpan: ScoredSpan?
     /// The edit circles' own lift ticks (one each, so only the tapped circle
     /// lifts) and their shared impact haptic.
+    @State private var nameLiftTick = 0
     @State private var rangeLiftTick = 0
     @State private var metricsLiftTick = 0
     @State private var editTick = 0
@@ -92,6 +93,9 @@ struct ActivityDetailView: View {
     @State private var hoursOverGone = false
     /// The detail's Delete is awaiting its confirmation.
     @State private var confirmingDelete = false
+    /// The rename alert: whether it is up, and the text in its field.
+    @State private var isShowingRenameAlert = false
+    @State private var renameDraft = ""
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Accessibility sizes stack the hero and single-column the grid.
@@ -274,7 +278,10 @@ struct ActivityDetailView: View {
             .padding(.top, Layout.topPadding)
             .padding(.bottom, RethinkLayout.margin)
         }
-        .background(Theme.appBackground)
+        // The Activity page keeps its cards flat and takes its own, stronger
+        // background light (owner, 2026-12-14).
+        .appGround(light: .activity)
+        .environment(\.showsCardLight, false)
         // Re-base guard: a refetch across a day rollover shifts what each
         // dayIndex / hours[] index means — back to the OPENING day (tomorrow
         // once today's hours are over), carousel back on the Range.
@@ -308,7 +315,20 @@ struct ActivityDetailView: View {
         .sensoryFeedback(.selection, trigger: selectionTick)
         .sensoryFeedback(.impact(weight: .light), trigger: homeTick)
         .sensoryFeedback(.impact(weight: .light), trigger: editTick)
-        .navigationTitle(current.label)
+        .alert("Rename Activity", isPresented: $isShowingRenameAlert) {
+            TextField("Activity name", text: $renameDraft)
+            Button("Cancel", role: .cancel) {}
+            Button("Save") {
+                viewModel.store.rename(id: activity.activityId, to: renameDraft)
+            }
+            .disabled(!ActivityRename.canSave(rawName: renameDraft))
+        }
+        // The field stops at the limit: typing or pasting past it is cut.
+        .onChange(of: renameDraft) { _, typedName in
+            let limitedName = ActivityRename.limitedToMaxLength(typedName)
+            if limitedName != typedName { renameDraft = limitedName }
+        }
+        .navigationTitle(authored?.label ?? current.label)
         .navigationBarTitleDisplayMode(.inline)
         // The circles are the detail's edit doors; the editor keeps its
         // Delete too. A Activity deleted there pops the detail as the sheet
@@ -513,7 +533,7 @@ struct ActivityDetailView: View {
 
     /// Your hours / Best hours / Looking at — one 32pt row each; the
     /// highlighted row (what the ring and the cards describe) sits on the
-    /// highlight band (`detailHighlightBand`), 12 / 8 inset.
+    /// blue outline (`detailHighlightOutline`), 12 / 8 inset.
     private var exploreRowsView: some View {
         VStack(spacing: 0) {
             ForEach(exploreRows) { row in
@@ -521,10 +541,13 @@ struct ActivityDetailView: View {
                 .padding(.horizontal, Hero.bandHorizontalInset)
                 .padding(.vertical, RethinkLayout.Grid.x2)
                 .frame(minHeight: Hero.rowHeight)
-                .background {
+                // An outline in the full iOS blue, no wash, in both
+                // appearances (owner, 2026-12-18).
+                .overlay {
                     if row.isHighlighted {
                         RoundedRectangle(cornerRadius: RethinkLayout.innerRadius, style: .continuous)
-                            .fill(Theme.detailHighlightBand)
+                            .strokeBorder(Theme.detailHighlightOutline,
+                                          lineWidth: Theme.detailHighlightOutlineWidth)
                     }
                 }
                 .accessibilityElement(children: .ignore)
@@ -876,15 +899,23 @@ struct ActivityDetailView: View {
                                       threshold: authored?.thresholds[metric])
     }
 
-    // MARK: The edit circles — Edit range / Edit metrics (owner rulings
+    // MARK: The edit circles — Name / Range / Metrics (owner rulings
     // 2026-11-04: the list card became two captioned circles on the ground)
 
-    /// Two 44pt circles centred under the metric grid, 32pt apart, each with
+    /// Three 44pt circles centred under the metric grid, 32pt apart, each with
     /// its caption 6pt below. Liquid Glass under iOS 26 (one container, like
     /// the − / + pieces), thin material + hairline below it.
     private var editCircles: some View {
         GlassGroup(spacing: Layout.editCircleBlend) {
             HStack(alignment: .top, spacing: Layout.editCircleGap) {
+                editCircle(systemName: "pencil",
+                           caption: "Name",
+                           label: "Rename activity",
+                           identifier: "detail.editName",
+                           liftTick: nameLiftTick) {
+                    nameLiftTick += 1
+                    openRenameAlert()
+                }
                 editCircle(systemName: "clock",
                            caption: "Range",
                            label: "Edit range",
@@ -920,9 +951,11 @@ struct ActivityDetailView: View {
             VStack(spacing: Layout.editCircleToCaption) {
                 Image(systemName: systemName)
                     .font(.system(size: Layout.editCircleGlyph, weight: .semibold))
-                    .foregroundStyle(Theme.accentBrand)
+                    // Neutral, like every round button's glyph but the
+                    // steppers, bell and add (owner ruling a, 2026-12-14).
+                    .foregroundStyle(Theme.primaryText)
                     .frame(width: Layout.editCircleDiameter, height: Layout.editCircleDiameter)
-                    .glassPieceSurface(in: Circle(), enabled: true, fallback: .material)
+                    .roundGlassSurface()
                 // The circle stays 44 (ruling 9a / HIG target); its caption
                 // grows and may wrap, centred under it.
                 Text(caption)
@@ -963,6 +996,15 @@ struct ActivityDetailView: View {
             }
             .accessibilityIdentifier("detail.confirmDelete")
         }
+    }
+
+    /// The light impact fires first, then the rename alert opens with the
+    /// current name in its field.
+    private func openRenameAlert() {
+        guard let authored else { return }
+        editTick += 1
+        renameDraft = authored.label
+        isShowingRenameAlert = true
     }
 
     /// The light impact fires first, then the editor sheet opens on `step`.

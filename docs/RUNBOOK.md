@@ -133,7 +133,7 @@ This section is the fallback, for a removal request that arrives by email instea
 
 **0. Before you start.** The person must first turn off notifications in the app, or delete the app. An app with notifications on re-sends its settings within a day and would create the record again.
 
-**1. Find the install's ID.** The request should come with an in-app message (Settings → Send a suggestion), which carries the install's `device_id`. Find that message:
+**1. Find the install's ID.** The request should come with an in-app message (Settings → Feedback → Send a suggestion), which carries the install's `device_id`. Find that message:
 
 ```sql
 SELECT device_id, kind, created_at, left(message, 120) AS message_start

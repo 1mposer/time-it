@@ -63,6 +63,50 @@ final class StaticLocationProvider: LocationProviding {
     func requestAuthorization() {}
 }
 
+/// Town-name stand-in for the header and the Location screen, so the Mac
+/// can photograph a real town name and a lookup that never ends.
+/// `UITEST_TOWN=<name>` answers that name; `UITEST_TOWN_LOOKUP_HANGS` keeps
+/// the lookup running for 10 minutes ("Finding…" stays). Neither argument:
+/// no resolver at all, as before.
+struct UITestPlaceNameLookup: PlaceNameLooking {
+    enum Answer {
+        case town(String)
+        case neverAnswers
+    }
+
+    let answer: Answer
+
+    func townName(latitude: Double, longitude: Double) async throws -> String? {
+        switch answer {
+        case .town(let name):
+            return name
+        case .neverAnswers:
+            try? await Task.sleep(nanoseconds: 600_000_000_000)
+            return nil
+        }
+    }
+
+    /// The resolver a mock run uses, or nil when neither argument is given.
+    /// Its names are kept in a suite of their own, emptied at every launch,
+    /// so no town carries over from one UI test to the next.
+    @MainActor
+    static func resolver(from arguments: [String]) -> CurrentTownNameResolver? {
+        let answer: Answer
+        if arguments.contains("UITEST_TOWN_LOOKUP_HANGS") {
+            answer = .neverAnswers
+        } else if let townName = ProcessInfo.uiTestTownName(from: arguments) {
+            answer = .town(townName)
+        } else {
+            return nil
+        }
+        let suiteName = "uitest.townNames"
+        guard let townNameDefaults = UserDefaults(suiteName: suiteName) else { return nil }
+        townNameDefaults.removePersistentDomain(forName: suiteName)
+        return CurrentTownNameResolver(lookup: UITestPlaceNameLookup(answer: answer),
+                                       defaults: townNameDefaults)
+    }
+}
+
 /// In-memory Keychain stand-in — UI-test opt-ins never touch the real one.
 final class UITestKeychain: KeychainStoring {
     private var storage: [String: String] = [:]
@@ -207,6 +251,15 @@ extension ProcessInfo {
         let prefix = "UITEST_NOW="
         guard let argument = arguments.first(where: { $0.hasPrefix(prefix) }) else { return nil }
         return ISO8601DateFormatter().date(from: String(argument.dropFirst(prefix.count)))
+    }
+
+    /// The UI-test town name: the text after `UITEST_TOWN=` (spaces allowed,
+    /// e.g. `UITEST_TOWN=Dubai`); nil when absent or empty.
+    static func uiTestTownName(from arguments: [String]) -> String? {
+        let prefix = "UITEST_TOWN="
+        guard let argument = arguments.first(where: { $0.hasPrefix(prefix) }) else { return nil }
+        let townName = String(argument.dropFirst(prefix.count))
+        return townName.isEmpty ? nil : townName
     }
 
     /// The UI-test appearance pin: `UITEST_APPEARANCE=dark` / `=light` → that

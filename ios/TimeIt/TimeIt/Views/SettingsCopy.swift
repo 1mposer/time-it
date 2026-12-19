@@ -7,26 +7,35 @@ enum SettingsCopy {
     static let notificationsFooter =
         "A morning summary of your best hours, and an alert when a Perfect window opens."
 
-    /// The "Use current location" row's glyph (row 21a), aligned with the
-    /// iconed "Set home location" row above it.
-    static let useCurrentLocationSymbol = "location"
-
-    /// The About row's privacy policy page, the published policy (owner
+    /// The Privacy Policy row's page, the published policy (owner
     /// ruling 57). The app target's "Block archive on placeholder privacy
     /// URL" build phase still fails a Release archive if this line ever goes
     /// back to the old placeholder host (a plain build is unaffected).
-    static let privacyPolicyURL = URL(string: "https://1mposer.github.io/time-it-site/privacy.html")!
+    static let privacyPolicyURL = URL(string: "https://timeit.ae/privacy.html")!
 
-    /// The privacy row's glyph, beside the feedback rows' glyphs.
-    static let privacyPolicySymbol = "hand.raised"
+    /// The privacy row's glyph.
+    static let privacyPolicySymbol = "lock"
 
-    /// The About section's provider credit (owner ruling 28): one plain,
+    /// The Credits page's provider credit (owner ruling 28): one plain,
     /// non-tappable row — no link out.
     static let weatherCredit = "Weather data by Meteosource"
+
+    /// The Notifications row's value on the Settings root.
+    static func notificationsValue(isOn: Bool) -> String { isOn ? "On" : "Off" }
+
+    /// The Location Policy page's text: today's location paragraph, moved
+    /// off the root page unchanged.
+    static let locationPolicy =
+        "Time it uses your home location when set, otherwise your device location. Without either, it shows the last place it rated — or asks you to pick one."
+
+    /// The Location Policy page's glyph.
+    static let locationPolicySymbol = "location"
 
     /// "Delete my data" (owner ruling 29). The confirmation alert carries no
     /// message line — the owner's default while that line is unanswered.
     static let deleteMyDataRow = "Delete my data"
+    /// The "Delete my data" row's glyph.
+    static let deleteMyDataSymbol = "trash"
     static let deleteConfirmationTitle = "Are you sure you want to delete all your data?"
     static let deleteConfirmationButton = "Delete"
     static let deleteCancelButton = "Cancel"
@@ -49,7 +58,7 @@ enum SettingsCopy {
     static let deleteSuccessButton = "OK"
 }
 
-/// Why the city picker opened. Nil (the dashboard CTA, "Set home location")
+/// Why the city picker opened. Nil (the dashboard CTA, the Location screen)
 /// shows no reason line; the Notifications switch's detour does (row 2a).
 enum CityPickerReason: Equatable {
     case notifications

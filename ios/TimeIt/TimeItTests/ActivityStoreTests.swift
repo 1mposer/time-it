@@ -54,6 +54,38 @@ final class ActivityStoreTests: XCTestCase {
                         "the empty list persists immediately so it is stable across launches")
     }
 
+    // MARK: rename
+
+    func testRenameStoresTheTrimmedCapitalisedNameAndPersistsIt() {
+        let store = makeStore(seeds: [makeActivity(id: "padel", label: "Padel")])
+
+        let renamed = store.rename(id: "padel", to: "  evening padel \n")
+
+        XCTAssertTrue(renamed)
+        XCTAssertEqual(store.activities.first?.label, "Evening padel")
+        let reloaded = makeStore()
+        XCTAssertEqual(reloaded.activities.first?.label, "Evening padel", "the stored record has the new name")
+        XCTAssertEqual(reloaded.activities.first?.thresholds, store.activities.first?.thresholds,
+                       "only the name changes")
+    }
+
+    func testRenameToAnEmptyOrBlankNameIsRefusedAndStoresNothing() {
+        let store = makeStore(seeds: [makeActivity(id: "padel", label: "Padel")])
+
+        XCTAssertFalse(store.rename(id: "padel", to: ""))
+        XCTAssertFalse(store.rename(id: "padel", to: "   \n "))
+
+        XCTAssertEqual(store.activities.first?.label, "Padel")
+    }
+
+    func testRenameOfAnUnknownIdChangesNothing() {
+        let store = makeStore(seeds: [makeActivity(id: "padel", label: "Padel")])
+
+        XCTAssertFalse(store.rename(id: "missing", to: "Tennis"))
+
+        XCTAssertEqual(store.activities.map(\.label), ["Padel"])
+    }
+
     // MARK: mutations + persistence round-trip
 
     func testAddAppendsAndRoundTripsThroughUserDefaults() {

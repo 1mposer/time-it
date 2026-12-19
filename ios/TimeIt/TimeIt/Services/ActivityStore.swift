@@ -2,7 +2,7 @@ import Foundation
 
 /// The single source of truth for the user's authored Activity list.
 /// Ordered (store order = request order = card order), EMPTY on first launch
-/// (the dashboard's Add card is the only path in — the template showcase was
+/// (the Add Activity controls are the only path in — the template showcase was
 /// removed 2026-09-01), persisted to UserDefaults on every mutation.
 @MainActor
 final class ActivityStore: ObservableObject {
@@ -151,6 +151,22 @@ final class ActivityStore: ObservableObject {
         guard let index = activities.firstIndex(where: { $0.id == activity.id }) else { return }
         activities[index] = activity
         persist()
+    }
+
+    /// Renames one Activity (the Activity page's Name circle). Refuses, and
+    /// stores nothing, for an unknown id or a name that is empty once
+    /// trimmed. The saved name follows the editor's rule (trimmed, first
+    /// letter capitalised). Goes through `update`, so it persists and
+    /// publishes like any edit — and the push registration re-sends the
+    /// device snapshot off that same publish, so notifications use the new
+    /// name. Returns whether a rename was stored.
+    @discardableResult
+    func rename(id: String, to rawName: String) -> Bool {
+        guard ActivityRename.canSave(rawName: rawName),
+              var activity = activities.first(where: { $0.id == id }) else { return false }
+        activity.label = ActivityRename.savedName(rawName: rawName)
+        update(activity)
+        return true
     }
 
     /// Deleting the last Activity lands the true-empty Add-CTA state — there
