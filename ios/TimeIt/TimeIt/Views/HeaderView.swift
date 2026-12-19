@@ -121,6 +121,12 @@ struct HeaderView: View {
                 nameReveal.tapped(nameIsCut: nameIsCut, onOpenLocation: onLocationNameTap)
             }
             .onChange(of: shownName) { _, _ in nameReveal.hide() }
+            // One accessibility element for the shown text and its hidden
+            // measuring copies. Without this boundary the identifier and the
+            // button trait below also reached the measuring copies, and UI
+            // tests found a second, empty, zero-size "headerLocation" button.
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(shownName)
             .accessibilityIdentifier("headerLocation")
             .modifier(OpensLocationTrait(onOpenLocation: onLocationNameTap))
     }

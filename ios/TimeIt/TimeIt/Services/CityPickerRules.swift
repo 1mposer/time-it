@@ -72,11 +72,35 @@ enum CityPickerRules {
         let isPickedHome: Bool
     }
 
-    /// Every country name in the device's language ("France", "Frankreich").
-    /// The geocoder words the country in the device's language too. Used to
-    /// tell a trailing country from a trailing state in a region line.
-    static let deviceCountryNames: Set<String> = Set(
-        Locale.isoRegionCodes.compactMap { Locale.current.localizedString(forRegionCode: $0) })
+    /// Every country name in the given languages, plus English always (the
+    /// geocoder words a country in the device's language, and an English
+    /// name must still be known when the language list is short). Built from
+    /// the ISO 3166 regions. `regionName(languageIdentifier, regionCode)`
+    /// answers one name; tests inject it. Empty or blank names are dropped,
+    /// because an empty name would match the empty text after a trailing comma.
+    static func countryNames(
+        forLanguages languageIdentifiers: [String],
+        regionName: (String, String) -> String? = { languageIdentifier, regionCode in
+            Locale(identifier: languageIdentifier).localizedString(forRegionCode: regionCode)
+        }
+    ) -> Set<String> {
+        var languages: [String] = []
+        for language in languageIdentifiers + ["en"] where !languages.contains(language) {
+            languages.append(language)
+        }
+        var names = Set<String>()
+        for language in languages {
+            for region in Locale.Region.isoRegions {
+                guard let name = regionName(language, region.identifier) else { continue }
+                let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmedName.isEmpty { names.insert(trimmedName) }
+            }
+        }
+        return names
+    }
+
+    /// The device's own country names (its preferred languages, plus English).
+    static let deviceCountryNames: Set<String> = countryNames(forLanguages: Locale.preferredLanguages)
 
     static func resultRow(for place: SavedLocation,
                           pickedHome: SavedLocation?,
@@ -115,5 +139,26 @@ enum CityPickerRules {
         case .empty: return LocationScreenCopy.noPlacesFoundMessage
         case .errored: return LocationScreenCopy.searchFailedMessage
         }
+    }
+}
+
+/// The city search's row measures that depend on the row's content. The
+/// approved frames draw the "Use current location" card 66 dark / 65 light
+/// when it carries a second line ("Replaces Paris", "Off · Open Settings"):
+/// a row of 64 = 13 + 38 + 13.
+enum CityPickerLayoutMetrics {
+    /// Above and below a row's words: 12 for one line.
+    static let oneLineRowVerticalPadding: CGFloat = 12
+    /// Above and below a row's words when a second line is drawn: the
+    /// frame's 64-point row less the words' real height, split in two.
+    /// Padding, not a fixed height, so the row still grows with larger text.
+    static let twoLineRowVerticalPadding: CGFloat = 11
+    /// The words of a two-line row (label and second line with their gap) as
+    /// a phone draws them at the default text size: the body and footnote
+    /// line heights plus the 2-point gap. The frame draws 38; measured 42.
+    static let twoLineWordsHeight: CGFloat = 42
+
+    static func rowVerticalPadding(hasSecondLine: Bool) -> CGFloat {
+        hasSecondLine ? twoLineRowVerticalPadding : oneLineRowVerticalPadding
     }
 }

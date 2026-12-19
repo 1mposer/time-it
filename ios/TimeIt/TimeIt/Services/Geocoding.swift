@@ -188,7 +188,7 @@ enum GeocoderFactory {
     static func makeDefault() -> GeocodingProviding {
         #if DEBUG
         if ProcessInfo.processInfo.isUITestMockRun {
-            return MockGeocoderService()
+            return MockGeocoderService(arguments: ProcessInfo.processInfo.arguments)
         }
         #endif
         return MapKitGeocoderService()
@@ -207,10 +207,36 @@ extension ProcessInfo {
 /// Hermetic geocoder for XCUI tests: echoes the query as a Dubai-area
 /// result, plus a second row so the picker's full list is provable (note 4).
 /// The echo stays first for every `pickCity` caller.
+/// `UITEST_GEOCODE=empty` finds nothing ("No places found");
+/// `UITEST_GEOCODE=fail` throws (the search-failed message).
 struct MockGeocoderService: GeocodingProviding {
+    enum Outcome {
+        case echoesTheQuery
+        case findsNothing
+        case fails
+    }
+
+    let outcome: Outcome
+
+    init(arguments: [String] = []) {
+        switch arguments.first(where: { $0.hasPrefix("UITEST_GEOCODE=") }) {
+        case "UITEST_GEOCODE=empty"?: outcome = .findsNothing
+        case "UITEST_GEOCODE=fail"?: outcome = .fails
+        default: outcome = .echoesTheQuery
+        }
+    }
+
     func geocode(_ query: String) async throws -> [SavedLocation] {
-        [SavedLocation(name: query, lat: 25.08, lon: 55.14, region: "United Arab Emirates"),
-         SavedLocation(name: query, lat: 24.45, lon: 54.38, region: "Abu Dhabi, United Arab Emirates")]
+        switch outcome {
+        case .findsNothing:
+            return []
+        case .fails:
+            throw URLError(.notConnectedToInternet)
+        case .echoesTheQuery:
+            return [SavedLocation(name: query, lat: 25.08, lon: 55.14, region: "United Arab Emirates"),
+                    SavedLocation(name: query, lat: 24.45, lon: 54.38,
+                                  region: "Abu Dhabi, United Arab Emirates")]
+        }
     }
 }
 #endif

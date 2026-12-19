@@ -23,6 +23,19 @@ final class DashboardViewModel: ObservableObject {
     /// the phone's position, "Current location" until that is known, or the
     /// cached name); nil when none resolved.
     @Published private(set) var activeLocationName: String?
+    /// What the app knows about its own location — permission, town, and
+    /// whether it is still being found — for the Location screen, Settings'
+    /// Home row and the city search. Kept up to date here, so those screens
+    /// change while they are open (`refreshLocationStatus`).
+    let locationStatus: LocationStatus
+    /// Town lookups started and not yet ended. A count, because the resolver
+    /// answers a second ask for a position already being looked up at once.
+    private var townLookupsRunning = 0
+    /// True once any town lookup has ended, with or without a name. After
+    /// that, "Finding…" is never shown for a position again: every new
+    /// position of a phone differs a little, and nothing looks the town up
+    /// again until the next forecast reload.
+    private var aTownLookupHasEnded = false
     /// The one-time "home runs on a different clock" alert body; nil = no
     /// alert. Set after a successful home-location fetch whose zone's wall
     /// clock differs from the device's.
@@ -110,7 +123,7 @@ final class DashboardViewModel: ObservableObject {
             case .home(let saved):
                 return saved.name
             case .gps:
-                return "Current location"
+                return LocationScreenCopy.currentLocationFallbackValue
             case .cached(let saved):
                 return saved.name.isEmpty ? "Last known location" : saved.name
             }
@@ -144,6 +157,7 @@ final class DashboardViewModel: ObservableObject {
         self.api = api
         self.townNames = townNames
         self.locationRetryWait = locationRetryWait
+        self.locationStatus = LocationStatus()
         self.cache = cache ?? ForecastCache.standard()
         self.deviceTimeZone = deviceTimeZone
         self.now = now
@@ -168,6 +182,9 @@ final class DashboardViewModel: ObservableObject {
             .removeDuplicates()
             .sink { [weak self] _ in
                 self?.scheduleReload()
+                // The published value arrives before the property holds it,
+                // so the status is re-read one hop later.
+                Task { @MainActor [weak self] in self?.refreshLocationStatus() }
             }
             .store(in: &cancellables)
         self.locationProvider.locationPublisher
@@ -177,6 +194,7 @@ final class DashboardViewModel: ObservableObject {
                 guard let self else { return }
                 self.locationFailed = false
                 self.locationRetryTask?.cancel()
+                self.refreshLocationStatus(fix: fix)
                 guard self.preferences.homeLocation == nil else { return }
                 // Nothing is fetched without a live Activity, so the fix only
                 // names the header. Reloading here would request again (no
@@ -198,6 +216,7 @@ final class DashboardViewModel: ObservableObject {
                 // A new status starts over: any earlier failure is moot.
                 self.locationFailed = false
                 self.locationRetryTask?.cancel()
+                self.refreshLocationStatus(authorization: status)
                 guard status == .authorizedWhenInUse || status == .authorizedAlways else {
                     // Denied/restricted are read from the provider, not a
                     // published property — tell the view to re-read them.
@@ -315,6 +334,7 @@ final class DashboardViewModel: ObservableObject {
     private func handleLocationFailure() {
         guard isAuthorized else { return }
         locationFailed = true
+        refreshLocationStatus()
         guard locationRetryAvailable else { return }
         locationRetryAvailable = false
         let wait = locationRetryWait
@@ -384,6 +404,7 @@ final class DashboardViewModel: ObservableObject {
             lastUpdated = nil
             hasNoLocation = true
             activeLocationName = nil
+            refreshLocationStatus()
             isLoading = false
             return
         }
@@ -536,15 +557,58 @@ final class DashboardViewModel: ObservableObject {
         activeLocationName = active.map(headerName(for:))
         guard let townNames, case .gps(let coordinate)? = active,
               townNames.knownName(latitude: coordinate.latitude,
-                                  longitude: coordinate.longitude) == nil else { return }
+                                  longitude: coordinate.longitude) == nil else {
+            refreshLocationStatus()
+            return
+        }
+        townLookupsRunning += 1
+        refreshLocationStatus()
         Task { [weak self] in
-            guard await townNames.townName(latitude: coordinate.latitude,
-                                           longitude: coordinate.longitude) != nil,
-                  let self else { return }
+            let town = await townNames.townName(latitude: coordinate.latitude,
+                                                longitude: coordinate.longitude)
+            guard let self else { return }
+            self.townLookupsRunning -= 1
+            self.aTownLookupHasEnded = true
             // The person may have picked a city or moved while this ran:
             // re-read the current location rather than assuming it.
-            self.activeLocationName = self.resolveActiveLocation().map(self.headerName(for:))
+            if town != nil {
+                self.activeLocationName = self.resolveActiveLocation().map(self.headerName(for:))
+            }
+            self.refreshLocationStatus()
         }
+    }
+
+    /// Re-reads everything `locationStatus` holds. The three arguments carry
+    /// a value that has just been published but that the provider or the
+    /// settings do not hold yet (a publisher announces a change before it
+    /// is stored); nil reads the current one.
+    private func refreshLocationStatus(authorization newAuthorization: CLAuthorizationStatus? = nil,
+                                       fix newFix: CLLocation? = nil) {
+        let active = resolveActiveLocation(fix: newFix)
+        let fixCoordinate = (newFix ?? locationProvider.location)?.coordinate
+        // The town of the phone's own position, whether or not a picked city
+        // is in use right now: clearing the city then shows it at once.
+        let currentTownName: String?
+        if let fixCoordinate {
+            currentTownName = townNames?.knownName(latitude: fixCoordinate.latitude,
+                                                   longitude: fixCoordinate.longitude)
+        } else if case .cached(let saved)? = active, saved.name.isEmpty {
+            currentTownName = townNames?.knownName(latitude: saved.lat, longitude: saved.lon)
+        } else {
+            currentTownName = nil
+        }
+        // Nothing will ever look a town up when there is no resolver; once a
+        // lookup has ended, the card does not go back to waiting.
+        let townLookupHasEnded = townNames == nil || aTownLookupHasEnded
+        let isFinding = HomeLocationStatus.isFindingCurrentLocation(
+            hasFix: fixCoordinate != nil,
+            locationFailed: locationFailed,
+            townIsKnown: currentTownName != nil,
+            townLookupIsRunning: townLookupsRunning > 0,
+            townLookupHasEnded: townLookupHasEnded)
+        locationStatus.update(authorization: newAuthorization ?? locationProvider.authorizationStatus,
+                              currentTownName: currentTownName,
+                              isFindingCurrentLocation: isFinding)
     }
 
     /// Draws a cache entry: the forecast, its age, and the location side

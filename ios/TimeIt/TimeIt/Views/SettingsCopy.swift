@@ -7,10 +7,6 @@ enum SettingsCopy {
     static let notificationsFooter =
         "A morning summary of your best hours, and an alert when a Perfect window opens."
 
-    /// The "Use current location" row's glyph (row 21a), aligned with the
-    /// iconed "Set home location" row above it.
-    static let useCurrentLocationSymbol = "location"
-
     /// The Privacy Policy row's page, the published policy (owner
     /// ruling 57). The app target's "Block archive on placeholder privacy
     /// URL" build phase still fails a Release archive if this line ever goes
@@ -62,7 +58,7 @@ enum SettingsCopy {
     static let deleteSuccessButton = "OK"
 }
 
-/// Why the city picker opened. Nil (the dashboard CTA, "Set home location")
+/// Why the city picker opened. Nil (the dashboard CTA, the Location screen)
 /// shows no reason line; the Notifications switch's detour does (row 2a).
 enum CityPickerReason: Equatable {
     case notifications

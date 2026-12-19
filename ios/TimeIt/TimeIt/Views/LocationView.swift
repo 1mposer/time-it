@@ -8,32 +8,39 @@ import SwiftUI
 ///
 /// Self-contained: the presenter gives it the summary, a close callback and
 /// the screen "Change location" / "Choose location" push (Set Location).
-/// Nothing presents it yet; the main screen's top line and Settings' Home row
-/// do that in stage 2.
+/// `LocationSheet` shows it (a sheet from the main screen's top line, a page
+/// pushed inside Settings from its Home row) and keeps the summary live.
 struct LocationView<ChangeLocationDestination: View>: View {
     let summary: HomeLocationStatus.Summary
+    /// Pushed inside another navigation stack (Settings): no stack of its
+    /// own and no ✕; the system back arrow leaves it.
+    var isPushed: Bool = false
     let onClose: () -> Void
     @ViewBuilder let changeLocationDestination: () -> ChangeLocationDestination
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: RethinkLayout.gap) {
-                    statusGroup
-                    actionControl
-                }
-                .padding(.horizontal, RethinkLayout.margin)
-                // Frame: the first group sits 20pt under the navigation bar.
-                .padding(.top, RethinkLayout.Grid.x5)
-                .padding(.bottom, RethinkLayout.margin)
-            }
-            .appGround()
-            .navigationTitle(LocationScreenCopy.screenTitle)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) { closeButton }
+        if isPushed {
+            page
+        } else {
+            NavigationStack {
+                page
+                    .leadingCloseControl(identifier: LocationScreenCopy.Identifier.close,
+                                         accessibilityLabel: LocationScreenCopy.closeButtonLabel,
+                                         action: onClose)
             }
         }
+    }
+
+    /// The same page in both forms. The first group sits 20 under the bar's
+    /// round controls (the Location frame), through the shared page frame
+    /// that also places the Settings pages.
+    private var page: some View {
+        RethinkScrollPage(gapBelowBarControls: LocationScreenMetrics.firstGroupGapBelowBarControls) {
+            statusGroup
+            actionControl
+        }
+        .navigationTitle(LocationScreenCopy.screenTitle)
+        .navigationBarTitleDisplayMode(.inline)
     }
 
     // MARK: status card
@@ -111,28 +118,25 @@ struct LocationView<ChangeLocationDestination: View>: View {
                     .font(.system(.subheadline, weight: .semibold))
                     .frame(maxWidth: .infinity, minHeight: LocationScreenMetrics.primaryButtonHeight)
             }
-            .buttonStyle(PrimaryGlassButtonStyle())
+            .buttonStyle(FlatPrimaryButtonStyle())
             .accessibilityIdentifier(LocationScreenCopy.Identifier.chooseLocation)
         }
     }
+}
 
-    // MARK: close
+/// "Choose location" as the frames draw it: a flat iOS-blue capsule. The
+/// wizard's tinted glass (`PrimaryGlassButtonStyle`) darkened it in dark mode
+/// and drew a lighter rim at its edges, which the frames do not have.
+private struct FlatPrimaryButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// iOS 26: the system glass ✕. Earlier: a plain ✕. Both are at least 44pt.
-    @ViewBuilder private var closeButton: some View {
-        if #available(iOS 26, *) {
-            Button(role: .close, action: onClose)
-                .accessibilityIdentifier(LocationScreenCopy.Identifier.close)
-        } else {
-            Button(action: onClose) {
-                Image(systemName: LocationScreenCopy.closeSymbol)
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Theme.primaryText)
-                    .frame(width: Theme.Detail.minHitTarget, height: Theme.Detail.minHitTarget)
-            }
-            .accessibilityLabel(LocationScreenCopy.closeButtonLabel)
-            .accessibilityIdentifier(LocationScreenCopy.Identifier.close)
-        }
+    func makeBody(configuration: Configuration) -> some View {
+        let pressed = configuration.isPressed
+        return configuration.label
+            .foregroundStyle(Theme.onFill)
+            .background(pressed ? Theme.accentBrandPressed : Theme.accentBrandFill, in: Capsule())
+            .scaleEffect(pressed && !reduceMotion ? Theme.Motion.pressScale : 1)
+            .animation(pressed ? nil : Theme.Motion.pressRelease, value: pressed)
     }
 }
 
@@ -143,6 +147,8 @@ private enum LocationScreenMetrics {
     static let iconColumnWidth: CGFloat = 28
     /// The filled button's height in the frame; larger text may push it taller.
     static let primaryButtonHeight: CGFloat = RethinkLayout.Grid.x12
+    /// The first group's gap under the bar's round controls in the frame.
+    static let firstGroupGapBelowBarControls: CGFloat = RethinkLayout.Grid.x5
     /// A row's least height in the frame.
     static let rowMinHeight: CGFloat = 52
 }

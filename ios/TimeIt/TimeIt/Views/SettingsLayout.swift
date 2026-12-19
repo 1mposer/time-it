@@ -57,10 +57,11 @@ enum SettingsRootRow: CaseIterable, Hashable {
         }
     }
 
-    /// The page the row pushes, or nil for a row that opens nothing.
+    /// The page the row pushes, or nil for a row that opens nothing inside
+    /// Settings. Home pushes the Location screen as a page (owner, 19 December).
     var page: SettingsPage? {
         switch self {
-        case .home: return .home
+        case .home: return .location
         case .notifications: return .notifications
         case .windSpeed: return .windSpeed
         case .feedback: return .feedback
@@ -100,25 +101,34 @@ enum SettingsRowAccessory: Equatable {
 
 /// A page pushed from the Settings root.
 enum SettingsPage: Hashable, CaseIterable {
-    /// Today's home rows (status, "Set home location", "Use current
-    /// location"). Transitional: the Location screen (a later part) takes
-    /// this page's place.
-    case home
     case notifications
     case windSpeed
     case feedback
     case locationPolicy
     case credits
+    /// The Location screen as a page of Settings (the Home row). From the
+    /// main screen's top line the same screen is a sheet instead.
+    case location
 
     var title: String {
         switch self {
-        case .home: return "Home location"
+        case .location: return LocationScreenCopy.screenTitle
         case .notifications: return SettingsRootRow.notifications.title
         case .windSpeed: return SettingsRootRow.windSpeed.title
         case .feedback: return SettingsRootRow.feedback.title
         case .locationPolicy: return SettingsRootRow.locationPolicy.title
         case .credits: return SettingsRootRow.credits.title
         }
+    }
+}
+
+/// When the pages pushed on Settings change.
+enum SettingsNavigation {
+    /// True when the Location page was left: it was on the stack before and
+    /// is not after. Covering it with the city search does not change the
+    /// stack, so that is never a leave.
+    static func leftTheLocationPage(pagesBefore: [SettingsPage], pagesAfter: [SettingsPage]) -> Bool {
+        pagesBefore.contains(.location) && !pagesAfter.contains(.location)
     }
 }
 
@@ -144,24 +154,6 @@ enum SettingsLayoutMetrics {
         return RethinkLayout.inset + iconColumnWidth + RethinkLayout.Grid.x3
     }
 
-    /// The frames put the first card 16 under the bar's round controls.
-    static let firstCardGapBelowBarControls: CGFloat = RethinkLayout.Grid.x4
-
-    /// From iOS 26 the Settings sheet's navigation bar reaches this far below
-    /// its round controls (measured on the iOS 26.5 simulator: 10.2), and
-    /// the page's content starts under the bar, not under the controls.
-    /// Below iOS 26 the bar ends with its controls.
-    static let barDepthBelowControlsFromIOS26: CGFloat = 10
-
-    /// The page's own space above the first card, so the card sits
-    /// `firstCardGapBelowBarControls` under the bar's controls.
-    static func firstCardTopPadding(barReachesBelowItsControls: Bool) -> CGFloat {
-        if barReachesBelowItsControls {
-            return firstCardGapBelowBarControls - barDepthBelowControlsFromIOS26
-        }
-        return firstCardGapBelowBarControls
-    }
-
     /// The height of the switch drawn in the approved frames (the classic
     /// iOS switch). From iOS 26 the system's switch is shorter (28), so the
     /// row keeps the drawn height on its own.
@@ -170,11 +162,4 @@ enum SettingsLayoutMetrics {
     /// The Notifications switch row: the row padding above and below the
     /// drawn switch, 14 + 31 + 14 = 59, as the frames draw it.
     static let switchRowHeight: CGFloat = Theme.Spacing.lg + drawnSwitchHeight + Theme.Spacing.lg
-
-    /// The frames keep a card's rows inside the card's edge stroke, so the
-    /// card is that much taller above its first row and below its last: the
-    /// 1-point edge in dark, the 0.5-point hairline in light (`cardLift`).
-    static func cardVerticalInset(isDarkAppearance: Bool) -> CGFloat {
-        isDarkAppearance ? Theme.cardEdgeWidth : Theme.cardHairlineWidth
-    }
 }

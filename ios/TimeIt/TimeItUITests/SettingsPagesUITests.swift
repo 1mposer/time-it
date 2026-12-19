@@ -35,6 +35,7 @@ final class SettingsPagesUITests: XCTestCase {
                        "the notifications sentence is not on the root")
 
         let subPages: [(row: String, title: String, content: String)] = [
+            ("settings.row.home", "Location", "location.status"),
             ("settings.row.notifications", "Notifications", "settings.notifications"),
             ("settings.row.windSpeed", "Wind speed", "settings.windSpeedUnit.kmh"),
             ("settings.row.feedback", "Feedback", "settings.feedback.suggestion"),

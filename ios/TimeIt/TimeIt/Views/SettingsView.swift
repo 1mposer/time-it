@@ -1,18 +1,21 @@
 import SwiftUI
 
 /// Settings sheet: one root page of cards (see `SettingsRootLayout`) whose
-/// rows open sub-pages — Home (today's home-location rows), Notifications
-/// (the push opt-in toggle), Wind speed, Feedback (the two feedback sheets),
-/// Location Policy, Credits — plus the Version, Privacy Policy and
-/// Appearance rows and "Delete my data" at the bottom. The root carries no
+/// rows open sub-pages — Location (the Home row), Notifications (the push
+/// opt-in toggle), Wind speed, Feedback (the two feedback sheets), Location
+/// Policy, Credits — plus the Version,
+/// Privacy Policy and Appearance rows and "Delete my data" at the bottom. The root carries no
 /// descriptive sentence (owner, 2026-12-14). Ships only live controls — no
 /// subscription/Pro row, no account (cut, ADR-0001).
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var preferences: PreferencesStore
     @ObservedObject private var registration: DeviceRegistration
+    @ObservedObject private var locationStatus: LocationStatus
     private let geocoder: GeocodingProviding?
 
+    /// The city search opened straight from the Notifications switch's
+    /// detour (the Location screen pushes its own).
     @State private var showCityPicker = false
     /// Set only by the Notifications switch's detour, so the picker says why
     /// it opened (row 2a); every other entry opens it without a reason.
@@ -28,11 +31,14 @@ struct SettingsView: View {
     @MainActor
     init(preferences: PreferencesStore? = nil,
          geocoder: GeocodingProviding? = nil,
-         registration: DeviceRegistration? = nil) {
+         registration: DeviceRegistration? = nil,
+         locationStatus: LocationStatus? = nil) {
         let resolvedPreferences = preferences ?? PreferencesStore.shared
         let resolvedRegistration = registration ?? DeviceRegistration.shared
         _preferences = ObservedObject(wrappedValue: resolvedPreferences)
         _registration = ObservedObject(wrappedValue: resolvedRegistration)
+        _locationStatus = ObservedObject(
+            wrappedValue: locationStatus ?? LocationStatus(authorization: resolvedRegistration.locationAuthorization))
         _dataEraseFlow = StateObject(wrappedValue: DataEraseFlow(registration: resolvedRegistration,
                                                                  preferences: resolvedPreferences))
         self.geocoder = geocoder
@@ -44,6 +50,13 @@ struct SettingsView: View {
                 .navigationDestination(for: SettingsPage.self) { page in
                     pageContent(for: page)
                 }
+        }
+        // The Location page's on-close rule. The city search pushed over it
+        // leaves this stack unchanged, so only leaving the page counts.
+        .onChange(of: pushedPages) { pagesBefore, pagesAfter in
+            if SettingsNavigation.leftTheLocationPage(pagesBefore: pagesBefore, pagesAfter: pagesAfter) {
+                cancelPendingEnableWhenNoHomeIsPicked()
+            }
         }
         .interactiveDismissDisabled(dataEraseFlow.isErasing)
         .alert(SettingsCopy.deleteFailureTitle, isPresented: $dataEraseFlow.isFailurePresented) {
@@ -59,18 +72,14 @@ struct SettingsView: View {
         } message: {
             Text(SettingsCopy.deleteSuccessMessage)
         }
-        // The sheets hang on the stack, not on one page, so the Notifications
-        // page and the Home page can both open the picker.
+        // The sheets hang on the stack, not on one page.
+        // The Notifications switch's detour opens the city search directly.
         .sheet(isPresented: $showCityPicker, onDismiss: {
-            // Backing out without a home abandons the pending opt-in —
-            // the toggle must never lie ON.
-            if preferences.homeLocation == nil {
-                registration.cancelPendingEnable()
-            }
+            cancelPendingEnableWhenNoHomeIsPicked()
             cityPickerReason = nil
         }) {
             CityPickerView(preferences: preferences, geocoder: geocoder,
-                           reason: cityPickerReason)
+                           reason: cityPickerReason, locationStatus: locationStatus)
         }
         .sheet(item: $feedbackKind) { kind in
             FeedbackView(kind: kind, deviceId: registration.installId)
@@ -82,10 +91,18 @@ struct SettingsView: View {
         }
     }
 
+    /// Backing out without a home abandons the pending notifications opt-in:
+    /// the toggle must never lie ON.
+    private func cancelPendingEnableWhenNoHomeIsPicked() {
+        if preferences.homeLocation == nil {
+            registration.cancelPendingEnable()
+        }
+    }
+
     // MARK: the root page
 
     private var rootPage: some View {
-        SettingsScrollPage {
+        RethinkScrollPage {
             ForEach(Array(SettingsRootLayout.cards.enumerated()), id: \.offset) { _, rows in
                 SettingsCard {
                     ForEach(Array(rows.enumerated()), id: \.element) { index, row in
@@ -98,55 +115,16 @@ struct SettingsView: View {
         }
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
-        .modifier(LeadingCloseControl(controlOnSystemGlass: closeControlOnSystemGlass,
-                                      controlWithOwnGlass: closeControlWithOwnGlass))
-    }
-
-    /// From iOS 26: a plain toolbar button, so the system draws the same
-    /// 44-point round glass disc it draws for the sub-pages' back button, in
-    /// the same place (16 from the edge, as the frames draw both). Its
-    /// VoiceOver word stays today's "Done".
-    private var closeControlOnSystemGlass: some View {
-        Button {
-            dismiss()
-        } label: {
-            Image(systemName: "xmark")
-                .foregroundStyle(closeGlyphColor)
-        }
-        .accessibilityLabel("Done")
-        .accessibilityIdentifier("settingsDone")
         // Mid-erase, closing would orphan the failure alert.
-        .disabled(dataEraseFlow.isErasing)
-    }
-
-    /// The ✕ takes the app's disabled label colour while an erase runs: an
-    /// explicit colour hides the system's own disabled dimming.
-    private var closeGlyphColor: Color {
-        dataEraseFlow.isErasing ? Theme.disabledLabel : Theme.primaryText
-    }
-
-    /// Below iOS 26 the bar draws no glass: the app's own round disc, the
-    /// same as the editor's ✕.
-    private var closeControlWithOwnGlass: some View {
-        GlassControl(identifier: "settingsDone", accessibilityLabel: "Done",
-                     action: { dismiss() }) {
-            Image(systemName: "xmark")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(closeGlyphColor)
-                .frame(width: SettingsSpacing.closeControlDiameter,
-                       height: SettingsSpacing.closeControlDiameter)
-                .roundGlassSurface()
-        }
-        // Mid-erase, closing would orphan the failure alert.
-        .disabled(dataEraseFlow.isErasing)
+        .leadingCloseControl(identifier: "settingsDone", accessibilityLabel: "Done",
+                             isDisabled: dataEraseFlow.isErasing) { dismiss() }
     }
 
     @ViewBuilder
     private func rootRow(_ row: SettingsRootRow) -> some View {
         switch row {
         case .home:
-            pageRow(row, value: HomeLocationStatus.label(homeName: preferences.homeLocation?.name,
-                                                         authorization: registration.locationAuthorization))
+            locationRow(row)
         case .notifications:
             pageRow(row, value: SettingsCopy.notificationsValue(isOn: registration.isEnabled))
         case .windSpeed:
@@ -168,6 +146,20 @@ struct SettingsView: View {
             .buttonStyle(PressStyle())
             .accessibilityIdentifier(row.accessibilityIdentifier ?? "")
         }
+    }
+
+    /// The Home row: its value is the Location screen's own value ("Dubai",
+    /// "Paris", "Off", "Finding…"), and it pushes that screen as a page.
+    private func locationRow(_ row: SettingsRootRow) -> some View {
+        Button {
+            if let page = row.page { pushedPages.append(page) }
+        } label: {
+            SettingsRowContent(symbol: row.symbol, title: row.title,
+                               value: locationStatus.summary(homeName: preferences.homeLocation?.name).value,
+                               accessory: row.accessory)
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityIdentifier(row.accessibilityIdentifier ?? "")
     }
 
     /// A root row that pushes a page.
@@ -199,67 +191,28 @@ struct SettingsView: View {
     @ViewBuilder
     private func pageContent(for page: SettingsPage) -> some View {
         switch page {
-        case .home: homePage
         case .notifications: notificationsPage
         case .windSpeed: windSpeedPage
         case .feedback: feedbackPage
         case .locationPolicy: locationPolicyPage
         case .credits: creditsPage
+        case .location: locationPage
         }
+    }
+
+    /// The Location screen pushed inside Settings: the system back arrow, no
+    /// ✕, and the city search pushed on the same stack.
+    private var locationPage: some View {
+        LocationSheet(preferences: preferences, locationStatus: locationStatus,
+                      geocoder: geocoder, isPushed: true, onClose: {})
     }
 
     /// A pushed page: cards on the app's ground under the page's title.
     private func subPage<Content: View>(_ page: SettingsPage,
                                         @ViewBuilder content: () -> Content) -> some View {
-        SettingsScrollPage(content: content)
+        RethinkScrollPage(content: content)
             .navigationTitle(page.title)
             .navigationBarTitleDisplayMode(.inline)
-    }
-
-    /// Today's home rows, unchanged, until the Location screen replaces this
-    /// page: the status row, "Set home location", and — once a city is
-    /// picked — "Use current location".
-    private var homePage: some View {
-        subPage(.home) {
-            SettingsCard {
-                HStack {
-                    Text(SettingsRootRow.home.title)
-                    Spacer()
-                    Text(HomeLocationStatus.label(homeName: preferences.homeLocation?.name,
-                                                  authorization: registration.locationAuthorization))
-                        .foregroundStyle(.secondary)
-                }
-                .accessibilityElement(children: .combine)
-                .settingsPlainRow()
-                SettingsDivider()
-                Button {
-                    showCityPicker = true
-                } label: {
-                    Label("Set home location", systemImage: "mappin.and.ellipse")
-                        .foregroundStyle(Theme.primaryText)
-                        .settingsPlainRow()
-                }
-                .buttonStyle(PressStyle())
-                .accessibilityIdentifier("settings.setHome")
-                if preferences.homeLocation != nil {
-                    SettingsDivider()
-                    // Disabled while location is off: clearing the city then
-                    // would leave no location at all (note 8).
-                    Button {
-                        preferences.homeLocation = nil
-                    } label: {
-                        Label("Use current location", systemImage: SettingsCopy.useCurrentLocationSymbol)
-                            // An explicit colour would hide the system's disabled
-                            // look, so the disabled row dims itself.
-                            .foregroundStyle(canUseCurrentLocation ? Theme.primaryText : Theme.secondaryText)
-                            .settingsPlainRow()
-                    }
-                    .buttonStyle(PressStyle())
-                    .disabled(!canUseCurrentLocation)
-                    .accessibilityIdentifier("settings.useCurrentLocation")
-                }
-            }
-        }
     }
 
     /// The switch and its one explanation line (fresh-eyes row 2a, owner
@@ -446,10 +399,6 @@ struct SettingsView: View {
         }
     }
 
-    private var canUseCurrentLocation: Bool {
-        HomeLocationStatus.canUseCurrentLocation(authorization: registration.locationAuthorization)
-    }
-
     private var appVersion: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
     }
@@ -472,74 +421,14 @@ private enum SettingsSpacing {
     static let inlineRowVerticalPadding = Theme.Spacing.lg
     /// A stacked row's vertical padding (the largest-text frame measures 16).
     static let stackedRowVerticalPadding = RethinkLayout.Grid.x4
-    /// The round close control (44, the minimum target).
-    static let closeControlDiameter = Theme.Detail.minHitTarget
     /// A row is never shorter than a 44-point target plus its own breathing room.
     static let rowMinimumHeight = Theme.Detail.minHitTarget + RethinkLayout.Grid.x2
-        /// The list's side margin.
-    static let pageSideMargin = RethinkLayout.margin
-}
-
-/// Puts the close control at the navigation bar's top left. From iOS 26 the
-/// system wraps a toolbar item in its own glass, so the control there is a
-/// plain button and the system's glass is its one disc (a control with its
-/// own disc sat 4 points too far in, inside the system's slot). Below iOS 26
-/// the bar draws no glass, so the control brings its own disc. The
-/// availability check sits in a view modifier, not in the toolbar builder,
-/// so the iOS 17 target compiles.
-private struct LeadingCloseControl<ControlOnSystemGlass: View, ControlWithOwnGlass: View>: ViewModifier {
-    let controlOnSystemGlass: ControlOnSystemGlass
-    let controlWithOwnGlass: ControlWithOwnGlass
-
-    func body(content: Content) -> some View {
-        if #available(iOS 26, *) {
-            content.toolbar {
-                ToolbarItem(placement: .topBarLeading) { controlOnSystemGlass }
-            }
-        } else {
-            content.toolbar {
-                ToolbarItem(placement: .topBarLeading) { controlWithOwnGlass }
-            }
-        }
-    }
-}
-
-/// A scrolling page of cards on the app's ground (with the weak background
-/// light), the first card 16 under the bar's controls as the frames draw it.
-private struct SettingsScrollPage<Content: View>: View {
-    private let content: Content
-
-    init(@ViewBuilder content: () -> Content) {
-        self.content = content()
-    }
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: SettingsLayoutMetrics.cardGap) {
-                content
-            }
-            .padding(.horizontal, SettingsSpacing.pageSideMargin)
-            .padding(.top, firstCardTopPadding)
-            .padding(.bottom, SettingsSpacing.pageSideMargin)
-        }
-        .appGround()
-    }
-
-    /// From iOS 26 the bar reaches below its controls, so less of the page's
-    /// own space is needed (see `SettingsLayoutMetrics`).
-    private var firstCardTopPadding: CGFloat {
-        if #available(iOS 26, *) {
-            return SettingsLayoutMetrics.firstCardTopPadding(barReachesBelowItsControls: true)
-        }
-        return SettingsLayoutMetrics.firstCardTopPadding(barReachesBelowItsControls: false)
-    }
 }
 
 /// One card: the app's one hand-built card (`rethinkCard`), rows inside
 /// separated by dividers.
 private struct SettingsCard<Content: View>: View {
     private let content: Content
-    @Environment(\.colorScheme) private var colorScheme
 
     init(@ViewBuilder content: () -> Content) {
         self.content = content()
@@ -549,8 +438,6 @@ private struct SettingsCard<Content: View>: View {
         VStack(spacing: 0) {
             content
         }
-        // The rows sit inside the card's edge, as the frames draw them.
-        .padding(.vertical, SettingsLayoutMetrics.cardVerticalInset(isDarkAppearance: colorScheme == .dark))
         .frame(maxWidth: .infinity)
         .rethinkCard()
     }

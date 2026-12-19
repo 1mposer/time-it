@@ -64,7 +64,7 @@ final class SettingsLayoutTests: XCTestCase {
     func testRowsThatOpenAPageNameIt() {
         let pages = Dictionary(uniqueKeysWithValues: SettingsRootRow.allCases.map { ($0, $0.page) })
         XCTAssertEqual(pages, [
-            .home: .home,
+            .home: .location,
             .notifications: .notifications,
             .windSpeed: .windSpeed,
             .appearance: nil,
@@ -76,15 +76,21 @@ final class SettingsLayoutTests: XCTestCase {
         ])
     }
 
+    /// Owner ruling 19 December: from Settings the Location screen is a page
+    /// of Settings, pushed with the back arrow like Notifications.
+    func testTheHomeRowOpensTheLocationPage() {
+        XCTAssertEqual(SettingsRootRow.home.page, .location)
+        XCTAssertEqual(SettingsRootRow.allCases.filter { $0.page == .location }, [.home])
+    }
+
     func testSubPageTitles() {
         XCTAssertEqual(SettingsPage.notifications.title, "Notifications")
         XCTAssertEqual(SettingsPage.windSpeed.title, "Wind speed")
         XCTAssertEqual(SettingsPage.feedback.title, "Feedback")
         XCTAssertEqual(SettingsPage.locationPolicy.title, "Location Policy")
         XCTAssertEqual(SettingsPage.credits.title, "Credits")
-        // Until the Location screen lands, the Home row opens today's home
-        // rows under the title the old section header carried.
-        XCTAssertEqual(SettingsPage.home.title, "Home location")
+        XCTAssertEqual(SettingsPage.location.title, "Location")
+        XCTAssertEqual(SettingsPage.allCases.count, 6)
     }
 
     /// A chevron where a page opens, an outward arrow for the web page,
@@ -133,24 +139,32 @@ final class SettingsLayoutTests: XCTestCase {
         XCTAssertEqual(SettingsLayoutMetrics.dividerLeadingInset(rowIsStacked: true, iconColumnWidth: 44), 16)
     }
 
-    /// The frames put the first card 16 under the bar's controls. From iOS 26
-    /// the system bar reaches about 10 further down than its controls, so the
-    /// page's own top space shrinks by that much there; below iOS 26 it stays 16.
-    func testFirstCardSitsSixteenBelowTheBarControls() {
-        XCTAssertEqual(SettingsLayoutMetrics.firstCardTopPadding(barReachesBelowItsControls: false), 16)
-        XCTAssertEqual(SettingsLayoutMetrics.firstCardTopPadding(barReachesBelowItsControls: true), 6)
-    }
-
     /// The Notifications switch row keeps the drawn height whatever size the
     /// system draws its switch: 14 above and below the drawn 31-point switch.
     func testSwitchRowKeepsTheDrawnHeight() {
         XCTAssertEqual(SettingsLayoutMetrics.switchRowHeight, 59)
     }
+}
 
-    /// The frames keep each card's rows inside its edge stroke: 1 point in
-    /// dark, 0.5 in light, above the first row and below the last.
-    func testCardKeepsItsRowsInsideItsEdge() {
-        XCTAssertEqual(SettingsLayoutMetrics.cardVerticalInset(isDarkAppearance: true), 1)
-        XCTAssertEqual(SettingsLayoutMetrics.cardVerticalInset(isDarkAppearance: false), 0.5)
+/// The on-close rule of the Location page: leaving it without a home picked
+/// cancels the pending notifications opt-in. "Left" is read from the
+/// Settings page stack, so pushing the city search over it is no leave.
+final class SettingsNavigationTests: XCTestCase {
+
+    func testPoppingTheLocationPageLeavesIt() {
+        XCTAssertTrue(SettingsNavigation.leftTheLocationPage(pagesBefore: [.location], pagesAfter: []))
+    }
+
+    func testAStackThatStillHoldsTheLocationPageHasNotLeftIt() {
+        // The city search is pushed over the page without changing this stack.
+        XCTAssertFalse(SettingsNavigation.leftTheLocationPage(pagesBefore: [.location], pagesAfter: [.location]))
+    }
+
+    func testOpeningTheLocationPageIsNoLeave() {
+        XCTAssertFalse(SettingsNavigation.leftTheLocationPage(pagesBefore: [], pagesAfter: [.location]))
+    }
+
+    func testLeavingAnotherPageIsNoLeaveOfTheLocationPage() {
+        XCTAssertFalse(SettingsNavigation.leftTheLocationPage(pagesBefore: [.notifications], pagesAfter: []))
     }
 }
