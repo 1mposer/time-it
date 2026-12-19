@@ -57,11 +57,11 @@ extension View {
     /// appearance toggle, the bell, the wizard's ✕ and back, the detail's
     /// Range and Metrics circles (PR-082: "all buttons should share the
     /// liquid glass theme like the add button"). Light: the system glass
-    /// alone. Dark: the same glass raised to `raisedControlFill` with a white
-    /// 22% stroke, so a round button reads against pure black. `edge` says
-    /// where that stroke goes on iOS 26 (`RoundGlassEdge`).
-    func roundGlassSurface(enabled: Bool = true, edge: RoundGlassEdge = .insideGlass) -> some View {
-        modifier(RoundGlassSurface(enabled: enabled, edge: edge))
+    /// alone. Dark: the same glass raised to `raisedControlFill`, so a round
+    /// button reads against pure black; on iOS 26 its edge is the glass's
+    /// own lit edge, below iOS 26 a white 22% stroke.
+    func roundGlassSurface(enabled: Bool = true) -> some View {
+        modifier(RoundGlassSurface(enabled: enabled))
     }
 
     /// The shared glass capsule: a tinted one-line label (`accentBrand`
@@ -81,47 +81,20 @@ extension View {
     }
 }
 
-/// Where a round glass surface's dark stroke goes on iOS 26. Below iOS 26
-/// there is no system glass and every surface draws the stroke.
-enum RoundGlassEdge {
-    /// Inside the glass's content, so it swells with interactive glass under
-    /// a touch; drawn over the glass it would keep its size and show as a
-    /// second ring. Every round button that is pressed in place.
-    case insideGlass
-    /// Over the glass, where it reads exactly as the stroke token over the
-    /// fill. For glass in a glass container that never moves and never
-    /// takes a touch (the floating button's small discs).
-    case overGlass
-    /// No stroke: the glass's own lit edge is the edge. For glass outside a
-    /// glass container (the floating "+", which moves), where the system
-    /// draws that edge itself and a stroke of ours on the same line doubles
-    /// its brightness.
-    case systemOnly
-}
-
 /// The round glass button surface (see `roundGlassSurface`). The raised fill
 /// and stroke tokens are clear in light, so one code path serves both modes.
 private struct RoundGlassSurface: ViewModifier {
     let enabled: Bool
-    let edge: RoundGlassEdge
 
     func body(content: Content) -> some View {
         if #available(iOS 26, *) {
             let raisedGlass = Glass.regular.tint(Theme.raisedControlFill)
-            let glass = enabled ? raisedGlass.interactive() : raisedGlass
-            switch edge {
-            case .insideGlass:
-                content
-                    .overlay(raisedControlStroke)
-                    .glassEffect(glass, in: Circle())
-            case .overGlass:
-                content
-                    .glassEffect(glass, in: Circle())
-                    .overlay(raisedControlStroke)
-            case .systemOnly:
-                content
-                    .glassEffect(glass, in: Circle())
-            }
+            // No stroke of ours: the system glass draws its own lit edge.
+            // A stroke inside the glass is lit by it and reads about twice
+            // as bright as that edge; a stroke over the glass keeps its size
+            // when interactive glass swells under a touch, a second ring.
+            content
+                .glassEffect(enabled ? raisedGlass.interactive() : raisedGlass, in: Circle())
         } else {
             content
                 .background {
@@ -129,12 +102,9 @@ private struct RoundGlassSurface: ViewModifier {
                     Circle().fill(Theme.raisedControlFill)
                 }
                 .overlay(Circle().stroke(Theme.cardHairline, lineWidth: Theme.cardHairlineWidth))
-                .overlay(raisedControlStroke)
+                .overlay(Circle().strokeBorder(Theme.raisedControlStroke,
+                                               lineWidth: Theme.raisedControlStrokeWidth))
         }
-    }
-
-    private var raisedControlStroke: some View {
-        Circle().strokeBorder(Theme.raisedControlStroke, lineWidth: Theme.raisedControlStrokeWidth)
     }
 }
 

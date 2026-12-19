@@ -136,7 +136,7 @@ struct FloatingPlusButton: View {
     private var drawnPlusDisc: some View {
         DrawnSymbol(systemName: "plus", pointSize: plusGlyphSize, color: Theme.accentBrand)
             .frame(width: FloatingPlusLayout.plusDiameter, height: FloatingPlusLayout.plusDiameter)
-            .roundGlassSurface(edge: .systemOnly)
+            .roundGlassSurface()
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
@@ -234,7 +234,7 @@ struct FloatingPlusButton: View {
             .font(.system(size: plusGlyphSize, weight: .semibold))
             .foregroundStyle(Theme.accentBrand)
             .frame(width: FloatingPlusLayout.plusDiameter, height: FloatingPlusLayout.plusDiameter)
-            .roundGlassSurface(edge: .systemOnly)
+            .roundGlassSurface()
             .contentShape(Circle())
     }
 
@@ -272,8 +272,7 @@ struct FloatingPlusButton: View {
     }
 
     /// The two glass discs, without glyphs, bell above Refresh, in one glass
-    /// container: the system renders the two together, with one shadow
-    /// pass and no lit edge of its own on each.
+    /// container, so the system renders the two together with one shadow.
     private var smallGlassDiscs: some View {
         GlassGroup(spacing: 0) {
             VStack(spacing: FloatingPlusLayout.betweenSmallButtons) {
@@ -288,7 +287,7 @@ struct FloatingPlusButton: View {
     private var smallGlassDisc: some View {
         Color.clear
             .frame(width: FloatingPlusLayout.smallButtonDiameter, height: FloatingPlusLayout.smallButtonDiameter)
-            .roundGlassSurface(edge: .overGlass)
+            .roundGlassSurface()
     }
 
     /// The two solid discs with their glyphs, bell above Refresh.
