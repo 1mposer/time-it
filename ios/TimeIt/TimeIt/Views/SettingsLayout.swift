@@ -109,15 +109,28 @@ enum SettingsPage: Hashable, CaseIterable {
     case feedback
     case locationPolicy
     case credits
+    /// The Location screen as a page of Settings (the Home row). STUB.
+    case location
 
     var title: String {
         switch self {
+        case .location: return ""
         case .notifications: return SettingsRootRow.notifications.title
         case .windSpeed: return SettingsRootRow.windSpeed.title
         case .feedback: return SettingsRootRow.feedback.title
         case .locationPolicy: return SettingsRootRow.locationPolicy.title
         case .credits: return SettingsRootRow.credits.title
         }
+    }
+}
+
+/// When the pages pushed on Settings change. STUB — written in the next commit.
+enum SettingsNavigation {
+    /// True when the Location page was left: it was on the stack before and
+    /// is not after. Covering it with the city search does not change the
+    /// stack, so that is never a leave.
+    static func leftTheLocationPage(pagesBefore: [SettingsPage], pagesAfter: [SettingsPage]) -> Bool {
+        false
     }
 }
 

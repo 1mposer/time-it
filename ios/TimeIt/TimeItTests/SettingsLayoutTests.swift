@@ -64,7 +64,7 @@ final class SettingsLayoutTests: XCTestCase {
     func testRowsThatOpenAPageNameIt() {
         let pages = Dictionary(uniqueKeysWithValues: SettingsRootRow.allCases.map { ($0, $0.page) })
         XCTAssertEqual(pages, [
-            .home: nil,
+            .home: .location,
             .notifications: .notifications,
             .windSpeed: .windSpeed,
             .appearance: nil,
@@ -76,9 +76,11 @@ final class SettingsLayoutTests: XCTestCase {
         ])
     }
 
-    func testOnlyTheHomeRowOpensTheLocationScreen() {
-        let rowsThatOpenIt = SettingsRootRow.allCases.filter(\.opensLocationScreen)
-        XCTAssertEqual(rowsThatOpenIt, [.home])
+    /// Owner ruling 19 December: from Settings the Location screen is a page
+    /// of Settings, pushed with the back arrow like Notifications.
+    func testTheHomeRowOpensTheLocationPage() {
+        XCTAssertEqual(SettingsRootRow.home.page, .location)
+        XCTAssertEqual(SettingsRootRow.allCases.filter { $0.page == .location }, [.home])
     }
 
     func testSubPageTitles() {
@@ -87,14 +89,15 @@ final class SettingsLayoutTests: XCTestCase {
         XCTAssertEqual(SettingsPage.feedback.title, "Feedback")
         XCTAssertEqual(SettingsPage.locationPolicy.title, "Location Policy")
         XCTAssertEqual(SettingsPage.credits.title, "Credits")
-        XCTAssertEqual(SettingsPage.allCases.count, 5, "Home is no page: it opens the Location screen")
+        XCTAssertEqual(SettingsPage.location.title, "Location")
+        XCTAssertEqual(SettingsPage.allCases.count, 6)
     }
 
     /// A chevron where a page opens, an outward arrow for the web page,
     /// nothing on a plain value row.
     func testTrailingGlyphs() {
-        for row in SettingsRootRow.allCases where row.page != nil || row.opensLocationScreen {
-            XCTAssertEqual(row.accessory, .chevron, "\(row) opens a page or the Location screen")
+        for row in SettingsRootRow.allCases where row.page != nil {
+            XCTAssertEqual(row.accessory, .chevron, "\(row) opens a page")
         }
         XCTAssertEqual(SettingsRootRow.privacyPolicy.accessory, .externalLink)
         XCTAssertEqual(SettingsRootRow.version.accessory, .noAccessory)
@@ -140,5 +143,28 @@ final class SettingsLayoutTests: XCTestCase {
     /// system draws its switch: 14 above and below the drawn 31-point switch.
     func testSwitchRowKeepsTheDrawnHeight() {
         XCTAssertEqual(SettingsLayoutMetrics.switchRowHeight, 59)
+    }
+}
+
+/// The on-close rule of the Location page: leaving it without a home picked
+/// cancels the pending notifications opt-in. "Left" is read from the
+/// Settings page stack, so pushing the city search over it is no leave.
+final class SettingsNavigationTests: XCTestCase {
+
+    func testPoppingTheLocationPageLeavesIt() {
+        XCTAssertTrue(SettingsNavigation.leftTheLocationPage(pagesBefore: [.location], pagesAfter: []))
+    }
+
+    func testAStackThatStillHoldsTheLocationPageHasNotLeftIt() {
+        // The city search is pushed over the page without changing this stack.
+        XCTAssertFalse(SettingsNavigation.leftTheLocationPage(pagesBefore: [.location], pagesAfter: [.location]))
+    }
+
+    func testOpeningTheLocationPageIsNoLeave() {
+        XCTAssertFalse(SettingsNavigation.leftTheLocationPage(pagesBefore: [], pagesAfter: [.location]))
+    }
+
+    func testLeavingAnotherPageIsNoLeaveOfTheLocationPage() {
+        XCTAssertFalse(SettingsNavigation.leftTheLocationPage(pagesBefore: [.notifications], pagesAfter: []))
     }
 }

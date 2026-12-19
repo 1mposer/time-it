@@ -197,6 +197,7 @@ struct SettingsView: View {
         case .feedback: feedbackPage
         case .locationPolicy: locationPolicyPage
         case .credits: creditsPage
+        case .location: EmptyView()
         }
     }
 
