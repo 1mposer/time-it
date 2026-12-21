@@ -1,0 +1,31 @@
+id: PR-089
+title: Animated gradient title in the App Store listing, like the website's title
+type: Enhancement
+priority: Medium
+status: Backlog
+triaged: no
+area: Build
+owner: Yaas
+effort: M
+reported: 2026-12-21
+found_in: 1.0.1 (15)
+fixed_in: null
+issue: null
+source:
+  - Owner, 2026-12-21, on the store pictures for 1.0.1: "What I would like to see is the same title that has the gradient animation be in the App Store listing. This sounds like a product backlog idea, but I still want it to at least match the theme, even if it's only static images."
+summary: |
+  On the website (timeit.ae) the name "Time it" carries three colours (blue, yellow, pink) that move slowly through the letters.
+  The owner wants the same moving title in the App Store listing. Store pictures cannot move.
+  For version 1.0.1 the store pictures take the website's theme as still pictures. This item is the moving version.
+  The owner gave no priority; Medium is a placeholder.
+proposal: |
+  Not decided. The App Store shows movement only in an app preview video, so the likely form is a short preview video that opens with the website's title and then shows the app.
+  Open points for the owner when the item is picked up:
+  - A preview video, or another form.
+  - How long the title holds before the app screens start.
+  - Whether the video replaces the first store picture or sits before the pictures.
+acceptance: |
+  - to be written when the item is picked up
+decision_needed: null
+links:
+  - https://github.com/1mposer/time-it-site

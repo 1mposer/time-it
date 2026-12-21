@@ -86,3 +86,4 @@ PR-085,The bell's closing animation breaks off at the end,Done,High,done,Bug,Das
 PR-086,Launch animation as a small video,Backlog,Low,not done,Enhancement,Opening,Yaas,M,2026-12-18,1.0 (14),,
 PR-087,Variable library with light and dark modes for the design file,Backlog,Low,not done,Enhancement,Docs,Yaas,M,2026-12-18,1.0 (14),,
 PR-088,"Gold rating when every reading is in range, and a second look at how the score and the rating are given",Backlog,High,not done,Enhancement,Server,Yaas,L,2026-12-19,1.0 (14),,
+PR-089,"Animated gradient title in the App Store listing, like the website's title",Backlog,Medium,not done,Enhancement,Build,Yaas,M,2026-12-21,1.0.1 (15),,
