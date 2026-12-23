@@ -1,0 +1,39 @@
+id: PR-090
+title: Version 1.0.2: point the App Store privacy and support links to timeit.ae
+type: Bug
+priority: Medium
+status: Backlog
+triaged: no
+area: Build
+owner: Yaas
+effort: S
+reported: 2026-12-23
+found_in: 1.0.1 (15)
+fixed_in: null
+issue: null
+source:
+  - Owner, 2026-12-23, after a status check of the live version 1.0.1: "add the two timeit.ae addresses to the product backlog for 1.0.2"
+  - Status check of 2026-12-23: App Store Connect (App Privacy page and the 1.0.1 version page) and the public store pages for the US and the UAE
+summary: |
+  Version 1.0.1 is live (released 2026-12-23). Its App Store page still holds the two old GitHub Pages addresses.
+  Privacy Policy URL: https://1mposer.github.io/time-it-site/privacy.html
+  Support URL: https://1mposer.github.io/time-it-site/support.html
+  The app is correct. Build 15 opens https://timeit.ae/privacy.html from Settings.
+  The old addresses redirect (301) to the same pages on timeit.ae, so the store links still open the correct pages. They stop working if that redirect stops.
+  The two fields cannot be changed on a live version. Apple's App Privacy page says: "To make changes to the privacy policy, create a new app version." The Support URL field is locked on the 1.0.1 page.
+  The owner gave no priority; Medium is a placeholder.
+proposal: |
+  When version 1.0.2 is created in App Store Connect, and before it goes to App Review, set the two fields:
+  - Privacy Policy URL (App Privacy page): https://timeit.ae/privacy.html
+  - Support URL (version 1.0.2 page): https://timeit.ae/support.html
+  Apple copies both old values into the new version, so each field must be changed by hand.
+  No change to the app is necessary.
+acceptance: |
+  - The App Privacy page in App Store Connect shows https://timeit.ae/privacy.html as the Privacy Policy URL.
+  - The version 1.0.2 page shows https://timeit.ae/support.html as the Support URL.
+  - After version 1.0.2 is released, the public store pages for the US and the UAE contain no github.io address.
+  - https://timeit.ae/privacy.html and https://timeit.ae/support.html each return status 200.
+decision_needed: null
+links:
+  - https://timeit.ae/privacy.html
+  - https://timeit.ae/support.html
