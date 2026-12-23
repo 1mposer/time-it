@@ -1,0 +1,42 @@
+# Map: the release of version 1.0.2
+
+Purpose: the one page that shows where the plan for version 1.0.2 stands. It lists the decisions made and points to the tickets that hold their detail. Open tickets are the files in [`issues/`](issues/) with `Status: open`.
+
+## Destination
+
+A locked scope and order for version 1.0.2: which backlog items go in, in what order, and what each one needs first (a Figma frame, a server change, or a ruling from the owner). No build briefs and no code. (Owner, 2026-12-23.)
+
+## Notes
+
+- **How this map works:** the wayfinder skill, with tickets as local files. A ticket is one question. To take one: set `Status: claimed` first, answer it, write the answer under `## Answer`, set `Status: resolved`, then add one line under "Decisions so far" here. A ticket is free to take when every ticket on its `Blocked by` line is resolved. One ticket per session; research tickets are the exception.
+- **Kind of release:** a small maintenance release. (Owner, 2026-12-23.)
+- **Release rule:** the small items set the date. A large item (WeatherKit, HealthKit, real dust data) goes in only if it is ready; one that is not ready moves to the next version. (Owner, 2026-12-23.)
+- **Scope as the owner ruled it on 2026-12-23.** The backlog sheet shows these items with Version 1.0.2 (`docs/post-release/`).
+  - App, ready to build with no open decision: the Daily Report wording leftovers (PR-080), finishing an interrupted "Delete my data" (PR-063), the message when notification settings could not be saved (PR-069).
+  - App, waiting for a ticket here: the wizard metrics slider (PR-004), the notifications switch tap (PR-006), the opening frame-drop check (PR-011), the gradient wordmark in the opening animation (new, no backlog item yet), the report screen green on green (PR-072), the wizard tiles green (PR-073).
+  - Large, in only if ready: WeatherKit as a second weather source (PR-039), the HealthKit connection with no screens (new, no backlog item yet), real dust data (PR-066).
+  - Store page: the privacy and support links to timeit.ae (PR-090), the animated gradient title (PR-089).
+  - Hosting, the owner's own tasks with dates: database backups on the higher Railway plan, 2026-12-25 (PR-070); deploy settings out of `railway.json`, before 2027-01-01 (PR-068).
+- **Standing rules for every session on this map:** fetch from GitHub first. Ask the owner for the priority of a new backlog item; never file a placeholder. The Drive copy of the backlog sheet is refreshed with every backlog change. Figma comes before code for anything people see. Questions to the owner: one at a time, in plain words, with numbered lists.
+- **Skills to consult:** `grilling` and `domain-modeling` for grilling tickets; `prototype` for prototype tickets; `research` for research tickets. Domain words: `docs/CONTEXT.md`.
+
+## Decisions so far
+
+<!-- one line per resolved ticket: its name as a link, then the gist of the answer -->
+
+- [HealthKit with no screen: Apple's rules](issues/01-healthkit-with-no-screen-apple-rules.md): no rule bans it outright, but three review guidelines and reported rejections point against it; the safest form is no HealthKit in the build until the version that shows steps.
+- [A source for real dust data](issues/02-a-source-for-real-dust-data.md): Open-Meteo's air quality API (CAMS) fits best, the current provider Meteosource is the runner-up, WeatherKit has none; dust forecasts reach only about 4 to 5 days of the app's 7.
+- [WeatherKit beside the current weather source](issues/03-weatherkit-beside-the-current-weather-source.md): the data fits except hourly moon and the time zone, 500,000 calls a month are included, and Apple's credit and caching rules reach the app's screens and the server's cache.
+
+## Not yet specified
+
+- **What a failed phone check adds.** If the frame-drop count is above zero, or the notifications switch does ignore a tap, a fix joins the list. Its size is unknown until the checks are done.
+- **The order in which the server and the app ship the large items.** It depends on what the research finds for WeatherKit and for dust, and on what the owner then chooses.
+- **Store text and App Privacy answers.** HealthKit and WeatherKit may each force changes there (a credit for Apple Weather, a Health entry in the privacy answers). The size is unknown until the research is in.
+- **The weather data credit.** The owner ruled the credit item (PR-061) out of 1.0.2. If WeatherKit's credit rules force a credit onto a screen, that ruling may need a second look.
+
+## Out of scope
+
+- **Items the owner ruled out of 1.0.2 on 2026-12-23:** the Xcode 27 and library update (PR-054), onboarding v2 and the dad test (PR-014), the gold rating (PR-088), Fahrenheit as a setting (PR-002), paging the device selection in the push jobs (PR-029), the plain-language rework (PR-033), real marine data (PR-046), the weather data credit (PR-061), keeping the last good forecast across restarts (PR-062), real PostgreSQL in the automatic tests (PR-064), the stale Figma file (PR-083). The Jev concerns layer (PR-036) is deprecated and its row is removed.
+- **Build briefs, the test plan, the build number and the App Review submission steps.** The owner chose a map that ends at scope and order.
+- **Which build method the 1.0.2 work uses.** A separate ruling after this map closes.
