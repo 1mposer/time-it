@@ -32,3 +32,20 @@ Which rules does every agent follow in the new file, and where is the one place 
 The first thing this ticket must settle is therefore the foundation: where the variables, styles and components of the new file live (the archive as a library, copies inside the new file, or a small library file of their own). The other rules build on that answer.
 
 **2026-12-23, the owner.** He stated that both Figma files are unreliable and that a plan must be set to update them completely. His words are in the map under "Not yet specified". No plan is written yet; he sets it with the session that takes this up.
+
+**2026-12-23, an inventory of every Figma rule already written, by two agents.** Start here.
+
+- Rules in this repo, about 80, each with its place: [research/14-figma-rules-inside-the-repo.md](../research/14-figma-rules-inside-the-repo.md).
+- Rules outside the repo (the owner's global instructions, the skills, the session notes and the rest of his setup), about 50: kept out of this public repo, on the Linux machine in `~/time-it-ship-ledger/figma-rules-2026-12-23/`. Read its `README.md` first. It holds the full summary, and one finding that changes the question "where is the one place they are written".
+
+What the repo inventory shows:
+
+- **Rules that carry over as they are:** Figma before code (ADR-0008), no design values in docs (ADR-0009), Figma facts come from a live read only, the session does not call Figma itself and a second agent proves the work with node ids and pictures, owner decisions on one page with a picture per frame.
+- **`docs/design/FIGMA.md` is the old file's record.** About 25 of its 282 lines are rules or tool facts that carry over. The rest is addresses, about 477 node ids, gate states and history. It also breaks its own rule: it says it holds no inventory, and it holds page maps and frame lists.
+- **The repo defines no status mark.** The orange stale outline, the red deprecated outline, "edit in place", "one current set per page" and "no half-built screen for approval" are written only outside the repo.
+- **"Figma before code" has exceptions that no rule lists.** The owner made code-first exceptions several times. The order "approve, then move to the screens page, then build" is written three different ways.
+- **Delete or archive:** the old record shows both. One rule is needed.
+- **Spacing:** the 1.4x rule asks for 8 and 4 steps. The old file's spacing steps (4, 8, 10, 14, 16) do not fit it, and the new file has no spacing variables.
+- **Light and dark:** the old rule is separate pages and a variable mode on the frame. The new file has both on one page, with no mode.
+- **Small faults:** ADR-0008 points to a wrong section of FIGMA.md; `ios/README.md` names the old file as the source of truth; Swift comments cite node ids of the old file.
+- **No rule exists yet for:** names of frames and layers, the pages of the new file, where its variables, styles and components live, an "approved" mark, and where the new file's link is written.
