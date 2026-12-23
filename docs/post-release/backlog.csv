@@ -33,7 +33,6 @@ PR-032,One bounded retry for a transient push failure,Done,Low,done,Enhancement,
 PR-033,Plain-language rework of the shipped range surfaces,Backlog,Medium,not done,Enhancement,Dashboard,Yaas,L,2026-11-18,1.0 (11),,https://github.com/1mposer/time-it/issues/62
 PR-034,Scratch-wizard power-user path and Add-sheet wizard deprecation,Backlog,Low,not done,Enhancement,Wizard,Yaas,L,2026-11-18,1.0 (11),,https://github.com/1mposer/time-it/issues/63
 PR-035,Natural-language activity authoring,Backlog,Low,not done,Enhancement,Wizard,Yaas,L,2026-11-18,1.0 (11),,https://github.com/1mposer/time-it/issues/64
-PR-036,Jev concerns layer (practitioner language),Backlog,Medium,not done,Enhancement,Server,Yaas,L,2026-11-18,1.0 (11),,https://github.com/1mposer/time-it/issues/65
 PR-037,Make feedback kind required,Done,Low,done,Polish,Server,Yaas,S,2026-11-18,1.0 (11),server 2026-12-14,https://github.com/1mposer/time-it/issues/66
 PR-038,Plus or minus one hour flexibility,Backlog,Low,not done,Enhancement,Wizard,Yaas,M,2026-11-18,1.0 (11),,https://github.com/1mposer/time-it/issues/67
 PR-039,Apple WeatherKit as a second weather source,Backlog,Medium,not done,Enhancement,Server,Yaas,L,2026-11-18,1.0 (11),,https://github.com/1mposer/time-it/issues/12
