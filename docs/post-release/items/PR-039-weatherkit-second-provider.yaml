@@ -1,13 +1,15 @@
 id: PR-039
-title: Apple WeatherKit as a second weather source
+title: Build an Apple weather reader, switched off
 type: Enhancement
 priority: Medium
-status: Backlog
+status: Scheduled
 area: Server
 version: 1.0.2
 reported: 2026-11-18
 found_in: 1.0 (11)
 fixed_in: null
+built: none
+reference: .scratch/version-1.0.2/issues/04-what-the-weatherkit-work-in-1-0-2-is.md
 issue: https://github.com/1mposer/time-it/issues/12
 source:
   - docs/issues/ROADMAP.md (section Deferred): WeatherKit

@@ -1,5 +1,5 @@
 id: PR-055
-title: Deepen the notifications-enable flow in DeviceRegistration
+title: Simplify how the app turns notifications on
 type: Enhancement
 priority: Low
 status: Backlog
@@ -8,6 +8,8 @@ version: null
 reported: 2026-11-18
 found_in: 1.0 (11)
 fixed_in: null
+built: none
+reference: ios/TimeIt/TimeIt/Services/DeviceRegistration.swift
 issue: https://github.com/1mposer/time-it/issues/24
 source:
   - GitHub issue #24

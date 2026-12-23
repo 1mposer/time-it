@@ -1,5 +1,5 @@
 id: PR-049
-title: Build 8 review deferrals (minute tick, formatter cache, stale slot)
+title: Fix three small dashboard leftovers from review
 type: Polish
 priority: Low
 status: Backlog
@@ -8,6 +8,8 @@ version: null
 reported: 2026-11-18
 found_in: 1.0 (11)
 fixed_in: null
+built: part
+reference: docs/issues/current/handoff-depth-pass.md
 issue: https://github.com/1mposer/time-it/issues/75
 source:
   - docs/issues/ROADMAP.md (section Deferred): build 8 deferrals

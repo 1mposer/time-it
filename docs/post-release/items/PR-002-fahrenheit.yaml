@@ -1,5 +1,5 @@
 id: PR-002
-title: Temperature unit (°F) as a Settings row
+title: Add a °C or °F choice to Settings
 type: Enhancement
 priority: Medium
 status: Backlog
@@ -8,6 +8,8 @@ version: null
 reported: 2026-11-12
 found_in: 1.0 (10)
 fixed_in: null
+built: none
+reference: docs/issues/current/implement-spec-fresh-eyes-ux.md
 issue: https://github.com/1mposer/time-it/issues/39
 source:
   - fresh-eyes note 7; spec row 14, owner ruled 14a (mph now, °F later)

@@ -1,14 +1,16 @@
 id: PR-050
-title: Rainfall and cloud-coverage map for rain and cloud hunters
+title: Add a rain and cloud map
 type: Enhancement
 priority: Low
 status: Backlog
-triaged: yes
+reviewed: yes
 area: Dashboard
 version: null
 reported: 2026-11-18
 found_in: 1.0 (11)
 fixed_in: null
+built: none
+reference: null
 issue: https://github.com/1mposer/time-it/issues/37
 source:
   - GitHub issue #37

@@ -1,5 +1,5 @@
 id: PR-028
-title: Verify push addresses at registration and periodically
+title: Check push addresses when new and each week
 type: Enhancement
 priority: Low
 status: Backlog
@@ -8,6 +8,8 @@ version: null
 reported: 2026-11-18
 found_in: 1.0 (11)
 fixed_in: null
+built: none
+reference: docs/issues/completed/ship-phase.md
 issue: https://github.com/1mposer/time-it/issues/57
 source:
   - ship gate ruling R-01 and amendment A-1 (address verification left for post-1.0)

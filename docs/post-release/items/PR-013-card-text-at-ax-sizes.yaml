@@ -1,5 +1,5 @@
 id: PR-013
-title: Card title and "Score" label outgrow the ring numeral at the accessibility sizes
+title: Keep card text smaller than the ring number
 type: Polish
 priority: Low
 status: Backlog
@@ -8,6 +8,8 @@ version: null
 reported: 2026-11-15
 found_in: 1.0 (10)
 fixed_in: null
+built: part
+reference: ios/TimeIt/TimeIt/Views/ScoreRingCardView.swift
 issue: https://github.com/1mposer/time-it/issues/45
 source:
   - tester note 36 (second half); morning page item 05; owner ruled 06b on the 2026-11-15 decisions page (park it)

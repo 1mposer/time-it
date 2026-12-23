@@ -1,13 +1,15 @@
 id: PR-069
-title: Tell the person when notification settings could not be saved because the server is busy
+title: Say when notification settings could not be saved
 type: Enhancement
 priority: Medium
-status: Backlog
+status: Scheduled
 area: Notifications
 version: 1.0.2
 reported: 2026-12-02
 found_in: 1.0 (11)
 fixed_in: null
+built: none
+reference: ios/TimeIt/TimeIt/Services/DeviceRegistration.swift
 issue: null
 source:
   - Release Captain ruling 2026-12-02 (only matters once the traffic limits are switched from watch-only to on; pick up together with that switch)

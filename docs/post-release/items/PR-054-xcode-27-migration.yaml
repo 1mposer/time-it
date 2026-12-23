@@ -1,14 +1,16 @@
 id: PR-054
-title: Migrate to Xcode 27 / iOS 27 SDK and update server dependencies
+title: Update the Apple build tools and server libraries
 type: Enhancement
 priority: High
-status: Scheduled
-triaged: yes
+status: Backlog
+reviewed: yes
 area: Build
 version: null
 reported: 2026-11-18
 found_in: 1.0 (11)
 fixed_in: null
+built: part
+reference: docs/issues/ROADMAP.md
 issue: https://github.com/1mposer/time-it/issues/30
 source:
   - GitHub issue #30

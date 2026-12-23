@@ -1,5 +1,5 @@
 id: PR-048
-title: Surprise notification (out-of-range Perfect alert)
+title: Alert for Perfect windows outside the set hours
 type: Enhancement
 priority: Low
 status: Backlog
@@ -8,6 +8,8 @@ version: null
 reported: 2026-11-18
 found_in: 1.0 (11)
 fixed_in: null
+built: none
+reference: docs/adr/0006-device-keyed-push-evaluation.md
 issue: https://github.com/1mposer/time-it/issues/74
 source:
   - docs/issues/ROADMAP.md (section Deferred): surprise notification

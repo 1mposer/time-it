@@ -1,5 +1,5 @@
 id: PR-038
-title: Plus or minus one hour flexibility
+title: Add a one-hour margin to each range
 type: Enhancement
 priority: Low
 status: Backlog
@@ -8,6 +8,8 @@ version: null
 reported: 2026-11-18
 found_in: 1.0 (11)
 fixed_in: null
+built: none
+reference: docs/issues/completed/implementation-spec-14-dashboard-rework.md
 issue: https://github.com/1mposer/time-it/issues/67
 source:
   - docs/issues/ROADMAP.md (section Deferred): flexibility

@@ -1,14 +1,14 @@
 id: PR-084
-title: Floating "+" button at the bottom right, with Refresh and the notifications bell inside it
+title: Add a floating plus button with quick actions
 type: Enhancement
 priority: High
 status: Done
-triaged: yes
 area: Dashboard
 version: null
 reported: 2026-12-17
 found_in: 1.0 (14)
 fixed_in: 1.0.1 (15), merged to main 2026-12-19
+reference: ios/TimeIt/TimeIt/Views/FloatingPlusButton.swift
 issue: null
 source:
   - Owner, 2026-12-17, point 4 of his list for this update: "4. Floating "+" button (see my screenshot): move "+" from under the cards to the bottom right, in thumb reach. * Collapsed: only the big "+", same as today's. * Expanded: two more buttons appear. * Refresh replaces the "Updated <time>" text at the bottom right. Every press gives a haptic. After 2 presses, later presses give the haptic but make no API call. The count resets every 60 minutes. * Notifications bell, moved here from the dashboard. * Move the Activity cards up into the bell's old spot to close the gap under the hero section. * Gate: I approve where the cards end up before it's built."

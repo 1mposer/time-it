@@ -1,5 +1,5 @@
 id: PR-025
-title: Recovery and error copy ignores Dynamic Type; VoiceOver reads raw symbol names
+title: Make error text scale and label its icons
 type: Polish
 priority: Low
 status: Backlog
@@ -8,6 +8,8 @@ version: null
 reported: 2026-11-18
 found_in: 1.0 (11)
 fixed_in: null
+built: none
+reference: ios/TimeIt/TimeIt/Views/DashboardView.swift
 issue: https://github.com/1mposer/time-it/issues/54
 source:
   - ship gate ruling R-50 (DEFER-POST)

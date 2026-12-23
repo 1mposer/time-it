@@ -1,5 +1,5 @@
 id: PR-080
-title: Finish the Daily Report wording in the two places people still see the word digest
+title: Replace the last digest wording with report
 type: Polish
 priority: High
 status: In progress
@@ -8,6 +8,8 @@ version: 1.0.2
 reported: 2026-12-11
 found_in: 1.0 (13)
 fixed_in: null
+built: part
+reference: docs/issues/ROADMAP.md
 issue: null
 source:
   - Owner order, 2026-12-10 ("change name of daily digest to daily report")

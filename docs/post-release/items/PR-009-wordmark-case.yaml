@@ -1,14 +1,14 @@
 id: PR-009
-title: Wordmark case — "Time it" or "Time It"
+title: Use one spelling of the app name
 type: Decision
 priority: Low
 status: Done
-triaged: yes
 area: Opening
 version: null
 reported: 2026-11-12
 found_in: 1.0 (10)
 fixed_in: 1.0 (10)
+reference: docs/issues/current/implement-spec-fresh-eyes-ux.md
 issue: null
 source:
   - spec Q2 (ruled b: opening on first launch only); the case half was not answered
@@ -19,7 +19,5 @@ proposal: |
   Pick one; sweep the opening, Welcome frame, feedback sheets and App Store copy.
 acceptance: |
   - one case everywhere; a unit test on HeaderCopy / opening copy pins it
-decision_needed: |
-  "Time it" or "Time It". Ruled 2026-11-13: "Time it" — swept (Info.plist display name
-  and location prompt, DashboardView, SettingsView) and pinned by WordmarkCaseTests.
+decision_needed: null
 links: []

@@ -1,13 +1,15 @@
 id: PR-014
-title: Onboarding v2 build and the watched-session dad-test round (moved after 1.0)
+title: Build the new first-run flow and test it
 type: Enhancement
 priority: High
-status: Scheduled
+status: Backlog
 area: Wizard
 version: null
 reported: 2026-11-18
 found_in: 1.0 (11)
 fixed_in: null
+built: none
+reference: docs/issues/ROADMAP.md
 issue: https://github.com/1mposer/time-it/issues/18
 source:
   - ship gate decision page, ruling 2 (owner, 2026-11-18) — 1.0 ships with today's first run

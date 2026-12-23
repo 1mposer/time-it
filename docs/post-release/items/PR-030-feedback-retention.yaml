@@ -1,5 +1,5 @@
 id: PR-030
-title: Retention and clean-up for stored feedback
+title: Delete old feedback after a set time
 type: Enhancement
 priority: Low
 status: Needs decision
@@ -8,6 +8,8 @@ version: null
 reported: 2026-11-18
 found_in: 1.0 (11)
 fixed_in: null
+built: none
+reference: docs/adr/0010-data-retention-privacy-posture.md
 issue: https://github.com/1mposer/time-it/issues/59
 source:
   - ship gate ruling R-25 (retention left for post-1.0)

@@ -1,14 +1,14 @@
 id: PR-007
-title: Dependabot alert — minimatch via nodemon (dev-only)
+title: Remove the dev tool with a security alert
 type: Bug
 priority: Low
 status: Done
-triaged: yes
 area: Build
 version: null
 reported: 2026-11-11
 found_in: 1.0 (10)
 fixed_in: server 2026-12-14
+reference: package.json
 issue: https://github.com/1mposer/time-it/issues/43
 source:
   - lane LOCKDOWN report; Dependabot alert #13

@@ -1,13 +1,15 @@
 id: PR-066
-title: Real dust data
+title: Bring back Dust Alert with real dust data
 type: Enhancement
 priority: Medium
-status: Backlog
+status: Scheduled
 area: Server
 version: 1.0.2
 reported: 2026-12-02
 found_in: 1.0 (11)
 fixed_in: null
+built: none
+reference: .scratch/version-1.0.2/issues/06-how-real-dust-comes-back-in-1-0-2.md
 issue: null
 source:
   - Release Captain ruling 2026-12-02 (needs a provider decision and possibly cost; owner decides after launch)

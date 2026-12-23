@@ -1,5 +1,5 @@
 id: PR-057
-title: Device-snapshot store: one domain-verb module over the db seam
+title: Put all device database queries in one file
 type: Enhancement
 priority: Low
 status: Backlog
@@ -8,6 +8,8 @@ version: null
 reported: 2026-11-18
 found_in: 1.0 (11)
 fixed_in: null
+built: none
+reference: src/routes/devices.js
 issue: https://github.com/1mposer/time-it/issues/21
 source:
   - GitHub issue #21

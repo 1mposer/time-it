@@ -1,14 +1,16 @@
 id: PR-053
-title: Triple-tap any component to suggest, linked to that component
+title: Triple-tap any part to send a suggestion
 type: Enhancement
 priority: Low
 status: Backlog
-triaged: yes
+reviewed: yes
 area: Settings
 version: null
 reported: 2026-11-18
 found_in: 1.0 (11)
 fixed_in: null
+built: none
+reference: ios/TimeIt/TimeIt/Views/FeedbackView.swift
 issue: https://github.com/1mposer/time-it/issues/32
 source:
   - GitHub issue #32

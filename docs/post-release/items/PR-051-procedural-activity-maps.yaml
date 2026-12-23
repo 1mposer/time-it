@@ -1,14 +1,16 @@
 id: PR-051
-title: Generated maps on the Activity detail page
+title: Add weather maps to the Activity page
 type: Enhancement
 priority: Low
 status: Backlog
-triaged: yes
+reviewed: yes
 area: Detail
 version: null
 reported: 2026-11-18
 found_in: 1.0 (11)
 fixed_in: null
+built: none
+reference: null
 issue: https://github.com/1mposer/time-it/issues/36
 source:
   - GitHub issue #36

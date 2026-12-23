@@ -1,14 +1,14 @@
 id: PR-003
-title: Detail for a day whose window has passed shows nothing useful
+title: Never show an empty page for passed days
 type: Decision
 priority: High
 status: Done
-triaged: yes
 area: Detail
 version: null
 reported: 2026-11-12
 found_in: 1.0 (10)
 fixed_in: 1.0 (11)
+reference: docs/issues/current/build-11-rethink-lane.md
 issue: null
 source:
   - build-9 addendum item 6 (red "No Window" on a passed day); spec row 6 (unruled)

@@ -1,14 +1,14 @@
 id: PR-032
-title: One bounded retry for a transient push failure
+title: Retry a failed push once
 type: Enhancement
 priority: Low
 status: Done
-triaged: yes
 area: Notifications
 version: null
 reported: 2026-11-18
 found_in: 1.0 (11)
 fixed_in: server 2026-12-14
+reference: src/notifications/apns.js
 issue: https://github.com/1mposer/time-it/issues/61
 source:
   - ship gate ruling R-10 (ACCEPT; one bounded retry post-1.0)

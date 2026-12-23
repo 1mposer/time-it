@@ -1,5 +1,5 @@
 id: PR-047
-title: Pro tier (StoreKit and paywall) and iCloud sync
+title: Add a paid Pro tier and iCloud sync
 type: Enhancement
 priority: Low
 status: Backlog
@@ -8,6 +8,8 @@ version: null
 reported: 2026-11-18
 found_in: 1.0 (11)
 fixed_in: null
+built: none
+reference: docs/adr/0001-no-accounts-guest-first.md
 issue: https://github.com/1mposer/time-it/issues/73
 source:
   - docs/issues/ROADMAP.md (section Deferred): Pro and iCloud

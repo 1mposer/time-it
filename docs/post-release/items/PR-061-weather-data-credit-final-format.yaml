@@ -1,5 +1,5 @@
 id: PR-061
-title: Weather data credit — choose and build the final format
+title: Choose and build the final weather data credit
 type: Decision
 priority: Medium
 status: Needs decision
@@ -8,6 +8,8 @@ version: null
 reported: 2026-12-02
 found_in: 1.0 (11)
 fixed_in: null
+built: none
+reference: ios/TimeIt/TimeIt/Views/SettingsView.swift
 issue: null
 source:
   - owner ruling 2026-12-02 (1.0 ships a plain Settings row)

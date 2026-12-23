@@ -1,5 +1,5 @@
 id: PR-017
-title: Offline fallback forecast shows no date in the footer
+title: Show the date of an old saved forecast
 type: Polish
 priority: Low
 status: Backlog
@@ -8,6 +8,8 @@ version: null
 reported: 2026-11-18
 found_in: 1.0 (11)
 fixed_in: null
+built: none
+reference: ios/TimeIt/TimeIt/ViewModels/DashboardViewModel.swift
 issue: https://github.com/1mposer/time-it/issues/46
 source:
   - ship gate ruling R-21 (DEFER-POST)

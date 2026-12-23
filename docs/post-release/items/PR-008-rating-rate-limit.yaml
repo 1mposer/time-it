@@ -1,14 +1,14 @@
 id: PR-008
-title: Rate limit on POST /api/v1/rating (lane THROTTLE)
+title: Limit rating requests from each phone
 type: Enhancement
 priority: Medium
 status: Done
-triaged: yes
 area: Server
 version: null
 reported: 2026-11-11
 found_in: 1.0 (10)
 fixed_in: 1.0 (13)
+reference: docs/issues/completed/ship-phase.md
 issue: null
 source:
   - build-10 lane plan, lane THROTTLE — owner: "later"

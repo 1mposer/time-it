@@ -1,14 +1,16 @@
 id: PR-052
-title: Hyper-local data sources for different activities
+title: Find local data sources for each activity
 type: Enhancement
 priority: Low
 status: Backlog
-triaged: yes
+reviewed: yes
 area: Server
 version: null
 reported: 2026-11-18
 found_in: 1.0 (11)
 fixed_in: null
+built: none
+reference: null
 issue: https://github.com/1mposer/time-it/issues/35
 source:
   - GitHub issue #35

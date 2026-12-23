@@ -1,5 +1,5 @@
 id: PR-045
-title: Air-quality adapter
+title: Add an air quality reading
 type: Enhancement
 priority: Low
 status: Backlog
@@ -8,6 +8,8 @@ version: null
 reported: 2026-11-18
 found_in: 1.0 (11)
 fixed_in: null
+built: none
+reference: .scratch/version-1.0.2/issues/02-a-source-for-real-dust-data.md
 issue: https://github.com/1mposer/time-it/issues/72
 source:
   - docs/issues/ROADMAP.md (section Deferred): air quality

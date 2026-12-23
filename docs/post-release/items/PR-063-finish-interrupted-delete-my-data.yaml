@@ -1,13 +1,15 @@
 id: PR-063
-title: Finish an interrupted "Delete my data" on the next launch
+title: Finish an interrupted data delete at next launch
 type: Enhancement
 priority: Medium
-status: Backlog
+status: Scheduled
 area: Settings
 version: 1.0.2
 reported: 2026-12-02
 found_in: 1.0 (11)
 fixed_in: null
+built: none
+reference: ios/TimeIt/TimeIt/Services/DataEraseFlow.swift
 issue: null
 source:
   - Release Captain ruling 2026-12-02 (kept simple for 1.0; pick up after launch)

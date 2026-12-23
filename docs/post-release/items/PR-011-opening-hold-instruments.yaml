@@ -1,5 +1,5 @@
 id: PR-011
-title: Opening sequence — on-device frame-drop check still owed
+title: Check the opening animation for dropped frames
 type: Polish
 priority: High
 status: Scheduled
@@ -8,6 +8,8 @@ version: 1.0.2
 reported: 2026-11-12
 found_in: 1.0 (10)
 fixed_in: null
+built: none
+reference: .scratch/version-1.0.2/issues/11-phone-check-frame-drops-in-the-opening-animation.md
 issue: https://github.com/1mposer/time-it/issues/44
 source:
   - lane POLISH report (item 5): simulator windows could not judge the lag honestly

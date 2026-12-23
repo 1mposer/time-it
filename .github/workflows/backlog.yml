@@ -1,0 +1,44 @@
+# Product backlog check. Runs only when the backlog or its tool changes.
+# - the tool's own tests: each column rule has a case that must fail.
+# - `--check`: every item obeys the schema and the column rules, every reference
+#   exists in the repository, and backlog.csv matches the items.
+# The owner's Google Sheet reads backlog.csv from GitHub, so a commit that fails
+# here would show a wrong or broken sheet.
+# It also runs once a day: a commit that moves or deletes a file an item refers
+# to does not change the backlog, so only the daily run catches it. The path
+# filter is on purpose: the hosting platform waits for every check on a pushed
+# commit before it deploys the server, and a backlog fault must not hold a
+# server deploy that does not touch the backlog.
+name: Backlog
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - docs/post-release/**
+      - tools/post_release_export.py
+      - tools/test_post_release_export.py
+      - .github/workflows/backlog.yml
+  pull_request:
+    paths:
+      - docs/post-release/**
+      - tools/post_release_export.py
+      - tools/test_post_release_export.py
+      - .github/workflows/backlog.yml
+  schedule:
+    # Every day at 03:00 UTC.
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backlog-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    name: backlog check
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 -m unittest discover -s tools -p 'test_*.py'
+      - run: python3 tools/post_release_export.py --check

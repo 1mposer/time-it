@@ -1,5 +1,5 @@
 id: PR-021
-title: Install identity storage can be restored from a backup or re-minted in an edge launch
+title: Review how the app stores its install identity
 type: Enhancement
 priority: Low
 status: Backlog
@@ -8,6 +8,8 @@ version: null
 reported: 2026-11-18
 found_in: 1.0 (11)
 fixed_in: null
+built: none
+reference: docs/adr/0001-no-accounts-guest-first.md
 issue: https://github.com/1mposer/time-it/issues/50
 source:
   - ship gate ruling R-40 (DEFER-POST)

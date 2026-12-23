@@ -1,14 +1,14 @@
 id: PR-077
-title: The same Perfect window is announced up to three times (alert and daily digest overlap)
+title: Stop announcing the same Perfect window three times
 type: Decision
 priority: High
 status: Done
-triaged: yes
 area: Notifications
 version: null
 reported: 2026-12-05
 found_in: 1.0 (13)
 fixed_in: server 2026-12-09
+reference: docs/adr/0006-device-keyed-push-evaluation.md
 issue: null
 source:
   - Owner note on his phone's notification list, 2026-12-05 ("a little redundant dont you think?")

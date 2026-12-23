@@ -1,14 +1,14 @@
 id: PR-071
-title: Shorten the install id in the server's stale-token warning to 8 characters like the other send-error lines
+title: Shorten the install ID in stale-address warnings
 type: Polish
 priority: Low
 status: Done
-triaged: yes
 area: Server
 version: null
 reported: 2026-12-03
 found_in: 1.0 (12)
 fixed_in: server 2026-12-14
+reference: src/jobs/dailyDigest.js
 issue: null
 source:
   - Release Captain ruling 2026-12-03

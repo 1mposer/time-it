@@ -1,14 +1,16 @@
 id: PR-083
-title: The Figma file is stale: prune it and bring every page up to the app as of version 1.0.1
+title: Clean up and update the old design file
 type: Polish
 priority: Medium
-status: Scheduled
-triaged: yes
+status: Backlog
+reviewed: yes
 area: Docs
 version: null
 reported: 2026-12-14
 found_in: 1.0 (13)
 fixed_in: null
+built: none
+reference: docs/design/FIGMA.md
 issue: null
 source:
   - Owner, 2026-12-14: "add to product backlog: figma is stale and needs to be prunded and updated to the currect version of the all v1.0.1 (this will happen post merge and post completion of all critical product backlog items)"

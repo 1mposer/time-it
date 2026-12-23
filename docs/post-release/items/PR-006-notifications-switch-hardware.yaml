@@ -1,5 +1,5 @@
 id: PR-006
-title: Notifications switch ignores a plain tap (hardware check owed)
+title: Check if the notifications switch ignores a tap
 type: Bug
 priority: Medium
 status: Needs decision
@@ -8,6 +8,8 @@ version: 1.0.2
 reported: 2026-11-11
 found_in: 1.0 (9)
 fixed_in: null
+built: none
+reference: .scratch/version-1.0.2/issues/12-phone-check-the-notifications-switch-and-a-plain-tap.md
 issue: https://github.com/1mposer/time-it/issues/42
 source:
   - fresh-eyes note 27 (build 8), b9-16 (build 9); lane FIXES item 6 — not reproducible under XCUI

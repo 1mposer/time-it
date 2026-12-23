@@ -1,5 +1,5 @@
 id: PR-064
-title: Run the database statements against a real PostgreSQL in the automatic tests
+title: Test database statements on a real database
 type: Enhancement
 priority: Medium
 status: Backlog
@@ -8,6 +8,8 @@ version: null
 reported: 2026-12-02
 found_in: 1.0 (11)
 fixed_in: null
+built: part
+reference: .github/workflows/ci.yml
 issue: null
 source:
   - Release Captain ruling 2026-12-02 (adding a database service to the test run was judged too risky while every deploy waits on those tests; pick up after launch)

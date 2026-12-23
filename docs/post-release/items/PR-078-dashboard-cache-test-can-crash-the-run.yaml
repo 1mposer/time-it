@@ -1,5 +1,5 @@
 id: PR-078
-title: One main-screen test can crash the unit test run (its stand-in server is not safe for two requests at once)
+title: One dashboard test can crash the test run
 type: Bug
 priority: Low
 status: Backlog
@@ -8,6 +8,8 @@ version: null
 reported: 2026-12-05
 found_in: 1.0 (13)
 fixed_in: null
+built: none
+reference: ios/TimeIt/TimeItTests/DashboardForecastCacheTests.swift
 issue: null
 source:
   - Unit suite run on the Mac, 2026-12-05 (one crash in DashboardForecastCacheTests.testAForegroundReloadThatMissesTheCacheKeepsTheCardsUp; the same suite passed in full on the next run)

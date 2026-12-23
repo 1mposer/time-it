@@ -1,14 +1,14 @@
 id: PR-001
-title: Location picker never tells you where you are set or what to do
+title: Show where the app's location comes from
 type: Enhancement
 priority: High
 status: Done
-triaged: yes
 area: Location
 version: null
 reported: 2026-11-12
 found_in: 1.0 (10)
 fixed_in: 1.0.1 (15), merged to main 2026-12-19
+reference: docs/issues/current/implement-spec-fresh-eyes-ux.md
 issue: https://github.com/1mposer/time-it/issues/38
 source:
   - owner, 2026-11-12 ("has always confused me")

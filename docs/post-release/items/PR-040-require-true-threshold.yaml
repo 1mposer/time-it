@@ -1,5 +1,5 @@
 id: PR-040
-title: requireTrue threshold type and kind validation
+title: Allow a limit that needs a yes reading
 type: Enhancement
 priority: Low
 status: Backlog
@@ -8,6 +8,8 @@ version: null
 reported: 2026-11-18
 found_in: 1.0 (11)
 fixed_in: null
+built: part
+reference: docs/issues/deferred/implement-spec-issue-8-require-true-threshold.md
 issue: https://github.com/1mposer/time-it/issues/8
 source:
   - docs/issues/ROADMAP.md (section Deferred): #8 requireTrue

@@ -1,14 +1,15 @@
 id: PR-087
-title: Variable library with light and dark modes for the design file
+title: Add light and dark design values to Figma
 type: Enhancement
 priority: Low
 status: Backlog
-triaged: no
 area: Docs
 version: null
 reported: 2026-12-18
 found_in: 1.0 (14)
 fixed_in: null
+built: none
+reference: docs/design/FIGMA.md
 issue: null
 source:
   - Owner, 2026-12-18: a variable library for the design file goes to the product backlog ("product backlog")

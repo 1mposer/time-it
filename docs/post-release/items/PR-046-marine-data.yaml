@@ -1,5 +1,5 @@
 id: PR-046
-title: Wire real marine data
+title: Add real sea and wave readings
 type: Enhancement
 priority: Medium
 status: Backlog
@@ -8,6 +8,8 @@ version: null
 reported: 2026-11-18
 found_in: 1.0 (11)
 fixed_in: null
+built: none
+reference: src/weather/parse.js
 issue: https://github.com/1mposer/time-it/issues/7
 source:
   - docs/issues/ROADMAP.md (section Deferred): marine data

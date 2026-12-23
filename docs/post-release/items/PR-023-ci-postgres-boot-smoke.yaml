@@ -1,5 +1,5 @@
 id: PR-023
-title: CI runs unit tests only: no Postgres, no boot smoke, not a deploy gate
+title: Run database and start-up tests before each deploy
 type: Enhancement
 priority: Low
 status: Backlog
@@ -8,6 +8,8 @@ version: null
 reported: 2026-11-18
 found_in: 1.0 (11)
 fixed_in: null
+built: part
+reference: .github/workflows/ci.yml
 issue: https://github.com/1mposer/time-it/issues/52
 source:
   - ship gate ruling R-48 (DEFER-POST)

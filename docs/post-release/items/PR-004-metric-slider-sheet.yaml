@@ -1,5 +1,5 @@
 id: PR-004
-title: Metrics step — the grid reflows under the finger when a tile opens its slider
+title: Stop wizard tiles jumping when a slider opens
 type: Polish
 priority: Medium
 status: Needs decision
@@ -8,6 +8,8 @@ version: 1.0.2
 reported: 2026-11-12
 found_in: 1.0 (10)
 fixed_in: null
+built: none
+reference: .scratch/version-1.0.2/issues/07-slider-design-for-the-wizard-metrics-step.md
 issue: https://github.com/1mposer/time-it/issues/40
 source:
   - build-9 addendum item 2; spec row 12 (owner marked b, then asked what "sheet" means)

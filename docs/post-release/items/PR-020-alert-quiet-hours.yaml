@@ -1,14 +1,14 @@
 id: PR-020
-title: Perfect-window alerts have no quiet hours
+title: Send no alerts at night
 type: Decision
 priority: Low
 status: Done
-triaged: yes
 area: Notifications
 version: null
 reported: 2026-11-18
 found_in: 1.0 (11)
 fixed_in: server 2026-12-09
+reference: docs/adr/0006-device-keyed-push-evaluation.md
 issue: https://github.com/1mposer/time-it/issues/49
 source:
   - ship gate ruling R-39 (DEFER-POST)

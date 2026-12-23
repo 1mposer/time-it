@@ -3,12 +3,12 @@ title: Rename an Activity from its detail page
 type: Enhancement
 priority: Critical
 status: Done
-triaged: yes
 area: Detail
 version: null
 reported: 2026-12-03
 found_in: 1.0 (13)
 fixed_in: 1.0.1 (15), merged to main 2026-12-19
+reference: ios/TimeIt/TimeIt/Services/ActivityRename.swift
 issue: null
 source:
   - Owner note during the phone checks of build 13, 2026-12-03 ("make it so i can rename the activity from the detailed activity page")

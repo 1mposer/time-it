@@ -1,14 +1,15 @@
 id: PR-070
-title: Upgrade Railway to Pro and turn on database backups, set for 25 December 2026 (1.0 ships without them, recorded risk)
+title: Upgrade the hosting plan and turn on backups
 type: Enhancement
 priority: Critical
-status: Backlog
-triaged: yes
+status: Scheduled
 area: Server
 version: 1.0.2
 reported: 2026-12-03
 found_in: 1.0 (12)
 fixed_in: null
+built: none
+reference: docs/RUNBOOK.md
 issue: null
 source:
   - Owner ruling 2026-12-03 (ship 1.0 without database backups as a recorded risk; upgrade the hosting plan after)

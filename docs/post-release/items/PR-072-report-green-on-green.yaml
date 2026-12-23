@@ -1,5 +1,5 @@
 id: PR-072
-title: Activity report screen — green on green is hard to read
+title: Report screen green on green is unreadable
 type: Polish
 priority: Medium
 status: In progress
@@ -8,6 +8,8 @@ version: 1.0.2
 reported: 2026-12-03
 found_in: 1.0 (13)
 fixed_in: null
+built: part
+reference: .scratch/version-1.0.2/issues/08-the-dark-look-for-the-report-screen-and-the-wizard-tiles.md
 issue: null
 source:
   - Owner order 2026-12-04 (ship-phase ruling 59) — the report screen's light background is being changed in the first update after 1.0

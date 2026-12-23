@@ -1,5 +1,5 @@
 id: PR-029
-title: Page the device selection in the push jobs
+title: Serve every device in the hourly push jobs
 type: Enhancement
 priority: Medium
 status: Backlog
@@ -8,6 +8,8 @@ version: null
 reported: 2026-11-18
 found_in: 1.0 (11)
 fixed_in: null
+built: none
+reference: docs/issues/completed/ship-phase.md
 issue: https://github.com/1mposer/time-it/issues/58
 source:
   - ship gate ruling R-06 (full paging left for post-1.0)

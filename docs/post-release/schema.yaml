@@ -1,20 +1,22 @@
 # Schema for docs/post-release/items/*.yaml (the flat subset tools/post_release_export.py reads)
 # Required unless marked optional.
 id:          string, "PR-NNN", unique, never reused
-title:       string, one line, the spreadsheet title
+title:       string, one line, the spreadsheet title — at most 8 words and 60 characters; it says what must be done (start with a verb) or, for a bug, what is wrong; plain words, no ID, no version, no name that only the code uses
 type:        enum [Bug, Enhancement, Polish, Decision]
 priority:    enum [Critical, High, Medium, Low]
-status:      enum [Backlog, Needs decision, In progress, Scheduled, Done]
-triaged:     enum [yes, no] (optional, default no) — the owner has reviewed the row and decided what happens to it; exported as "done" / "not done"
+status:      enum [Needs decision, Backlog, Scheduled, In progress, Done] — one meaning each: Needs decision = the item holds an open question for the owner (decision_needed); Backlog = no version; Scheduled = has a version, work not started; In progress = work started; Done = the whole task is complete and released (fixed_in is set)
+reviewed:    "yes" (optional) — the owner has reviewed the item and decided what happens to it. Only the owner sets it. The file never says "no": leave the line out. The column "Reviewed by owner" also shows yes for an item with a version and for a Done item
 area:        enum [Dashboard, Detail, Wizard, Settings, Location, Notifications, Opening, Server, Build, Docs]
 version:     string | null — the planned release of the item, for example "1.0.2"; null means no release is planned yet. Set only on the owner's ruling.
 reported:    date YYYY-MM-DD
 found_in:    string, "1.0 (10)" = marketing version (build)
-fixed_in:    string | null (optional until Done)
+fixed_in:    string | null — set on a Done item, null on every other item
+built:       enum [none, part] — how much of the work exists already; required on an item that is not Done. A Done item has no built line: the column shows "all" for it
+reference:   string | null — the one best link for the work: a repository path that exists (a spec, a work order, an ADR, the main code file), or "Figma ..." for a Figma frame, or null. The tool refuses a path that does not exist
 issue:       full GitHub issue URL | null (optional) — the one open issue this item is; exported as the last CSV column "Issue"
 source:      list of strings — tester note / issue / ruling references
 summary:     block string — what rubs, in the user's terms
 proposal:    block string — the intended change, concrete enough to code from
 acceptance:  block string — how we know it is done (one line per check)
-decision_needed: block string | null (optional) — the question the owner still has to answer
+decision_needed: block string | null (optional) — the question the owner still has to answer; set exactly when the status is Needs decision, null once it is answered
 links:       list of strings (optional) — docs/ paths, GitHub issues, artifact URLs

@@ -1,14 +1,14 @@
 id: PR-082
-title: Main screen buttons share one glass style
+title: Give all round buttons one glass style
 type: Polish
 priority: Medium
 status: Done
-triaged: yes
 area: Dashboard
 version: null
 reported: 2026-12-14
 found_in: 1.0 (13)
 fixed_in: 1.0.1 (15), merged to main 2026-12-19
+reference: ios/TimeIt/TimeIt/Views/Glass.swift
 issue: null
 source:
   - Owner, 2026-12-14: "on the dark and dark mode view, the add button and the information button are different. The information button, and all buttons, should share the liquid glass theme like the add button."

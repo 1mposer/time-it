@@ -1,5 +1,5 @@
 id: PR-005
-title: At AX5 the disabled wizard Next button is see-through over the list before scrolling
+title: Wizard Next button is see-through at large text
 type: Polish
 priority: Low
 status: Backlog
@@ -8,6 +8,8 @@ version: null
 reported: 2026-11-12
 found_in: 1.0 (10)
 fixed_in: null
+built: none
+reference: ios/TimeIt/TimeIt/Views/ActivityEditorView.swift
 issue: https://github.com/1mposer/time-it/issues/41
 source:
   - lane FIXES report (item 9 leftover), 2026-11-12

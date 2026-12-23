@@ -1,14 +1,15 @@
 id: PR-090
-title: Version 1.0.2: point the App Store privacy and support links to timeit.ae
+title: Change store privacy and support links to timeit.ae
 type: Bug
 priority: Medium
-status: Backlog
-triaged: no
+status: Scheduled
 area: Build
 version: 1.0.2
 reported: 2026-12-23
 found_in: 1.0.1 (15)
 fixed_in: null
+built: none
+reference: null
 issue: null
 source:
   - Owner, 2026-12-23, after a status check of the live version 1.0.1: "add the two timeit.ae addresses to the product backlog for 1.0.2"

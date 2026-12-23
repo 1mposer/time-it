@@ -1,14 +1,15 @@
 id: PR-088
-title: Gold rating when every reading is in range, and a second look at how the score and the rating are given
+title: Add a gold rating and rethink the score
 type: Enhancement
 priority: High
 status: Backlog
-triaged: no
 area: Server
 version: null
 reported: 2026-12-19
 found_in: 1.0 (14)
 fixed_in: null
+built: none
+reference: docs/adr/0011-day-score.md
 issue: null
 source:
   - Owner, 2026-12-19: "add to the product backlog as high; have a gold rating for the weather when it is all exactly in range. maybe also revisit how the score and rating are given"

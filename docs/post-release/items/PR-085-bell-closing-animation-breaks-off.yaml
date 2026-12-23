@@ -1,14 +1,14 @@
 id: PR-085
-title: The bell's closing animation breaks off at the end
+title: Bell closing animation breaks off at the end
 type: Bug
 priority: High
 status: Done
-triaged: yes
 area: Dashboard
 version: null
 reported: 2026-12-17
 found_in: 1.0 (14)
 fixed_in: 1.0.1 (15), merged to main 2026-12-19
+reference: ios/TimeIt/TimeIt/Views/FloatingPlusButton.swift
 issue: null
 source:
   - Owner, 2026-12-17, point 3 of his list for this update: "3. Bell fix (Mac): the end of the bell's closing animation breaks off. Fix it, then verify the bell is hidden when notifications are on."

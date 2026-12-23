@@ -1,14 +1,14 @@
 id: PR-081
-title: Pure dark look: no green anywhere in the app
+title: Remove the green tint from the app's look
 type: Enhancement
 priority: Critical
 status: Done
-triaged: yes
 area: Dashboard
 version: null
 reported: 2026-12-14
 found_in: 1.0 (13)
 fixed_in: 1.0.1 (15), merged to main 2026-12-19
+reference: ios/TimeIt/TimeIt/Views/Theme.swift
 issue: null
 source:
   - Owner, 2026-12-14: "I do not like the green that is used anywhere in the app, on figma/mess around page at the bottom, I have copied and pasted an old design we had where it was dark mode with no green (including the activity creation screen). This will need its own session after v1.0.1 is merged with main."

@@ -1,5 +1,5 @@
 id: PR-012
-title: Detail metric-card tap/lift and the app-wide gesture audit (#31; the #23 and #17 halves are now PR-056 and PR-060)
+title: Add tap feedback to detail cards; audit gestures
 type: Enhancement
 priority: Low
 status: Backlog
@@ -8,6 +8,8 @@ version: null
 reported: 2026-11-12
 found_in: 1.0 (10)
 fixed_in: null
+built: none
+reference: docs/issues/current/build-10-lanes.md
 issue: https://github.com/1mposer/time-it/issues/31
 source:
   - lane TRIAGE report, 2026-11-12

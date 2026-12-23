@@ -1,14 +1,14 @@
 id: PR-015
-title: Push live-acceptance boxes still open at the ship gate
+title: Rule which push checks must pass before launch
 type: Decision
 priority: High
 status: Done
-triaged: yes
 area: Notifications
 version: null
 reported: 2026-11-18
 found_in: 1.0 (11)
 fixed_in: 1.0 (13)
+reference: docs/issues/completed/ship-phase.md
 issue: null
 source:
   - ship gate decision page, ruling 6 (owner, 2026-11-18) — the Captain decides; add to the sheet
@@ -21,8 +21,7 @@ proposal: |
   boxes and their status live in ROADMAP item 8 and the push-client spec §6, not here.
 acceptance: |
   - every open box is either ticked or carries a Captain ruling in the ship doc's ledger
-decision_needed: |
-  Which of the live checks need the owner's phone before submission.
+decision_needed: null
 links:
   - docs/issues/ROADMAP.md (item 8)
   - docs/issues/current/implement-spec-push-client.md

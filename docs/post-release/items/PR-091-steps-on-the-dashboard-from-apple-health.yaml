@@ -1,14 +1,15 @@
 id: PR-091
-title: Steps on the dashboard, read from Apple Health
+title: Show steps from Apple Health on the dashboard
 type: Enhancement
 priority: High
-status: Backlog
-triaged: no
+status: Needs decision
 area: Dashboard
 version: null
 reported: 2026-12-23
 found_in: 1.0.1 (15)
 fixed_in: null
+built: none
+reference: .scratch/version-1.0.2/issues/05-what-the-healthkit-connection-does-in-1-0-2.md
 issue: null
 source:
   - Owner, 2026-12-23, on the scope of version 1.0.2: "no screens for this release but hooking it up now for the addition of steps in the dashboard."

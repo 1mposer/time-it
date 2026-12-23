@@ -1,14 +1,14 @@
 id: PR-076
-title: Settings screen — tidy the layout
+title: Tidy the Settings screen layout
 type: Polish
 priority: High
 status: Done
-triaged: yes
 area: Settings
 version: null
 reported: 2026-12-04
 found_in: 1.0 (13)
 fixed_in: 1.0.1 (15), merged to main 2026-12-19
+reference: ios/TimeIt/TimeIt/Views/SettingsView.swift
 issue: null
 source:
   - Owner note while reviewing the light screens for the store, 2026-12-04 ("The settings view is a mess but this is for the product backlog. document it.")

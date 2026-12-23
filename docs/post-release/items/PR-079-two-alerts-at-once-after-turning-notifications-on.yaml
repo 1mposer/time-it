@@ -1,14 +1,14 @@
 id: PR-079
-title: A phone that has just turned notifications on can get two alerts at once
+title: Send one message for the first two alerts
 type: Enhancement
 priority: Low
 status: Done
-triaged: yes
 area: Notifications
 version: null
 reported: 2026-12-05
 found_in: 1.0 (13)
 fixed_in: server 2026-12-14
+reference: src/jobs/perfectWindowDetector.js
 issue: null
 source:
   - Owner's phone, 2026-12-04 (two alerts together at 8 PM, on the first hourly pass after notifications were turned on)

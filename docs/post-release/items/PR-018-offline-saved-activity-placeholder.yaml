@@ -1,5 +1,5 @@
 id: PR-018
-title: An Activity saved while offline renders nothing until a forecast arrives
+title: Show a placeholder card before the forecast arrives
 type: Bug
 priority: Low
 status: Backlog
@@ -8,6 +8,8 @@ version: null
 reported: 2026-11-18
 found_in: 1.0 (11)
 fixed_in: null
+built: none
+reference: ios/TimeIt/TimeIt/Views/DashboardView.swift
 issue: https://github.com/1mposer/time-it/issues/47
 source:
   - ship gate ruling R-22 (DEFER-POST)

@@ -1,14 +1,16 @@
 id: PR-059
-title: Different locations for different activities
+title: Let each Activity use its own location
 type: Enhancement
 priority: Low
 status: Backlog
-triaged: yes
+reviewed: yes
 area: Location
 version: null
 reported: 2026-11-18
 found_in: 1.0 (11)
 fixed_in: null
+built: none
+reference: docs/adr/0006-device-keyed-push-evaluation.md
 issue: https://github.com/1mposer/time-it/issues/20
 source:
   - GitHub issue #20

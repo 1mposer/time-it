@@ -1,5 +1,5 @@
 id: PR-024
-title: Feedback Send button may sit under the keyboard on small phones
+title: Feedback Send button may hide under the keyboard
 type: Bug
 priority: Low
 status: Backlog
@@ -8,6 +8,8 @@ version: null
 reported: 2026-11-18
 found_in: 1.0 (11)
 fixed_in: null
+built: none
+reference: ios/TimeIt/TimeIt/Views/FeedbackView.swift
 issue: https://github.com/1mposer/time-it/issues/53
 source:
   - ship gate ruling R-49 (DEFER-POST)

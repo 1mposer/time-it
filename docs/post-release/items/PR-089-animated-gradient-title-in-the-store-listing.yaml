@@ -1,14 +1,15 @@
 id: PR-089
-title: Animated gradient title in the App Store listing, like the website's title
+title: Animate the app title on the store page
 type: Enhancement
 priority: Medium
-status: Backlog
-triaged: no
+status: Scheduled
 area: Build
 version: 1.0.2
 reported: 2026-12-21
 found_in: 1.0.1 (15)
 fixed_in: null
+built: none
+reference: .scratch/version-1.0.2/issues/09-the-form-of-the-animated-store-title.md
 issue: null
 source:
   - Owner, 2026-12-21, on the store pictures for 1.0.1: "What I would like to see is the same title that has the gradient animation be in the App Store listing. This sounds like a product backlog idea, but I still want it to at least match the theme, even if it's only static images."

@@ -1,5 +1,5 @@
 id: PR-060
-title: Home location search in two steps: country, then city
+title: Pick home by country first, then city
 type: Enhancement
 priority: Low
 status: Backlog
@@ -8,6 +8,8 @@ version: null
 reported: 2026-11-18
 found_in: 1.0 (11)
 fixed_in: null
+built: none
+reference: ios/TimeIt/TimeIt/Views/CityPickerView.swift
 issue: https://github.com/1mposer/time-it/issues/17
 source:
   - GitHub issue #17
