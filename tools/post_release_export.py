@@ -3,7 +3,9 @@
 
 Also writes docs/post-release/backlog.xlsx. Its first two sheets are "High and critical" (first tab, a
 copy for quick viewing: every High or Critical item that is not Done, Critical first, then by ID) and
-"Backlog" (every item, by ID, including the copied ones). After them comes one sheet per area (Server,
+"Backlog" (every item, by ID, including the copied ones). Next come the version sheets ("Version 1.0.2"
+and so on, lowest version first), one for each planned release, with a green row outline for Done items and a
+red one for not-started items. After them comes one sheet per area (Server,
 Dashboard, Notifications and so on, in AREA_SHEET_ORDER), each a copy of that area's items: open items
 first by priority, Done items last. Every sheet has a Claude-orange (#D97757) header with white bold
 text, a frozen header row, auto-filter and clickable issue links. backlog.csv stays one list of all
@@ -66,6 +68,17 @@ PRIORITY_CELL_COLORS = {
 FIRST_PRIORITY_STYLE_NUMBER = 4
 PRIORITY_STYLE_NUMBERS = {priority: FIRST_PRIORITY_STYLE_NUMBER + position
                           for position, priority in enumerate(PRIORITY_ORDER)}
+# Version sheets (owner, 2026-12-23): the row outline shows how far each item of a release has come.
+# Done items get a green outline and not-started items get a red one. In progress items get none.
+VERSION_SHEET_NAME_PREFIX = "Version "
+OUTLINE_COLOR_DONE = "2E7D32"
+OUTLINE_COLOR_NOT_STARTED = "D32F2F"
+NOT_STARTED_STATUSES = {"Backlog", "Needs decision", "Scheduled"}
+# The outline colour names, in the order of their border numbers in the styles part (1 and 2).
+OUTLINE_COLORS = {"done": OUTLINE_COLOR_DONE, "not_started": OUTLINE_COLOR_NOT_STARTED}
+# Cell styles that can get an outline: wrapped (2), top-aligned (3) and the four priority styles.
+FIRST_OUTLINED_STYLE_NUMBER = FIRST_PRIORITY_STYLE_NUMBER + len(PRIORITY_ORDER)
+OUTLINABLE_STYLE_NUMBERS = [2, 3] + list(PRIORITY_STYLE_NUMBERS.values())
 # Fields that were removed from the item files. An item that still has one fails the check.
 REMOVED_FIELDS = ("owner", "effort")
 REMOVAL_DATE = "2026-12-23"
@@ -176,14 +189,55 @@ def split_into_area_sheets(items):
     return area_sheets
 
 
+def version_sort_key(version):
+    """Compare the number parts as numbers, so 1.0.10 comes after 1.0.2."""
+    return tuple(int(part) for part in str(version).split("."))
+
+
+def split_into_version_sheets(items):
+    """Return [(sheet_name, items_of_that_version), ...], lowest version first.
+
+    One sheet for each distinct non-null `version`. Row order is the same as in the area sheets:
+    open items first by priority, Done items last.
+    """
+    distinct_versions = sorted({item["version"] for item in items if item.get("version")},
+                               key=version_sort_key)
+    version_sheets = []
+    for version in distinct_versions:
+        items_of_this_version = sorted(
+            (item for item in items if item.get("version") == version),
+            key=lambda item: (item["status"] == "Done", PRIORITY_ORDER.index(item["priority"]), item["id"]))
+        version_sheets.append((f"{VERSION_SHEET_NAME_PREFIX}{version}", items_of_this_version))
+    return version_sheets
+
+
+def outline_name_for_status(status):
+    """'done', 'not_started' or None (no outline, for In progress)."""
+    if status == "Done":
+        return "done"
+    if status in NOT_STARTED_STATUSES:
+        return "not_started"
+    return None
+
+
+def outlined_style_number(base_style_number, outline_name):
+    """The cell style number of a base style plus the green or red outline."""
+    position = (OUTLINABLE_STYLE_NUMBERS.index(base_style_number) * len(OUTLINE_COLORS)
+                + list(OUTLINE_COLORS).index(outline_name))
+    return FIRST_OUTLINED_STYLE_NUMBER + position
+
+
 def string_cell(reference, text, style):
     # Inline strings (t="inlineStr") avoid needing a shared-strings part.
     return (f'<c r="{reference}" t="inlineStr" s="{style}"><is><t xml:space="preserve">'
             f'{escape(text)}</t></is></c>')
 
 
-def build_sheet_xml(rows, relationship_ids_start=1):
-    """Return (sheet_xml, relationship_xml_list) for one sheet: orange header, frozen, filter, links."""
+def build_sheet_xml(rows, outline_rows_by_status=False):
+    """Return (sheet_xml, relationship_xml_list) for one sheet: orange header, frozen, filter, links.
+
+    With outline_rows_by_status (version sheets only) every cell of a row gets the outline of its status.
+    """
     last_column = column_letter(len(COLUMNS) - 1)
     issue_column_letter = column_letter([key for key, _ in COLUMNS].index("issue"))
     header_cells = "".join(string_cell(f"{column_letter(i)}1", label, 1)
@@ -196,6 +250,9 @@ def build_sheet_xml(rows, relationship_ids_start=1):
             style = 2 if key in WRAPPED_COLUMNS else 3  # 2 = wrapped, 3 = top-aligned
             if key == "priority":
                 style = PRIORITY_STYLE_NUMBERS[item["priority"]]
+            outline_name = outline_name_for_status(item["status"]) if outline_rows_by_status else None
+            if outline_name:
+                style = outlined_style_number(style, outline_name)
             cells.append(string_cell(f"{column_letter(i)}{row_number}", str(cell_text(item, key)), style))
         sheet_rows.append(f'<row r="{row_number}">{"".join(cells)}</row>')
         if item.get("issue"):
@@ -236,6 +293,27 @@ def build_styles_xml():
         f'<xf numFmtId="0" fontId="{1 if colors["bold"] else 2}" fillId="{3 + position}" borderId="0" '
         'xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="top"/></xf>'
         for position, colors in enumerate(PRIORITY_CELL_COLORS.values()))
+    base_cell_formats = [
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>',
+        '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" '
+        'applyAlignment="1"><alignment vertical="top"/></xf>',
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1">'
+        '<alignment vertical="top" wrapText="1"/></xf>',
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1">'
+        '<alignment vertical="top"/></xf>',
+    ] + re.findall(r"<xf .*?</xf>", priority_styles)
+    # The outlined copies: the same format with a border (border 1 = green, border 2 = red).
+    outlined_cell_formats = [
+        base_cell_formats[base_style_number].replace(
+            'borderId="0"', f'borderId="{border_number}" applyBorder="1"')
+        for base_style_number in OUTLINABLE_STYLE_NUMBERS
+        for border_number in range(1, len(OUTLINE_COLORS) + 1)]
+    outline_borders = "".join(
+        f'<border><left style="medium"><color rgb="FF{color}"/></left>'
+        f'<right style="medium"><color rgb="FF{color}"/></right>'
+        f'<top style="medium"><color rgb="FF{color}"/></top>'
+        f'<bottom style="medium"><color rgb="FF{color}"/></bottom><diagonal/></border>'
+        for color in OUTLINE_COLORS.values())
     return (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
@@ -246,24 +324,21 @@ def build_styles_xml():
         '<fill><patternFill patternType="gray125"/></fill>'
         f'<fill><patternFill patternType="solid"><fgColor rgb="FF{HEADER_FILL_COLOR}"/>'
         f'<bgColor indexed="64"/></patternFill></fill>{priority_fills}</fills>'
-        '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
+        f'<borders count="{1 + len(OUTLINE_COLORS)}"><border><left/><right/><top/><bottom/><diagonal/></border>'
+        f'{outline_borders}</borders>'
         '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-        f'<cellXfs count="{4 + len(PRIORITY_CELL_COLORS)}">'
-        '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
-        '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" '
-        'applyAlignment="1"><alignment vertical="top"/></xf>'
-        '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1">'
-        '<alignment vertical="top" wrapText="1"/></xf>'
-        '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1">'
-        '<alignment vertical="top"/></xf>'
-        f'{priority_styles}</cellXfs></styleSheet>')
+        f'<cellXfs count="{len(base_cell_formats) + len(outlined_cell_formats)}">'
+        f'{"".join(base_cell_formats)}{"".join(outlined_cell_formats)}</cellXfs></styleSheet>')
 
 
 def write_xlsx(path, items):
     """Write the workbook: 'High and critical' (copy) first, 'Backlog' (all items), then one sheet per area."""
     high_and_critical, rest = split_into_sheets(items)
     sheets = [(HIGH_SHEET_NAME, high_and_critical), (BACKLOG_SHEET_NAME, rest)]
+    version_sheets = split_into_version_sheets(items)
+    sheets += version_sheets
     sheets += split_into_area_sheets(items)
+    version_sheet_names = {name for name, _ in version_sheets}
     last_column = column_letter(len(COLUMNS) - 1)
     package_namespace = "http://schemas.openxmlformats.org/package/2006/relationships"
     office_namespace = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
@@ -308,8 +383,9 @@ def write_xlsx(path, items):
             '</Relationships>'),
         "xl/styles.xml": build_styles_xml(),
     }
-    for n, (_, rows) in enumerate(sheets, 1):
-        sheet_xml, relationships = build_sheet_xml(rows)
+    for n, (sheet_name, rows) in enumerate(sheets, 1):
+        sheet_xml, relationships = build_sheet_xml(
+            rows, outline_rows_by_status=sheet_name in version_sheet_names)
         parts[f"xl/worksheets/sheet{n}.xml"] = sheet_xml
         parts[f"xl/worksheets/_rels/sheet{n}.xml.rels"] = (
             f'{xml_header}<Relationships xmlns="{package_namespace}">{"".join(relationships)}</Relationships>')
