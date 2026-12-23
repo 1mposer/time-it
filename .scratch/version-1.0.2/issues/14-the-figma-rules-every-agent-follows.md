@@ -21,3 +21,12 @@ Which rules does every agent follow in the new file, and where is the one place 
 - The App Store page holds two sets that both look current (the first set and the site-theme set, in a different order). The rule "one current set per page" needs a ruling there.
 - The website page has loose nodes outside any section and one layer with a default name.
 - Auto layout is used on the website frames and not on the App Store or onboarding frames.
+
+**2026-12-23, second live read, after the owner moved his pages.** The file now has five pages: App icons, Website layout, Onboarding Flow, App Store 1.0.1 and 1.0.1 (the current screens and the floating plus button screens). Read it live again before use. What this read adds:
+
+- **The pasted screens still depend on the archive file.** The new file has no variable collections and no styles of its own. The screens on the 1.0.1, Onboarding Flow and Website layout pages use the archive's variable collections (Semantic, System Colors, Layout), its "TimeIt/..." styles and its components (the phone frame, the week dots, the ring and others). Only the App icons set and the App Store page are self-contained.
+- **Light and dark are separate frames.** A pair is told apart by the word "dark" or "light" in a label beside the frame, or in the frame name on the floating plus button screens. No frame sets a variable mode, although the archive's colour collections have Light and Dark modes.
+- **The 1.0.1 page uses a fourth naming pattern:** screens as "Area / Screen", labels as "Label: name dark", row titles as "Row title: name".
+- **No status mark** (orange stale outline, red deprecated outline) is on the pages that were moved.
+
+The first thing this ticket must settle is therefore the foundation: where the variables, styles and components of the new file live (the archive as a library, copies inside the new file, or a small library file of their own). The other rules build on that answer.
