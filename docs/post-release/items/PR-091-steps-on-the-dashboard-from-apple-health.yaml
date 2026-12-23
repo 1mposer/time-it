@@ -1,0 +1,33 @@
+id: PR-091
+title: Steps on the dashboard, read from Apple Health
+type: Enhancement
+priority: High
+status: Backlog
+triaged: no
+area: Dashboard
+version: null
+reported: 2026-12-23
+found_in: 1.0.1 (15)
+fixed_in: null
+issue: null
+source:
+  - Owner, 2026-12-23, on the scope of version 1.0.2: "no screens for this release but hooking it up now for the addition of steps in the dashboard."
+  - Owner rulings of 2026-12-23 in the version 1.0.2 plan (ticket "What the HealthKit connection does in 1.0.2"): priority High; not in the 1.0.2 build.
+summary: |
+  The owner wants the dashboard to show the person's steps, read from Apple Health (HealthKit).
+  Apple's reviewers reject a build that refers to HealthKit when no feature on a screen uses it.
+  So version 1.0.2 holds no HealthKit at all: no capability, no access question, no Health code.
+proposal: |
+  The connection (the HealthKit capability, the access question and the step read) is built on its own branch.
+  The branch starts after the owner approves the steps screen in Figma, because the screen decides when the app asks for Health access and what it reads.
+  The branch merges together with that screen, in the version that shows steps. No version is set yet.
+  The store description must then say that the app works with Apple Health.
+acceptance: |
+  - to be written when the steps screen is approved in Figma
+decision_needed: |
+  Ruled in the plan of the version that shows steps:
+  - Do step counts stay on the phone? If they do, the App Privacy answers need no Health entry.
+  - What the privacy policy says about the step read.
+links:
+  - .scratch/version-1.0.2/issues/05-what-the-healthkit-connection-does-in-1-0-2.md
+  - .scratch/version-1.0.2/research/01-healthkit-with-no-screen-apple-rules.md

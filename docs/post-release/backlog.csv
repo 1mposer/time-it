@@ -13,7 +13,7 @@ PR-011,Opening sequence — on-device frame-drop check still owed,Scheduled,High
 PR-012,Detail metric-card tap/lift and the app-wide gesture audit (#31; the #23 and #17 halves are now PR-056 and PR-060),Backlog,Low,not done,Enhancement,Docs,,2026-11-12,1.0 (10),,https://github.com/1mposer/time-it/issues/31
 PR-013,"Card title and ""Score"" label outgrow the ring numeral at the accessibility sizes",Backlog,Low,not done,Polish,Dashboard,,2026-11-15,1.0 (10),,https://github.com/1mposer/time-it/issues/45
 PR-014,Onboarding v2 build and the watched-session dad-test round (moved after 1.0),Scheduled,High,not done,Enhancement,Wizard,,2026-11-18,1.0 (11),,https://github.com/1mposer/time-it/issues/18
-PR-015,Push live-acceptance boxes still open at the ship gate,Done,High,not done,Decision,Notifications,,2026-11-18,1.0 (11),1.0 (13),
+PR-015,Push live-acceptance boxes still open at the ship gate,Done,High,done,Decision,Notifications,,2026-11-18,1.0 (11),1.0 (13),
 PR-017,Offline fallback forecast shows no date in the footer,Backlog,Low,not done,Polish,Dashboard,,2026-11-18,1.0 (11),,https://github.com/1mposer/time-it/issues/46
 PR-018,An Activity saved while offline renders nothing until a forecast arrives,Backlog,Low,not done,Bug,Dashboard,,2026-11-18,1.0 (11),,https://github.com/1mposer/time-it/issues/47
 PR-019,Notifications switch snaps back after a denied permission with no route to iOS Settings,Backlog,Low,not done,Enhancement,Notifications,,2026-11-18,1.0 (11),,https://github.com/1mposer/time-it/issues/48
@@ -70,8 +70,8 @@ PR-070,"Upgrade Railway to Pro and turn on database backups, set for 25 December
 PR-071,Shorten the install id in the server's stale-token warning to 8 characters like the other send-error lines,Done,Low,done,Polish,Server,,2026-12-03,1.0 (12),server 2026-12-14,
 PR-072,Activity report screen — green on green is hard to read,In progress,Medium,not done,Polish,Detail,1.0.2,2026-12-03,1.0 (13),,
 PR-073,"Wizard ""Pick what to watch"" — the green on the tiles is not working",Backlog,Medium,not done,Polish,Wizard,1.0.2,2026-12-03,1.0 (13),,
-PR-074,Rename an Activity from its detail page,Done,Critical,not done,Enhancement,Detail,,2026-12-03,1.0 (13),"1.0.1 (15), merged to main 2026-12-19",
-PR-075,Show the town's name when the app uses the phone's location,Done,High,not done,Enhancement,Location,,2026-12-04,1.0 (13),"1.0.1 (15), merged to main 2026-12-19",
+PR-074,Rename an Activity from its detail page,Done,Critical,done,Enhancement,Detail,,2026-12-03,1.0 (13),"1.0.1 (15), merged to main 2026-12-19",
+PR-075,Show the town's name when the app uses the phone's location,Done,High,done,Enhancement,Location,,2026-12-04,1.0 (13),"1.0.1 (15), merged to main 2026-12-19",
 PR-076,Settings screen — tidy the layout,Done,High,done,Polish,Settings,,2026-12-04,1.0 (13),"1.0.1 (15), merged to main 2026-12-19",
 PR-077,The same Perfect window is announced up to three times (alert and daily digest overlap),Done,High,done,Decision,Notifications,,2026-12-05,1.0 (13),server 2026-12-09,
 PR-078,One main-screen test can crash the unit test run (its stand-in server is not safe for two requests at once),Backlog,Low,not done,Bug,Build,,2026-12-05,1.0 (13),,
@@ -87,3 +87,4 @@ PR-087,Variable library with light and dark modes for the design file,Backlog,Lo
 PR-088,"Gold rating when every reading is in range, and a second look at how the score and the rating are given",Backlog,High,not done,Enhancement,Server,,2026-12-19,1.0 (14),,
 PR-089,"Animated gradient title in the App Store listing, like the website's title",Backlog,Medium,not done,Enhancement,Build,1.0.2,2026-12-21,1.0.1 (15),,
 PR-090,Version 1.0.2: point the App Store privacy and support links to timeit.ae,Backlog,Medium,not done,Bug,Build,1.0.2,2026-12-23,1.0.1 (15),,
+PR-091,"Steps on the dashboard, read from Apple Health",Backlog,High,not done,Enhancement,Dashboard,,2026-12-23,1.0.1 (15),,

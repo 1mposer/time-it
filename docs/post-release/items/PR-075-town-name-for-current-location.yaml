@@ -3,6 +3,7 @@ title: Show the town's name when the app uses the phone's location
 type: Enhancement
 priority: High
 status: Done
+triaged: yes
 area: Location
 version: null
 reported: 2026-12-04
