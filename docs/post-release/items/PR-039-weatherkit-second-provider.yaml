@@ -12,11 +12,17 @@ issue: https://github.com/1mposer/time-it/issues/12
 source:
   - docs/issues/ROADMAP.md (section Deferred): WeatherKit
 summary: |
-  A second provider for redundancy behind the adapter seam.
+  Groundwork for a second weather source: the server can read Apple's weather, switched off.
+  No person sees Apple's data in 1.0.2 (owner ruling 2026-12-23). Server only; it never holds
+  the app release. Use as a fallback when the first source fails is a plan for a later version.
 proposal: |
-  Provider-descriptor ADR first, then adapter. Promote condition: see ROADMAP §Deferred.
+  First step of the build: a check with a WeatherKit key the owner makes (UAE served or not,
+  how long Apple says its data stays valid, how far the hourly forecast reaches). If Apple does
+  not serve the UAE, stop. Then the provider-descriptor ADR, then the reader.
 acceptance: |
-  - second provider serves when the first fails
+  - the check is recorded before any reader code
+  - the reader turns a saved real answer from Apple into the server's own format, proven by tests
+  - the reader is switched off on the live server; nothing changes for people
 decision_needed: null
 links:
   - docs/issues/ROADMAP.md (section Deferred)

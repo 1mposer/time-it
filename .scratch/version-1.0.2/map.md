@@ -28,14 +28,14 @@ A locked scope and order for version 1.0.2: which backlog items go in, in what o
 - [HealthKit with no screen: Apple's rules](issues/01-healthkit-with-no-screen-apple-rules.md): no rule bans it outright, but three review guidelines and reported rejections point against it; the safest form is no HealthKit in the build until the version that shows steps.
 - [A source for real dust data](issues/02-a-source-for-real-dust-data.md): Open-Meteo's air quality API (CAMS) fits best, the current provider Meteosource is the runner-up, WeatherKit has none; dust forecasts reach only about 4 to 5 days of the app's 7.
 - [WeatherKit beside the current weather source](issues/03-weatherkit-beside-the-current-weather-source.md): the data fits except hourly moon and the time zone, 500,000 calls a month are included, and Apple's credit and caching rules reach the app's screens and the server's cache.
+- [What the WeatherKit work in 1.0.2 is](issues/04-what-the-weatherkit-work-in-1-0-2-is.md): hidden groundwork on the server only, done when a working reader is in place and switched off; a check with the owner's Apple key is the first step of the build, and the work never holds the app release.
 
 ## Not yet specified
 
 - **The Figma files are unreliable and need a complete update.** The owner, 2026-12-23, in his words: "the figma pages, both of them, are unreliable and that a plan should be set to update it completely. this could include a seperate /edit-loop session where the main outcome is that the time it website, app, and app store header/screenshots...etc are all in one self contained figma file." No plan is written here on purpose: the owner sets it with the session that takes this up. Related ticket: [The Figma rules every agent follows](issues/14-the-figma-rules-every-agent-follows.md).
 - **What a failed phone check adds.** If the frame-drop count is above zero, or the notifications switch does ignore a tap, a fix joins the list. Its size is unknown until the checks are done.
-- **The order in which the server and the app ship the large items.** It depends on what the research finds for WeatherKit and for dust, and on what the owner then chooses.
-- **Store text and App Privacy answers.** HealthKit and WeatherKit may each force changes there (a credit for Apple Weather, a Health entry in the privacy answers). The size is unknown until the research is in.
-- **The weather data credit.** The owner ruled the credit item (PR-061) out of 1.0.2. If WeatherKit's credit rules force a credit onto a screen, that ruling may need a second look.
+- **The order in which the server and the app ship real dust data.** It depends on what the owner chooses on the dust ticket. (WeatherKit is settled: server only.)
+- **Store text and App Privacy answers.** HealthKit may force changes there (a Health entry in the privacy answers). The size is unknown until the HealthKit ticket is answered. (WeatherKit forces none in 1.0.2.)
 
 ## Out of scope
 
