@@ -10,11 +10,11 @@ A locked scope and order for version 1.0.2: which backlog items go in, in what o
 
 - **How this map works:** the wayfinder skill, with tickets as local files. A ticket is one question. To take one: set `Status: claimed` first, answer it, write the answer under `## Answer`, set `Status: resolved`, then add one line under "Decisions so far" here. A ticket is free to take when every ticket on its `Blocked by` line is resolved. One ticket per session; research tickets are the exception.
 - **Kind of release:** a small maintenance release. (Owner, 2026-12-23.)
-- **Release rule:** the small items set the date. A large item (WeatherKit, HealthKit, real dust data) goes in only if it is ready; one that is not ready moves to the next version. (Owner, 2026-12-23.)
+- **Release rule:** the small items set the date. A large item (WeatherKit, HealthKit, real dust data) goes in only if it is ready; one that is not ready moves to the next version. (Owner, 2026-12-23.) Exception, by the owner's later choice the same day: the release waits for Dust Alert (real dust data, PR-066).
 - **Scope as the owner ruled it on 2026-12-23.** The backlog sheet shows these items with Version 1.0.2 (`docs/post-release/`).
   - App, ready to build with no open decision: the Daily Report wording leftovers (PR-080), finishing an interrupted "Delete my data" (PR-063), the message when notification settings could not be saved (PR-069).
   - App, waiting for a ticket here: the wizard metrics slider (PR-004), the notifications switch tap (PR-006), the opening frame-drop check (PR-011), the gradient wordmark in the opening animation (new, no backlog item yet), the report screen green on green (PR-072), the wizard tiles green (PR-073).
-  - Large, in only if ready: WeatherKit as a second weather source (PR-039), real dust data (PR-066). The HealthKit connection left 1.0.2 by the owner's ruling of 2026-12-23 (see Out of scope).
+  - Large, in only if ready: WeatherKit as a second weather source (PR-039). Large, and the release waits for it: real dust data, as the yes/no Dust Alert (PR-066). The HealthKit connection left 1.0.2 by the owner's ruling of 2026-12-23 (see Out of scope).
   - Store page: the privacy and support links to timeit.ae (PR-090), the animated gradient title (PR-089).
   - Hosting, the owner's own tasks with dates: database backups on the higher Railway plan, 2026-12-25 (PR-070); deploy settings out of `railway.json`, before 2027-01-01 (PR-068).
 - **Figma:** the owner started a new working file on 2026-12-23 and the old file is now the archive. The rules for agents in the new file are the ticket "The Figma rules every agent follows"; the four tickets that need a Figma frame wait for it.
@@ -30,12 +30,13 @@ A locked scope and order for version 1.0.2: which backlog items go in, in what o
 - [WeatherKit beside the current weather source](issues/03-weatherkit-beside-the-current-weather-source.md): the data fits except hourly moon and the time zone, 500,000 calls a month are included, and Apple's credit and caching rules reach the app's screens and the server's cache.
 - [What the WeatherKit work in 1.0.2 is](issues/04-what-the-weatherkit-work-in-1-0-2-is.md): hidden groundwork on the server only, done when a working reader is in place and switched off; a check with the owner's Apple key is the first step of the build, and the work never holds the app release.
 - [What the HealthKit connection does in 1.0.2](issues/05-what-the-healthkit-connection-does-in-1-0-2.md): nothing in the 1.0.2 build; the connection is built on its own branch after the owner approves the steps screen in Figma, and merges with that screen.
+- [How real dust comes back in 1.0.2](issues/06-how-real-dust-comes-back-in-1-0-2.md): as the yes/no "Dust Alert" from Meteosource's ground-level reading, dusty above the UAE's official daily limit; no dust value on the last 2 to 3 days means no rating there; the server ships first, and version 1.0.2 waits for Dust Alert. The app part needs a Figma frame.
 
 ## Not yet specified
 
 - **The Figma files are unreliable and need a complete update.** The owner, 2026-12-23, in his words: "the figma pages, both of them, are unreliable and that a plan should be set to update it completely. this could include a seperate /edit-loop session where the main outcome is that the time it website, app, and app store header/screenshots...etc are all in one self contained figma file." No plan is written here on purpose: the owner sets it with the session that takes this up. Related ticket: [The Figma rules every agent follows](issues/14-the-figma-rules-every-agent-follows.md).
 - **What a failed phone check adds.** If the frame-drop count is above zero, or the notifications switch does ignore a tap, a fix joins the list. Its size is unknown until the checks are done.
-- **The order in which the server and the app ship real dust data.** It depends on what the owner chooses on the dust ticket. (WeatherKit is settled: server only.)
+- **How often Dust Alert triggers on the official limit.** The provider's numbers read low (11 to 45 in Dubai on 2026-12-23) and the limit is 150, to be confirmed. The owner chose the official limit with no data check. If Dust Alert never triggers, the cut-off returns to him.
 
 ## Out of scope
 

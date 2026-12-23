@@ -12,15 +12,25 @@ issue: null
 source:
   - Release Captain ruling 2026-12-02 (needs a provider decision and possibly cost; owner decides after launch)
   - Owner ruling 2026-12-03: yes, look into real dust data after launch, and ask Meteosource whether it offers a dust or sand value in the email already going to them about the data credit
+  - Owner rulings 2026-12-23 (version 1.0.2 plan, dust ticket): yes/no "Dust Alert" from Meteosource; dusty above the UAE's official daily limit; no dust value means no rating; server first; version 1.0.2 waits for it
 summary: |
   "Dust Alert" is gone from 1.0 because the forecast data has no dust value. People in dusty regions would like it back as a working reading.
 proposal: |
-  Find a source for dust or sand conditions (the weather provider's air-quality service, or another plan) and bring "Dust Alert" back as a working reading.
+  Bring "Dust Alert" back as the same yes/no reading, on real data (owner rulings 2026-12-23).
+  Source: Meteosource's air quality service, its ground-level coarse-particle reading (PM10); the
+  present key and plan already answer it. An hour is dusty above the UAE's official daily limit
+  (150 micrograms per cubic metre, to be confirmed from the official source in the build), applied
+  to each hour. The dust forecast reaches about 4.5 days: an hour with no dust value fails, like UV.
+  Order: the server first (it fetches dust, sends it with each hour, accepts Dust Alert again), then
+  the app offers Dust Alert. The app part needs a Figma frame first: the tile, and the dash on days
+  with no dust value. Version 1.0.2 waits for this item.
 acceptance: |
-  - the weather provider has been asked whether it can supply a dust or sand value
-  - a chosen source supplies a real dust or sand value
-  - "Dust Alert" works again from that value
-decision_needed: |
-  Once the weather provider has answered: which source to use for dust or sand data, and whether its cost is acceptable.
+  - the official limit value is confirmed from its source and recorded
+  - the server sends a real dust value with each hour, and no value where the forecast has none
+  - the server accepts a Dust Alert limit again; an hour with no dust value fails it
+  - the app offers Dust Alert again, from the approved Figma frame, and shows a dash where there is no value
+  - an activity with Dust Alert on shows no rating on days with no dust value
+  - the released builds (13 and 15) keep working unchanged while only the server part is live
+decision_needed: null
 links:
   - docs/issues/completed/ship-phase.md
