@@ -30,3 +30,5 @@ Which rules does every agent follow in the new file, and where is the one place 
 - **No status mark** (orange stale outline, red deprecated outline) is on the pages that were moved.
 
 The first thing this ticket must settle is therefore the foundation: where the variables, styles and components of the new file live (the archive as a library, copies inside the new file, or a small library file of their own). The other rules build on that answer.
+
+**2026-12-23, the owner.** He stated that both Figma files are unreliable and that a plan must be set to update them completely. His words are in the map under "Not yet specified". No plan is written yet; he sets it with the session that takes this up.

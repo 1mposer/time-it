@@ -31,6 +31,7 @@ A locked scope and order for version 1.0.2: which backlog items go in, in what o
 
 ## Not yet specified
 
+- **The Figma files are unreliable and need a complete update.** The owner, 2026-12-23, in his words: "the figma pages, both of them, are unreliable and that a plan should be set to update it completely. this could include a seperate /edit-loop session where the main outcome is that the time it website, app, and app store header/screenshots...etc are all in one self contained figma file." No plan is written here on purpose: the owner sets it with the session that takes this up. Related ticket: [The Figma rules every agent follows](issues/14-the-figma-rules-every-agent-follows.md).
 - **What a failed phone check adds.** If the frame-drop count is above zero, or the notifications switch does ignore a tap, a fix joins the list. Its size is unknown until the checks are done.
 - **The order in which the server and the app ship the large items.** It depends on what the research finds for WeatherKit and for dust, and on what the owner then chooses.
 - **Store text and App Privacy answers.** HealthKit and WeatherKit may each force changes there (a credit for Apple Weather, a Health entry in the privacy answers). The size is unknown until the research is in.
