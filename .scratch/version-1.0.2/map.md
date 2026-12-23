@@ -17,6 +17,7 @@ A locked scope and order for version 1.0.2: which backlog items go in, in what o
   - Large, in only if ready: WeatherKit as a second weather source (PR-039), the HealthKit connection with no screens (new, no backlog item yet), real dust data (PR-066).
   - Store page: the privacy and support links to timeit.ae (PR-090), the animated gradient title (PR-089).
   - Hosting, the owner's own tasks with dates: database backups on the higher Railway plan, 2026-12-25 (PR-070); deploy settings out of `railway.json`, before 2027-01-01 (PR-068).
+- **Figma:** the owner started a new working file on 2026-12-23 and the old file is now the archive. The rules for agents in the new file are the ticket "The Figma rules every agent follows"; the four tickets that need a Figma frame wait for it.
 - **Standing rules for every session on this map:** fetch from GitHub first. Ask the owner for the priority of a new backlog item; never file a placeholder. The Drive copy of the backlog sheet is refreshed with every backlog change. Figma comes before code for anything people see. Questions to the owner: one at a time, in plain words, with numbered lists.
 - **Skills to consult:** `grilling` and `domain-modeling` for grilling tickets; `prototype` for prototype tickets; `research` for research tickets. Domain words: `docs/CONTEXT.md`.
 
