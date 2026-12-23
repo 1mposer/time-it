@@ -7,8 +7,7 @@ priority:    enum [Critical, High, Medium, Low]
 status:      enum [Backlog, Needs decision, In progress, Scheduled, Done]
 triaged:     enum [yes, no] (optional, default no) — the owner has reviewed the row and decided what happens to it; exported as "done" / "not done"
 area:        enum [Dashboard, Detail, Wizard, Settings, Location, Notifications, Opening, Server, Build, Docs]
-owner:       string (default Yaas)
-effort:      enum [S, M, L]
+version:     string | null — the planned release of the item, for example "1.0.2"; null means no release is planned yet. Set only on the owner's ruling.
 reported:    date YYYY-MM-DD
 found_in:    string, "1.0 (10)" = marketing version (build)
 fixed_in:    string | null (optional until Done)

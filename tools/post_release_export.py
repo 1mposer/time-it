@@ -33,27 +33,42 @@ ENUMS = {
     "priority": set(PRIORITY_ORDER),
     "status": {"Backlog", "Needs decision", "In progress", "Scheduled", "Done"},
     "area": set(AREA_SHEET_ORDER),
-    "effort": {"S", "M", "L"},
 }
 # Optional fields: allowed values, and the value used when the item omits the field.
 OPTIONAL_ENUMS = {"triaged": ({"yes", "no"}, "no")}
 TRIAGED_LABELS = {"yes": "done", "no": "not done"}
-REQUIRED = ["id", "title", "type", "priority", "status", "area", "owner", "effort",
+REQUIRED = ["id", "title", "type", "priority", "status", "area",
             "reported", "found_in", "source", "summary", "proposal", "acceptance"]
 # Status, Priority and Triaged sit right after ID and Title: the columns the owner reads first.
 COLUMNS = [("id", "ID"), ("title", "Title"), ("status", "Status"), ("priority", "Priority"),
-           ("triaged", "Triaged"), ("type", "Type"), ("area", "Area"), ("owner", "Owner"),
-           ("effort", "Effort"), ("reported", "Reported"), ("found_in", "Found in"),
+           ("triaged", "Triaged"), ("type", "Type"), ("area", "Area"), ("version", "Version"),
+           ("reported", "Reported"), ("found_in", "Found in"),
            ("fixed_in", "Fixed in"), ("issue", "Issue")]
 # Excel column widths (in characters) and which columns wrap long text.
 COLUMN_WIDTHS = {"id": 9, "title": 70, "status": 15, "priority": 10, "triaged": 11, "type": 13,
-                 "area": 14, "owner": 9, "effort": 8, "reported": 12, "found_in": 11,
+                 "area": 14, "version": 9, "reported": 12, "found_in": 11,
                  "fixed_in": 11, "issue": 48}
 WRAPPED_COLUMNS = {"title", "issue"}
 HIGH_SHEET_NAME = "High and critical"
 BACKLOG_SHEET_NAME = "Backlog"
 HEADER_FILL_COLOR = "D97757"  # Claude's orange
 HEADER_TEXT_COLOR = "FFFFFF"
+# Priority cell colours (owner, 2026-12-23): a fill colour and a text colour for each priority.
+# Critical and High use white bold text. Medium and Low use dark text.
+DARK_TEXT_COLOR = "1F1F1F"
+PRIORITY_CELL_COLORS = {
+    "Critical": {"fill": "C62828", "text": HEADER_TEXT_COLOR, "bold": True},
+    "High": {"fill": "F57C00", "text": HEADER_TEXT_COLOR, "bold": True},
+    "Medium": {"fill": "FFEB3B", "text": DARK_TEXT_COLOR, "bold": False},
+    "Low": {"fill": "E0E0E0", "text": DARK_TEXT_COLOR, "bold": False},
+}
+# Cell style numbers 0..3 are fixed (see build_styles_xml). The four priority styles follow them.
+FIRST_PRIORITY_STYLE_NUMBER = 4
+PRIORITY_STYLE_NUMBERS = {priority: FIRST_PRIORITY_STYLE_NUMBER + position
+                          for position, priority in enumerate(PRIORITY_ORDER)}
+# Fields that were removed from the item files. An item that still has one fails the check.
+REMOVED_FIELDS = ("owner", "effort")
+REMOVAL_DATE = "2026-12-23"
 
 
 def parse(text):
@@ -93,6 +108,14 @@ def validate(path, data):
     for key, (allowed, _default) in OPTIONAL_ENUMS.items():
         if key in data and data[key] not in allowed:
             errors.append(f"{path.name}: {key}={data[key]!r} not in {sorted(allowed)}")
+    for removed_field in REMOVED_FIELDS:
+        if removed_field in data:
+            errors.append(f"{path.name}: the field {removed_field!r} was removed on {REMOVAL_DATE}; "
+                          f"delete that line from {path.name}")
+    if "version" not in data:
+        errors.append(f"{path.name}: missing version (write a release such as 1.0.2, or null)")
+    elif data["version"] is not None and not re.match(r"^\d+\.\d+(\.\d+)?$", str(data["version"])):
+        errors.append(f"{path.name}: version {data['version']!r} is not a release such as 1.0.2, or null")
     if not re.match(r"^PR-\d{3}$", str(data.get("id", ""))):
         errors.append(f"{path.name}: id {data.get('id')!r} is not PR-NNN")
     if not re.match(r"^\d{4}-\d{2}-\d{2}$", str(data.get("reported", ""))):
@@ -171,6 +194,8 @@ def build_sheet_xml(rows, relationship_ids_start=1):
         cells = []
         for i, (key, _) in enumerate(COLUMNS):
             style = 2 if key in WRAPPED_COLUMNS else 3  # 2 = wrapped, 3 = top-aligned
+            if key == "priority":
+                style = PRIORITY_STYLE_NUMBERS[item["priority"]]
             cells.append(string_cell(f"{column_letter(i)}{row_number}", str(cell_text(item, key)), style))
         sheet_rows.append(f'<row r="{row_number}">{"".join(cells)}</row>')
         if item.get("issue"):
@@ -199,19 +224,31 @@ def build_sheet_xml(rows, relationship_ids_start=1):
 
 
 def build_styles_xml():
-    # Cell styles: 0 default, 1 header (white bold on Claude orange), 2 wrapped text, 3 top-aligned.
+    # Cell styles: 0 default, 1 header (white bold on Claude orange), 2 wrapped text, 3 top-aligned,
+    # then 4..7 the Priority cells in PRIORITY_ORDER (fill and text colours from PRIORITY_CELL_COLORS).
+    # Fonts: 0 default, 1 white bold (header, Critical, High), 2 dark text (Medium, Low).
+    # Fills: 0 none, 1 gray125, 2 header, then one per priority in PRIORITY_ORDER.
+    priority_fills = "".join(
+        f'<fill><patternFill patternType="solid"><fgColor rgb="FF{colors["fill"]}"/>'
+        '<bgColor indexed="64"/></patternFill></fill>'
+        for colors in PRIORITY_CELL_COLORS.values())
+    priority_styles = "".join(
+        f'<xf numFmtId="0" fontId="{1 if colors["bold"] else 2}" fillId="{3 + position}" borderId="0" '
+        'xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="top"/></xf>'
+        for position, colors in enumerate(PRIORITY_CELL_COLORS.values()))
     return (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-        '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font>'
-        f'<font><b/><sz val="11"/><color rgb="FF{HEADER_TEXT_COLOR}"/><name val="Calibri"/></font></fonts>'
-        '<fills count="3"><fill><patternFill patternType="none"/></fill>'
+        '<fonts count="3"><font><sz val="11"/><name val="Calibri"/></font>'
+        f'<font><b/><sz val="11"/><color rgb="FF{HEADER_TEXT_COLOR}"/><name val="Calibri"/></font>'
+        f'<font><sz val="11"/><color rgb="FF{DARK_TEXT_COLOR}"/><name val="Calibri"/></font></fonts>'
+        f'<fills count="{3 + len(PRIORITY_CELL_COLORS)}"><fill><patternFill patternType="none"/></fill>'
         '<fill><patternFill patternType="gray125"/></fill>'
         f'<fill><patternFill patternType="solid"><fgColor rgb="FF{HEADER_FILL_COLOR}"/>'
-        '<bgColor indexed="64"/></patternFill></fill></fills>'
+        f'<bgColor indexed="64"/></patternFill></fill>{priority_fills}</fills>'
         '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
         '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-        '<cellXfs count="4">'
+        f'<cellXfs count="{4 + len(PRIORITY_CELL_COLORS)}">'
         '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
         '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" '
         'applyAlignment="1"><alignment vertical="top"/></xf>'
@@ -219,7 +256,7 @@ def build_styles_xml():
         '<alignment vertical="top" wrapText="1"/></xf>'
         '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1">'
         '<alignment vertical="top"/></xf>'
-        '</cellXfs></styleSheet>')
+        f'{priority_styles}</cellXfs></styleSheet>')
 
 
 def write_xlsx(path, items):

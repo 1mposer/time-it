@@ -4,8 +4,7 @@ type: Polish
 priority: Low
 status: Backlog
 area: Wizard
-owner: Yaas
-effort: S
+version: null
 reported: 2026-11-12
 found_in: 1.0 (10)
 fixed_in: null

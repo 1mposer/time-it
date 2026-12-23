@@ -5,8 +5,7 @@ priority: Critical
 status: Backlog
 triaged: yes
 area: Server
-owner: Yaas
-effort: S
+version: 1.0.2
 reported: 2026-12-03
 found_in: 1.0 (12)
 fixed_in: null

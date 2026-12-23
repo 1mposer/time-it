@@ -4,8 +4,7 @@ type: Bug
 priority: Low
 status: Backlog
 area: Dashboard
-owner: Yaas
-effort: S
+version: null
 reported: 2026-11-18
 found_in: 1.0 (11)
 fixed_in: null

@@ -4,8 +4,7 @@ type: Enhancement
 priority: High
 status: Done
 area: Location
-owner: Yaas
-effort: M
+version: null
 reported: 2026-12-04
 found_in: 1.0 (13)
 fixed_in: 1.0.1 (15), merged to main 2026-12-19

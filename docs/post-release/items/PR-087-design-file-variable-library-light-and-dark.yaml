@@ -5,8 +5,7 @@ priority: Low
 status: Backlog
 triaged: no
 area: Docs
-owner: Yaas
-effort: M
+version: null
 reported: 2026-12-18
 found_in: 1.0 (14)
 fixed_in: null

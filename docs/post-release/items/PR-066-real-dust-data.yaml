@@ -4,8 +4,7 @@ type: Enhancement
 priority: Medium
 status: Backlog
 area: Server
-owner: Yaas
-effort: L
+version: 1.0.2
 reported: 2026-12-02
 found_in: 1.0 (11)
 fixed_in: null

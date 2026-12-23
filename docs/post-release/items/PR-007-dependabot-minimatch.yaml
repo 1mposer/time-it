@@ -5,8 +5,7 @@ priority: Low
 status: Done
 triaged: yes
 area: Build
-owner: Yaas
-effort: S
+version: null
 reported: 2026-11-11
 found_in: 1.0 (10)
 fixed_in: server 2026-12-14

@@ -4,8 +4,7 @@ type: Enhancement
 priority: Low
 status: Backlog
 area: Docs
-owner: Yaas
-effort: M
+version: null
 reported: 2026-11-12
 found_in: 1.0 (10)
 fixed_in: null

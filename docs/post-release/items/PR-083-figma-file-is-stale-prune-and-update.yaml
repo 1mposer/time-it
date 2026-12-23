@@ -5,8 +5,7 @@ priority: Medium
 status: Scheduled
 triaged: yes
 area: Docs
-owner: Yaas
-effort: L
+version: null
 reported: 2026-12-14
 found_in: 1.0 (13)
 fixed_in: null

@@ -5,8 +5,7 @@ priority: High
 status: Backlog
 triaged: no
 area: Server
-owner: Yaas
-effort: L
+version: null
 reported: 2026-12-19
 found_in: 1.0 (14)
 fixed_in: null

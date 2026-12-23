@@ -5,8 +5,7 @@ priority: High
 status: Done
 triaged: yes
 area: Dashboard
-owner: Yaas
-effort: L
+version: null
 reported: 2026-12-17
 found_in: 1.0 (14)
 fixed_in: 1.0.1 (15), merged to main 2026-12-19

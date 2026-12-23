@@ -5,8 +5,7 @@ priority: Low
 status: Done
 triaged: yes
 area: Opening
-owner: Yaas
-effort: S
+version: null
 reported: 2026-11-12
 found_in: 1.0 (10)
 fixed_in: 1.0 (10)

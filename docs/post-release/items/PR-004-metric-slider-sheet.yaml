@@ -4,8 +4,7 @@ type: Polish
 priority: Medium
 status: Needs decision
 area: Wizard
-owner: Yaas
-effort: S
+version: 1.0.2
 reported: 2026-11-12
 found_in: 1.0 (10)
 fixed_in: null

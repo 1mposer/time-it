@@ -5,8 +5,7 @@ priority: Medium
 status: Backlog
 triaged: no
 area: Build
-owner: Yaas
-effort: S
+version: 1.0.2
 reported: 2026-12-23
 found_in: 1.0.1 (15)
 fixed_in: null

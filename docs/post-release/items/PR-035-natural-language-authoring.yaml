@@ -4,8 +4,7 @@ type: Enhancement
 priority: Low
 status: Backlog
 area: Wizard
-owner: Yaas
-effort: L
+version: null
 reported: 2026-11-18
 found_in: 1.0 (11)
 fixed_in: null
