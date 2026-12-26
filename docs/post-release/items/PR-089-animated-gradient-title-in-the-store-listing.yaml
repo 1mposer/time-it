@@ -1,7 +1,7 @@
 id: PR-089
 title: Animate the app title on the store page
 type: Enhancement
-priority: Medium
+priority: High
 status: Scheduled
 area: Build
 version: 1.0.2
@@ -17,7 +17,7 @@ summary: |
   On the website (timeit.ae) the name "Time it" carries three colours (blue, yellow, pink) that move slowly through the letters.
   The owner wants the same moving title in the App Store listing. Store pictures cannot move.
   For version 1.0.1 the store pictures take the website's theme as still pictures. This item is the moving version.
-  The owner gave no priority; Medium is a placeholder.
+  Priority High by the owner, 2026-12-26.
 proposal: |
   Not decided. The App Store shows movement only in an app preview video, so the likely form is a short preview video that opens with the website's title and then shows the app.
   Open points for the owner when the item is picked up:

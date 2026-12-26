@@ -1,7 +1,7 @@
 id: PR-090
 title: Change store privacy and support links to timeit.ae
 type: Bug
-priority: Medium
+priority: High
 status: Scheduled
 area: Build
 version: 1.0.2
@@ -21,7 +21,7 @@ summary: |
   The app is correct. Build 15 opens https://timeit.ae/privacy.html from Settings.
   The old addresses redirect (301) to the same pages on timeit.ae, so the store links still open the correct pages. They stop working if that redirect stops.
   The two fields cannot be changed on a live version. Apple's App Privacy page says: "To make changes to the privacy policy, create a new app version." The Support URL field is locked on the 1.0.1 page.
-  The owner gave no priority; Medium is a placeholder.
+  Priority High by the owner, 2026-12-26.
 proposal: |
   When version 1.0.2 is created in App Store Connect, and before it goes to App Review, set the two fields:
   - Privacy Policy URL (App Privacy page): https://timeit.ae/privacy.html
