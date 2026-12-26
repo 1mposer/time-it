@@ -19,8 +19,8 @@ summary: |
   The hosting plan in use cannot create database backups, so 1.0 ships with none. If the database were lost, phones would re-send their notification setup the next time each app is opened, but the feedback inbox and the record of alerts already sent would be gone.
 proposal: |
   Upgrade the hosting plan to the one that allows backups, turn on a daily backup schedule, and restore one backup once as a test.
-  Date: 2026-12-25, set by the owner on 2026-12-14 (the plan costs money he does not have free before then). Until then the recorded risk from 2026-12-03 stands unchanged.
-  State on 2026-12-26: the plan is upgraded and a daily backup schedule runs on the database. The backups list shows one backup a day since 2026-12-21, and each is kept for 6 days. Still open: the restore test, and the privacy policy sentence.
+  The owner set the upgrade for 2026-12-25 (ruling of 2026-12-14) and did it on time.
+  State on 2026-12-26: the plan is upgraded and a daily backup schedule runs on the database. The backups list shows one backup a day since 2026-12-21, and each is kept for 6 days. Still open, with no date set: the restore test, and the privacy policy sentence.
 acceptance: |
   - at least one backup shows in the database service's backups list
   - one restore has been done following the runbook, and the runbook's restore steps are confirmed
