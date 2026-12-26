@@ -2,13 +2,13 @@ id: PR-023
 title: Run database and start-up tests before each deploy
 type: Enhancement
 priority: Low
-status: Backlog
+status: Done
 area: Build
 version: null
 reported: 2026-11-18
 found_in: 1.0 (11)
-fixed_in: null
-built: part
+fixed_in: server 2026-12-14
+built: all
 reference: .github/workflows/ci.yml
 issue: https://github.com/1mposer/time-it/issues/52
 source:

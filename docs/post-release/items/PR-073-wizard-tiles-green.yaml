@@ -2,13 +2,13 @@ id: PR-073
 title: Wizard tile green is hard to read
 type: Polish
 priority: Medium
-status: Scheduled
+status: Done
 area: Wizard
-version: 1.0.2
+version: null
 reported: 2026-12-03
 found_in: 1.0 (13)
-fixed_in: null
-built: part
+fixed_in: 1.0.1 (15), merged to main 2026-12-19
+built: all
 reference: .scratch/version-1.0.2/issues/08-the-dark-look-for-the-report-screen-and-the-wizard-tiles.md
 issue: null
 source:

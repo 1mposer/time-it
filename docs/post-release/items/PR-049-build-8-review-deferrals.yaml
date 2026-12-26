@@ -2,13 +2,13 @@ id: PR-049
 title: Fix three small dashboard leftovers from review
 type: Polish
 priority: Low
-status: Backlog
+status: Done
 area: Dashboard
 version: null
 reported: 2026-11-18
 found_in: 1.0 (11)
-fixed_in: null
-built: part
+fixed_in: 1.0 (13)
+built: all
 reference: docs/issues/current/handoff-depth-pass.md
 issue: https://github.com/1mposer/time-it/issues/75
 source:

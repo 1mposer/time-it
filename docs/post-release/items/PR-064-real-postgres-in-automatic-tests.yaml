@@ -2,13 +2,13 @@ id: PR-064
 title: Test database statements on a real database
 type: Enhancement
 priority: Medium
-status: Backlog
+status: Done
 area: Build
 version: null
 reported: 2026-12-02
 found_in: 1.0 (11)
-fixed_in: null
-built: part
+fixed_in: server 2026-12-14
+built: all
 reference: .github/workflows/ci.yml
 issue: null
 source:

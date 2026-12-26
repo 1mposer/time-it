@@ -2,13 +2,13 @@ id: PR-044
 title: Add dark mode and a temperature-coloured header
 type: Enhancement
 priority: Low
-status: Backlog
+status: Done
 area: Dashboard
 version: null
 reported: 2026-11-18
 found_in: 1.0 (11)
-fixed_in: null
-built: part
+fixed_in: 1.0 (13)
+built: all
 reference: ios/TimeIt/TimeIt/Services/AppearanceController.swift
 issue: https://github.com/1mposer/time-it/issues/71
 source:
