@@ -106,7 +106,7 @@ What you see: no morning digest, or no Perfect-window alert when one should have
 
 How to open a `psql` session: the database has no public address, so `psql` on your laptop cannot reach it directly. How to open a session for the SQL steps in this runbook is **to be confirmed with the owner**. Until then, do not run the changing steps (§8). Whatever the route, use a real `psql` session, not Railway's web query box, for anything that changes data. The web box may run each statement on its own, so a transaction would not protect you.
 
-**Backups.** None exist today: the hosting plan in use cannot create backups (found 2026-12-03 — the dashboard offers them only on a higher plan), so only the "no backup" path below applies. If backups are turned on later, the steps for restoring one stay marked until someone has done one.
+**Backups.** The Postgres service has a daily backup schedule, and each backup is kept for 6 days (checked 2026-12-26, after the plan upgrade). Nobody has restored one yet, so the steps below stay marked until someone has done one.
 
 **If a backup exists:**
 
@@ -168,6 +168,6 @@ SELECT
 
 **3. Commit or back out.** If all three numbers are `0`, type `COMMIT;`. If any number is not `0`, or anything looks wrong, type `ROLLBACK;` and nothing is changed; then look up the ID again in step 1. A `DELETE 0` on `devices` is normal when the person never turned on notifications.
 
-**4. Backups.** None are kept today, so nothing outlives the deletion. If backups are turned on later, copies made before a deletion hold the data until they expire, and the privacy policy has to say so.
+**4. Backups.** A daily backup is kept for 6 days (checked 2026-12-26). A backup made before a deletion holds the data until it expires, so tell the person that copies can remain for up to 6 days. The privacy policy has to say so.
 
 **5. Reply** to the person that their data has been removed.
