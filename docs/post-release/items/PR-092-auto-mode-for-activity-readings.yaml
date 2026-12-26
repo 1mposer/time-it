@@ -1,0 +1,23 @@
+id: PR-092
+title: Add auto mode that picks an Activity's readings
+type: Enhancement
+priority: High
+status: Backlog
+reviewed: yes
+area: Wizard
+version: null
+reported: 2026-12-26
+found_in: 1.0.1 (15)
+fixed_in: null
+built: none
+reference: null
+issue: null
+source:
+  - Owner, 2026-12-26 ("auto mode for the activity metrics, i want to remove the cognitive load of choosing metrics and automate it. not sure how this is going to be done but this is important")
+summary: |
+  When a person makes an Activity, the wizard asks them to pick which readings to watch and to set a limit for each. The owner wants an auto mode that does this for them, so making an Activity needs no weather knowledge. How it works is not decided.
+proposal: |
+  Start with a question session with the owner: what the person tells the app (for example only the kind of Activity), where the readings and limits come from, and whether the person can still change them by hand. Then draw the flow in the design file before any code.
+acceptance: |
+  - to be written after the question session
+decision_needed: null

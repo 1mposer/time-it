@@ -16,10 +16,10 @@ source:
 summary: |
   If the app is force-quit or loses its connection in the middle of "Delete my data", the person has to tap Delete again. The delete can also wait up to about 80 seconds for an update that is already being sent.
 proposal: |
-  Remember an unfinished delete and complete it at the next launch, before any sync. Cap how long the delete waits for an update already in flight.
+  Remember an unfinished delete and complete it at the next launch, before any sync. The delete waits at most 5 seconds for an update already in flight (owner, 2026-12-26).
 acceptance: |
   - after a force-quit or lost connection mid-delete, the next launch finishes the delete before any sync runs
-  - the delete never waits longer than the chosen cap for an update in flight
+  - the delete never waits longer than 5 seconds for an update in flight
 decision_needed: null
 links:
   - docs/issues/completed/ship-phase.md

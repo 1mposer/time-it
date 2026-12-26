@@ -265,7 +265,7 @@ Frames replaced in place (new node IDs):
 
 The old header "CITY PICKER / LOCATION" still sits over the new Set Location / Results frame. Other new frames: Dark Location `985:28517` `28537` `28557` `28577` `28594` `28611`; Set Location Denied `985:28628`, Empty `28649`, Error `28672`; Long names cut `985:28696`, full `28836`; Report `985:28976`; Settings sub-pages `985:29051` `29066` `29086` `29105` `29117` `29128`. Light Location `985:30077` `30096` `30115` `30134` `30150` `30166`; Set Location `985:30182` `30202` `30224`; Long names `985:30247` `30386`; Report `985:30525`; Settings sub-pages `985:30599` `30613` `30632` `30650` `30661` `30671`.
 
-Still on the Screens pages with no new version: the old Loading, Error, No Location, Push Callout and First Launch dashboard states, the old hour-by-hour Activity detail states, and the card explorations. The Activity creation states Metrics Empty, Range Overnight, Range Error and Review Night have no new drawing. These belong to the cleanup item [PR-083](../post-release/items/PR-083-figma-file-is-stale-prune-and-update.yaml).
+Still on the Screens pages with no new version: the old Loading, Error, No Location, Push Callout and First Launch dashboard states, the old hour-by-hour Activity detail states, and the card explorations. The Activity creation states Metrics Empty, Range Overnight, Range Error and Review Night have no new drawing. This file is the archive since 2026-12-23; the cleanup item for it was closed by the owner on 2026-12-26.
 
 **2026-12-19:** the new look removed the push callout above the cards (see the note in §8).
 

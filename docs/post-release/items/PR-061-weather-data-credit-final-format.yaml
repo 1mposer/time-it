@@ -1,29 +1,26 @@
 id: PR-061
-title: Choose and build the final weather data credit
+title: Confirm the text-only weather credit with Meteosource
 type: Decision
 priority: Medium
-status: Needs decision
+status: Backlog
+reviewed: yes
 area: Settings
 version: null
 reported: 2026-12-02
 found_in: 1.0 (11)
 fixed_in: null
-built: none
+built: part
 reference: ios/TimeIt/TimeIt/Views/SettingsView.swift
 issue: null
 source:
   - owner ruling 2026-12-02 (1.0 ships a plain Settings row)
 summary: |
-  1.0 ships a plain Settings row reading "Weather data by Meteosource". After launch
-  the owner picks the final form of the credit, with the provider's logo in mind,
-  and what the row opens.
+  Settings shows a plain text row reading "Weather data by Meteosource". The owner ruled on 2026-12-26 that this is the final form: text only, no logo, and the row opens nothing.
 proposal: |
-  Choose the credit format (logo, wording, placement) and what tapping the row opens,
-  then build it in Settings. Confirm the result with the provider.
+  Keep the row as it is. Ask the provider to confirm that a text-only credit with no link meets their credit requirement. If they require a link or a logo, bring that back to the owner.
 acceptance: |
-  - the owner's chosen format is built
+  - the Settings row is text only and opens nothing
   - the provider has confirmed it meets their credit requirement
-decision_needed: |
-  Which final form the credit takes (logo, wording) and what the Settings row opens.
+decision_needed: null
 links:
   - docs/issues/completed/ship-phase.md

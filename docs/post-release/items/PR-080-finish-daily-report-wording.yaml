@@ -16,6 +16,7 @@ source:
   - Owner, 2026-12-11 ("add the leftover wording in the product backlog")
   - Search for "digest" on 2026-12-11 over the app's text, the store text and the site
 summary: |
+  Check on 2026-12-26: the six store pictures uploaded with version 1.0.1 (build 15) hold no notification picture, so the old title "Daily Digest" is no longer shown on the store page. This is read from the saved copy of the uploaded set, not from the live store page.
   The daily notification is now called a report. The server's notification title reads "Daily Report" since 2026-12-11. Two places people see still use the old word. In the released app (1.0, build 13) the main screen's notification prompt reads "Get a morning digest + Perfect window alerts". On the App Store, the screenshot of the notification shows the old title "Daily Digest". The search found no other user-visible "digest" in the app, the store text or the site.
 proposal: |
   - Ship the prompt change with the first update (ROADMAP item 25, which holds its status). The change is already on that update's branch.
