@@ -22,6 +22,7 @@ summary: |
   The old addresses redirect (301) to the same pages on timeit.ae, so the store links still open the correct pages. They stop working if that redirect stops.
   The two fields cannot be changed on a live version. Apple's App Privacy page says: "To make changes to the privacy policy, create a new app version." The Support URL field is locked on the 1.0.1 page.
   Priority High by the owner, 2026-12-26.
+  Check on 2026-12-26: both timeit.ae addresses return status 200, both old addresses still redirect (301), and the public store page still shows the two old addresses. The Mac session reports that the owner chose that day to wait: version 1.0.2 is created in App Store Connect when its build is ready, and the two fields are set then.
 proposal: |
   When version 1.0.2 is created in App Store Connect, and before it goes to App Review, set the two fields:
   - Privacy Policy URL (App Privacy page): https://timeit.ae/privacy.html

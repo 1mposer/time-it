@@ -16,6 +16,7 @@ source:
   - owner ruling 2026-12-02 (1.0 ships a plain Settings row)
 summary: |
   Settings shows a plain text row reading "Weather data by Meteosource". The owner ruled on 2026-12-26 that this is the final form: text only, no logo, and the row opens nothing.
+  Check on 2026-12-26 (build 15, simulator, light and dark): the row is on Settings > Credits, it is plain text, and a tap opens nothing. Only the provider's confirmation is left.
 proposal: |
   Keep the row as it is. Ask the provider to confirm that a text-only credit with no link meets their credit requirement. If they require a link or a logo, bring that back to the owner.
 acceptance: |

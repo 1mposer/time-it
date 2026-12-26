@@ -17,6 +17,9 @@ summary: |
   The tester reported that tapping the Notifications switch never flips it and only
   sliding the knob shows the iOS prompt. Under the UI tester a plain tap on track or knob
   turns it on; a tap on the row's label does not (matches iOS). A guard test pins that.
+  Simulator check on 2026-12-26 (build 15, plain single taps): 10 of 10 taps on the switch
+  changed it; 0 of 10 taps on the row text "Notifications" changed it. A simulator tap is
+  not a finger, so the owner's phone check still decides this row.
 proposal: |
   Owner checks on the phone. If it reproduces on hardware, make the whole row tappable
   (Toggle label spans the row) and re-test.
