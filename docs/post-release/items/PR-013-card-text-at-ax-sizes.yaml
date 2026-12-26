@@ -2,18 +2,19 @@ id: PR-013
 title: Keep card text smaller than the ring number
 type: Polish
 priority: Low
-status: Backlog
+status: Done
 area: Dashboard
 version: null
 reported: 2026-11-15
 found_in: 1.0 (10)
-fixed_in: null
-built: part
+fixed_in: by 1.0.1 (15); the owner closed the rest 2026-12-26
+built: all
 reference: ios/TimeIt/TimeIt/Views/ScoreRingCardView.swift
 issue: https://github.com/1mposer/time-it/issues/45
 source:
   - tester note 36 (second half); morning page item 05; owner ruled 06b on the 2026-11-15 decisions page (park it)
 summary: |
+  Closed by the owner on 2026-12-26: the caption under the ring ("Average") is capped, and the Activity name may keep growing with large text ("Let the name grow").
   The header stops growing at xxxLarge (POLISH item 6), but on the card the title and
   the "Score" label keep the full Dynamic Type range while the ring numeral is capped,
   so at AX3–AX5 the words outgrow the number they label.
